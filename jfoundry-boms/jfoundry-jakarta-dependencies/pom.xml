@@ -5,7 +5,7 @@
     <modelVersion>4.1.0</modelVersion>
     <groupId>io.github.huahill</groupId>
     <artifactId>jfoundry-jakarta-dependencies</artifactId>
-    <version>1.8.0-SNAPSHOT</version>
+    <version>1.8.0</version>
     <packaging>pom</packaging>
     <name>jfoundry-jakarta-dependencies</name>
     <description>Dependency management BOM for portable Jakarta runtime adapters used by Quarkus and Helidon.</description>
@@ -16,7 +16,7 @@
         <connection>${jfoundry.release.scm.connection}</connection>
         <developerConnection>${jfoundry.release.scm.developerConnection}</developerConnection>
         <url>${jfoundry.release.scm.url}</url>
-        <tag>v1.7.0</tag>
+        <tag>v1.8.0</tag>
     </scm>
     <properties>
         <project.build.outputTimestamp>2026-08-28T08:08:35Z</project.build.outputTimestamp>
