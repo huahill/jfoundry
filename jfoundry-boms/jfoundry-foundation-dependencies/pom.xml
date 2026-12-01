@@ -27,7 +27,7 @@
     <maven-gpg-plugin.version>3.2.8</maven-gpg-plugin.version>
     <central-publishing-maven-plugin.version>0.12.0</central-publishing-maven-plugin.version>
     <!-- Imported BOMs -->
-    <jmolecules.version>2025.0.2</jmolecules.version>
+    <jmolecules.version>2026.0.0</jmolecules.version>
 
     <!-- Domain modeling and architecture -->
     <archunit.version>1.5.1</archunit.version>
