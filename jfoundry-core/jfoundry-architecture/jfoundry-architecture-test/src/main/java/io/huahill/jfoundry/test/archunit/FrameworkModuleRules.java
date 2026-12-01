@@ -11,6 +11,8 @@ import org.jmolecules.architecture.onion.simplified.ApplicationRing;
 import org.jmolecules.architecture.onion.simplified.DomainRing;
 import org.jmolecules.architecture.onion.simplified.InfrastructureRing;
 
+import java.util.Arrays;
+
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
@@ -20,26 +22,42 @@ public final class FrameworkModuleRules {
     private FrameworkModuleRules() {
     }
 
+    /// Package roots of the technical adapters that form the Onion infrastructure ring: persistence, messaging,
+    /// and runtime adapters, plus the shared HTTP, inbound web, and Problem Details adapters.
+    private static final String[] ADAPTER_PACKAGE_ROOTS = {
+            "io.huahill.jfoundry.infrastructure..",
+            "io.huahill.jfoundry.http..",
+            "io.huahill.jfoundry.web..",
+            "io.huahill.jfoundry.webmvc..",
+            "io.huahill.jfoundry.problem.."};
+
+    /// Package roots of assembly code that belongs to no Onion ring: Spring Boot auto-configuration and Quarkus
+    /// build-time modules.
+    private static final String[] ASSEMBLY_PACKAGE_ROOTS = {
+            "io.huahill.jfoundry.autoconfigure..",
+            "io.huahill.jfoundry.quarkus.."};
+
+    private static final String[] OUTER_LAYERS_OF_APPLICATION =
+            concat(ADAPTER_PACKAGE_ROOTS, ASSEMBLY_PACKAGE_ROOTS);
+
+    private static final String[] OUTER_LAYERS_OF_DOMAIN =
+            concat(new String[]{"io.huahill.jfoundry.application.."}, OUTER_LAYERS_OF_APPLICATION);
+
     @ArchTest
     public static final ArchRule domain_must_not_depend_on_outer_layers =
             noClasses()
                     .that().resideInAPackage("io.huahill.jfoundry.domain..")
-                    .should().dependOnClassesThat().resideInAnyPackage(
-                            "io.huahill.jfoundry.application..",
-                            "io.huahill.jfoundry.infrastructure..",
-                            "io.huahill.jfoundry.autoconfigure..")
+                    .should().dependOnClassesThat().resideInAnyPackage(OUTER_LAYERS_OF_DOMAIN)
                     .allowEmptyShould(true)
-                    .because("domain code must not depend on application, infrastructure, or autoconfigure modules");
+                    .because("domain code must not depend on application, adapter, build-time, or autoconfigure modules");
 
     @ArchTest
     public static final ArchRule application_must_not_depend_on_outer_layers =
             noClasses()
                     .that().resideInAPackage("io.huahill.jfoundry.application..")
-                    .should().dependOnClassesThat().resideInAnyPackage(
-                            "io.huahill.jfoundry.infrastructure..",
-                            "io.huahill.jfoundry.autoconfigure..")
+                    .should().dependOnClassesThat().resideInAnyPackage(OUTER_LAYERS_OF_APPLICATION)
                     .allowEmptyShould(true)
-                    .because("application code must not depend on infrastructure adapters or autoconfiguration");
+                    .because("application code must not depend on adapters, build-time modules, or autoconfiguration");
 
     @ArchTest
     public static final ArchRule framework_should_use_jmolecules_architecture_annotations_internally =
@@ -70,10 +88,11 @@ public final class FrameworkModuleRules {
     @ArchTest
     public static final ArchRule infrastructure_packages_should_be_onion_infrastructure_ring =
             classes()
-                    .that().resideInAPackage("io.huahill.jfoundry.infrastructure..")
+                    .that().resideInAnyPackage(ADAPTER_PACKAGE_ROOTS)
                     .should(resideInPackageAnnotatedWith(InfrastructureRing.class))
                     .allowEmptyShould(true)
-                    .because("infrastructure packages are part of the Onion infrastructure ring");
+                    .because("infrastructure, HTTP, web, and Problem Details adapter packages"
+                            + " are part of the Onion infrastructure ring");
 
     @ArchTest
     public static final ArchRule spring_autoconfigure_packages_should_not_be_onion_rings =
@@ -89,7 +108,7 @@ public final class FrameworkModuleRules {
     @ArchTest
     public static final ArchRule infrastructure_must_not_depend_on_spring_autoconfigure =
             noClasses()
-                    .that().resideInAPackage("io.huahill.jfoundry.infrastructure..")
+                    .that().resideInAnyPackage(ADAPTER_PACKAGE_ROOTS)
                     .should().dependOnClassesThat().resideInAnyPackage("io.huahill.jfoundry.autoconfigure..")
                     .allowEmptyShould(true)
                     .because("infrastructure adapters must stay independent from Spring Boot autoconfiguration");
@@ -235,6 +254,10 @@ public final class FrameworkModuleRules {
                     .should(resideInPackageAnnotatedWith(ApplicationRing.class))
                     .allowEmptyShould(true)
                     .because("JdkOutboxWorker belongs to the Onion application ring");
+
+    private static String[] concat(String[]... groups) {
+        return Arrays.stream(groups).flatMap(Arrays::stream).toArray(String[]::new);
+    }
 
     private static ArchCondition<JavaClass> resideInPackageAnnotatedWith(
             Class<? extends java.lang.annotation.Annotation> annotationType) {

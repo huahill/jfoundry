@@ -17,6 +17,15 @@ it does not own CDI registration or a container lifecycle. Spring uses `runtime/
 `starters/`; Quarkus uses `runtime/` and `deployment/`; each runtime also has one direct
 `jfoundry-<runtime>-integration-tests` module.
 
+Framework internals declare Onion Simple rings with jMolecules annotations. `io.huahill.jfoundry.domain..`
+is the domain ring and `io.huahill.jfoundry.application..` is the application ring. The infrastructure
+ring covers `io.huahill.jfoundry.infrastructure..` plus the shared HTTP, inbound web, and Problem
+Details adapter roots `http..`, `web..`, `webmvc..`, and `problem..`. Runtime adapters under
+`jfoundry-jakarta` and `jfoundry-runtime` declare `@InfrastructureRing` on their packages. Spring Boot
+auto-configuration and Quarkus deployment modules are assembly code and belong to no ring.
+`FrameworkModuleRules` enforce these boundaries, and each `jfoundry-<runtime>-integration-tests`
+module applies them to the modules on its classpath.
+
 ## Module Roles
 
 | Area | Modules |

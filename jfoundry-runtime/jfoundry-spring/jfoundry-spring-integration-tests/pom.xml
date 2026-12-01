@@ -19,6 +19,17 @@
             <artifactId>jfoundry-architecture-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- Observability adapters have no middleware test; FrameworkModuleArchitectureTest verifies their module boundaries. -->
+        <dependency>
+            <groupId>io.github.huahill</groupId>
+            <artifactId>jfoundry-observability-spring</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.github.huahill</groupId>
+            <artifactId>jfoundry-observability-otel</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>io.github.huahill</groupId>
             <artifactId>jfoundry-domain</artifactId>

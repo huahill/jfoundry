@@ -61,9 +61,15 @@ class CiArchitectureTest {
 | 规则 | 作用 |
 |------|------|
 | `framework_should_use_jmolecules_architecture_annotations_internally` | JFoundry 框架内部直接使用 jMolecules 架构注解，不依赖 JFoundry 包装注解；包装注解作为业务项目门面保留 |
+| `domain_must_not_depend_on_outer_layers` | `io.huahill.jfoundry.domain..` 不得依赖 application、适配器、Quarkus 构建期模块和 autoconfigure 包 |
+| `application_must_not_depend_on_outer_layers` | `io.huahill.jfoundry.application..` 不得依赖适配器、Quarkus 构建期模块和 autoconfigure 包 |
 | `domain_packages_should_be_onion_domain_ring` | `io.huahill.jfoundry.domain..` 必须标注 Onion 简化 `DomainRing` |
 | `application_packages_should_be_onion_application_ring` | `io.huahill.jfoundry.application..` 必须标注 Onion 简化 `ApplicationRing` |
-| `infrastructure_packages_should_be_onion_infrastructure_ring` | `io.huahill.jfoundry.infrastructure..` 必须标注 Onion 简化 `InfrastructureRing` |
+| `infrastructure_packages_should_be_onion_infrastructure_ring` | `io.huahill.jfoundry.infrastructure..`、`http..`、`web..`、`webmvc..`、`problem..` 下的适配器包必须标注 Onion 简化 `InfrastructureRing` |
+
+这些规则只约束 jfoundry 自身的包。HTTP、Web 和 Problem Details 适配器与持久化、消息一样属于基础设施环，包括各运行时的适配器包；
+Spring Boot 自动配置和 Quarkus deployment 模块是装配代码，不属于任何环。框架自身和每个运行时的集成测试模块都会在类路径上执行这组规则，
+新增运行时适配器模块时要把它加入对应 `jfoundry-<runtime>-integration-tests` 的测试类路径，自检才能看到它。
 
 ### CqrsRules 与 HexagonalConventionRules
 
@@ -138,7 +144,7 @@ Hexagonal、Onion Simple 和 Onion Classical 主架构入口会在分析范围�
 
 ## jMolecules 官方 DDD 规则
 
-`JFoundryRules.jmoleculesDdd()` 聚合 `jmolecules-archunit` `0.33.0` 提供的 DDD 原生规则：
+`JFoundryRules.jmoleculesDdd()` 聚合 `jmolecules-archunit` 提供的 DDD 原生规则：
 
 - `JMoleculesDddRules.aggregateReferencesShouldBeViaIdOrAssociation()` —— 聚合之间只能通过 Id 或 Association 引用，避免直接对象引用导致的边界穿透
 - `JMoleculesDddRules.valueObjectsMustNotReferToIdentifiables()` —— 值对象不得引用具备身份的实体或聚合
@@ -146,7 +152,36 @@ Hexagonal、Onion Simple 和 Onion Classical 主架构入口会在分析范围�
 jMolecules 原生架构规则不再通过一个混合入口暴露，而是随 `JFoundryRules.hexagonal()`、`JFoundryRules.hexagonalStrict()`、
 `JFoundryRules.onionSimple()` 或 `JFoundryRules.onionClassical()` 进入对应主风格入口。
 
-> 说明：`jmolecules-integrations` 的版本由 `jmolecules-bom` `2025.0.2` 统一锁定为 `0.33.0`（`0.34.0` 并不存在于 Maven Central，`jmolecules-integrations` 的版本号从 `0.33.0` 直接跳到 `1.6.0`）。业务侧无需在 pom 中单独声明此版本。
+> 说明：`jmolecules-archunit` 的版本由 `jmolecules-bom` 统一管理，业务侧无需在 pom 中单独声明。
+
+## 架构单元
+
+jMolecules 的架构单元（Architectural Unit）是标注了 `@Module`、`@Hexagon`、`@Onion`、`@Layered` 或自定义
+`@ArchitecturalUnit` 注解的包及其子包。主架构入口携带的 jMolecules 原生规则会按单元分别校验：
+
+- 单元内部，以及单元与单元之外代码之间的引用，仍按原有的环或端口规则校验。
+- 单元之间的引用由两端共同决定：引用方的角色必须是允许访问其他单元的角色（referrers），被引用方必须暴露目标角色（exposure）。
+- 没有声明任何单元时，行为与引入架构单元之前完全一致。jfoundry 自身的包不声明单元。
+
+默认值偏向收紧：
+
+| 风格 | 默认可引用其他单元的角色 | 默认对外暴露的角色 |
+|------|--------------------------|--------------------|
+| Onion Simple 与 Onion Classical | 基础设施环 | 基础设施环 |
+| Hexagonal | Secondary Adapter | Primary Adapter |
+
+因此，按模块标注了 `@Module` 的业务项目里，"订单模块的应用服务调用库存模块的应用服务"这类跨模块调用默认会被拦下。
+`JFoundryRules` 入口固定使用上述默认值，需要调整时直接使用 `jmolecules-archunit` 的 options 入口：
+
+- 放开应用层互调：`OnionVerificationOptions.defaults().withDirectApplicationAccess()` 或
+  `HexagonalVerificationOptions.defaults().withDirectApplicationAccess()`。Onion 的领域环仍然不能跨单元引用。
+- 只放开单个方向：在被引用单元上声明 `@Onion(additionallyExposes = Onion.Exposure.APPLICATION)` 或
+  `@Hexagon(additionallyExposes = Hexagon.Exposure.PRIMARY_PORTS)`；引用方的限制由它自己的 `refersVia` 决定。
+- 关闭单元解析：`withUnitResolver(ArchitecturalUnitResolver.none())`，回到整个分析范围视为单一架构的旧行为。
+
+Onion 的 `Exposure` 不包含领域环，因此一个单元的领域模型不能被其他单元引用，跨模块协作必须经过应用层或使用标识符。
+`@Module` 同样声明架构单元，已经使用它的项目会按上述规则校验。
+`ArchitectureStyleRules.hexagonal_and_onion_must_not_be_mixed` 仍按整个分析范围判断，不随单元放宽。
 
 ## 精细控制
 
@@ -171,7 +206,6 @@ ArchTests aggregateRepositoryRules = JFoundryRules.aggregateRepositoryConvention
 <dependency>
     <groupId>io.github.huahill</groupId>
     <artifactId>jfoundry-architecture-test</artifactId>
-    <version>1.0.1</version>
     <scope>test</scope>
 </dependency>
 ```

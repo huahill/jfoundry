@@ -143,6 +143,8 @@ class ArchitectureTest {
 
 `JFoundryRules.onionSimple()` 和 `JFoundryRules.onionClassical()` 分别给出基础守护规则 + 单一主架构风格入口，并附带 Hexagonal/Onion 互斥规则。`JFoundryRules.hexagonalStrict()` 是 Hexagonal 项目的推荐入口：它包含 `JFoundryRules.hexagonal()` 的基础 Hexagonal 依赖规则，也包含 JFoundry 对端口、适配器、包名和持久化细节隔离的推荐落地约定。每个主架构入口还会在分析范围内完全没有对应架构注解时直接失败，避免注解驱动规则以空集形式产生假通过；这个守卫只要求所选风格至少被声明一次，不要求局部分析范围必须同时出现所有角色或 Ring。若只需要 jMolecules 原生 Hexagonal 规则，可单独使用 `JFoundryRules.hexagonal()`。
 
+这些入口中的 jMolecules 原生规则会按 `@Module` 这类架构单元分别校验，单元之间的默认暴露规则和调整方式见 [ArchUnit 架构规则](archunit-rules.md)。
+
 ## 权威参考
 
 - jMolecules Architecture：<https://github.com/xmolecules/jmolecules/tree/main/jmolecules-architecture>

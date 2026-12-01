@@ -32,6 +32,12 @@ import java.util.Objects;
 /// {@link #jmoleculesDdd()} returns selected official jMolecules DDD rules.
 /// {@link #cqrs()} returns optional CQRS rules;
 /// {@link #aggregateRepositoryConventions()} returns optional aggregate repository boundary conventions.
+/// <p>
+/// The native jMolecules rules inside {@link #hexagonal()}, {@link #onionSimple()}, and {@link #onionClassical()}
+/// verify architectural units such as jMolecules {@code @Module} packages individually, with the jMolecules defaults
+/// for references between units: Onion units expose and are only referenced by their infrastructure ring, and
+/// Hexagonal units expose primary adapters and are only referenced by secondary adapters. Projects that need other
+/// defaults use the {@code jmolecules-archunit} options API directly.
 public final class JFoundryRules {
 
     private JFoundryRules() {
