@@ -4,7 +4,7 @@ import io.huahill.jfoundry.domain.repository.AggregateRepository;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition;
-import org.jmolecules.archunit.JMoleculesRules;
+import org.jmolecules.archunit.JMoleculesDddRules;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Method;
@@ -54,7 +54,7 @@ class DomainArchitectureTest {
                 .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
                 .importPackages("io.huahill.jfoundry");
 
-        JMoleculesRules.aggregateReferencesShouldBeViaIdOrAssociation().check(classes);
+        JMoleculesDddRules.aggregateReferencesShouldBeViaIdOrAssociation().check(classes);
     }
 
     private static void assertRepositoryMethods(Class<?> repositoryType, List<String> violations) {

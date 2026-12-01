@@ -1,57 +1,40 @@
 package io.huahill.jfoundry.integration.architecture;
 
-import com.tngtech.archunit.core.domain.JavaClasses;
-import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.junit.AnalyzeClasses;
+import com.tngtech.archunit.junit.ArchTest;
+import com.tngtech.archunit.junit.ArchTests;
 import io.huahill.jfoundry.test.archunit.FrameworkModuleRules;
 import org.junit.jupiter.api.Test;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import java.util.List;
 
+/// Verifies the framework module boundaries across the packaged core, infrastructure, and Spring modules.
+@AnalyzeClasses(packages = "io.huahill.jfoundry", importOptions = ImportOption.DoNotIncludeTests.class)
 class FrameworkModuleArchitectureTest {
 
-    private final JavaClasses classes = new ClassFileImporter()
-            .withImportOption(new ImportOption.DoNotIncludeTests())
-            .importPackages("io.huahill.jfoundry");
+    @ArchTest
+    static final ArchTests frameworkModuleRules = ArchTests.in(FrameworkModuleRules.class);
 
     @Test
-    void importsRepresentativeClassesFromCoreInfrastructureAndSpringModules() {
-        assertThat(classes).anyMatch(javaClass ->
-                javaClass.getName().equals("io.huahill.jfoundry.domain.entity.BaseEntity"));
-        assertThat(classes).anyMatch(javaClass ->
-                javaClass.getName().equals("io.huahill.jfoundry.application.outbox.OutboxMessageStore"));
-        assertThat(classes).anyMatch(javaClass ->
-                javaClass.getName().equals("io.huahill.jfoundry.infrastructure.messaging.spring.sender.SpringRabbitMessageSender"));
-        assertThat(classes).anyMatch(javaClass ->
-                javaClass.getName().equals("io.huahill.jfoundry.autoconfigure.messaging.kafka.KafkaMessageSenderAutoConfiguration"));
-    }
-
-    @Test
-    void frameworkModuleRulesHoldAcrossThePackagedFrameworkModules() {
-        FrameworkModuleRules.domain_must_not_depend_on_outer_layers.check(classes);
-        FrameworkModuleRules.application_must_not_depend_on_outer_layers.check(classes);
-        FrameworkModuleRules.framework_should_use_jmolecules_architecture_annotations_internally.check(classes);
-        FrameworkModuleRules.domain_packages_should_be_onion_domain_ring.check(classes);
-        FrameworkModuleRules.application_packages_should_be_onion_application_ring.check(classes);
-        FrameworkModuleRules.infrastructure_packages_should_be_onion_infrastructure_ring.check(classes);
-        FrameworkModuleRules.spring_autoconfigure_packages_should_not_be_onion_rings.check(classes);
-        FrameworkModuleRules.infrastructure_must_not_depend_on_spring_autoconfigure.check(classes);
-        FrameworkModuleRules.application_store_ports_should_be_in_application_ring.check(classes);
-        FrameworkModuleRules.domain_event_dispatcher_should_be_in_application_ring.check(classes);
-        FrameworkModuleRules.domain_event_context_should_be_in_application_ring.check(classes);
-        FrameworkModuleRules.domain_event_outbox_recorder_should_be_in_application_ring.check(classes);
-        FrameworkModuleRules.message_sender_should_be_in_application_ring.check(classes);
-        FrameworkModuleRules.payload_serializer_should_be_in_application_ring.check(classes);
-        FrameworkModuleRules.externalization_rules_should_not_be_in_messaging_package.check(classes);
-        FrameworkModuleRules.event_externalization_rules_should_be_in_application_ring.check(classes);
-        FrameworkModuleRules.outbox_dispatcher_should_be_in_application_ring.check(classes);
-        FrameworkModuleRules.infrastructure_message_stores_should_be_in_infrastructure_ring.check(classes);
-        FrameworkModuleRules.spring_application_event_dispatcher_should_be_in_infrastructure_ring.check(classes);
-        FrameworkModuleRules.spring_event_dispatcher_should_not_be_in_messaging_package.check(classes);
-        FrameworkModuleRules.default_domain_event_outbox_recorder_should_be_in_application_ring.check(classes);
-        FrameworkModuleRules.outbox_domain_event_dispatcher_should_be_in_infrastructure_ring.check(classes);
-        FrameworkModuleRules.kafka_message_sender_should_be_in_infrastructure_ring.check(classes);
-        FrameworkModuleRules.jackson_payload_serializer_should_be_in_infrastructure_ring.check(classes);
-        FrameworkModuleRules.jdk_outbox_worker_should_be_in_application_ring.check(classes);
+    void classpathContainsTheCoreInfrastructureAndSpringModules() throws ClassNotFoundException {
+        for (String representative : List.of(
+                "io.huahill.jfoundry.domain.entity.BaseEntity",
+                "io.huahill.jfoundry.application.outbox.OutboxMessageStore",
+                "io.huahill.jfoundry.http.HttpLogFormatter",
+                "io.huahill.jfoundry.problem.ProblemCatalog",
+                "io.huahill.jfoundry.infrastructure.messaging.jackson.JacksonPayloadSerializer",
+                "io.huahill.jfoundry.infrastructure.observability.otel.OpenTelemetryJFoundryObservability",
+                "io.huahill.jfoundry.infrastructure.messaging.spring.sender.SpringRabbitMessageSender",
+                "io.huahill.jfoundry.infrastructure.event.spring.dispatcher.SpringApplicationEventDispatcher",
+                "io.huahill.jfoundry.infrastructure.observability.spring.MicrometerJFoundryObservability",
+                "io.huahill.jfoundry.http.spring.HttpLoggingSupport",
+                "io.huahill.jfoundry.http.spring.client.HttpLoggingInterceptor",
+                "io.huahill.jfoundry.web.spring.client.RestClientSupport",
+                "io.huahill.jfoundry.web.spring.filter.HttpLoggingFilter",
+                "io.huahill.jfoundry.webmvc.spring.ProblemDetailsExceptionHandler",
+                "io.huahill.jfoundry.autoconfigure.messaging.kafka.KafkaMessageSenderAutoConfiguration")) {
+            Class.forName(representative, false, getClass().getClassLoader());
+        }
     }
 }

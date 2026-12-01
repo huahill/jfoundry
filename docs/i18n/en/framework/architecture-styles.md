@@ -164,6 +164,10 @@ analyzed scope contains no matching architecture annotation at all. This prevent
 driven rule set from passing as an empty no-op. It does not require every possible role or ring to
 appear in a deliberately partial analysis scope.
 
+The native jMolecules rules in these entrypoints verify architectural units such as `@Module`
+packages individually. See [archunit-rules.md](archunit-rules.md) for the default exposure between
+units and how to adjust it.
+
 ## References
 
 - jMolecules Architecture: <https://github.com/xmolecules/jmolecules/tree/main/jmolecules-architecture>

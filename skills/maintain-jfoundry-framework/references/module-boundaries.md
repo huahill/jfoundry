@@ -94,9 +94,20 @@ jfoundry framework internals use Onion simplified:
 
 - `io.huahill.jfoundry.domain..` is the domain ring.
 - `io.huahill.jfoundry.application..` is the application ring.
-- `io.huahill.jfoundry.infrastructure..` is the infrastructure ring.
+- `io.huahill.jfoundry.infrastructure..` is the infrastructure ring, together with the shared HTTP (`http..`),
+  inbound web (`web..`, `webmvc..`), and Problem Details (`problem..`) adapter packages.
+
+Declare the matching ring annotation on every adapter package, including runtime adapter packages under
+`jfoundry-jakarta` and `jfoundry-runtime`, and declare `jmolecules-onion-architecture` in the POM of a module that
+uses a ring annotation. Spring Boot auto-configuration and Quarkus deployment modules are assembly code and belong
+to no ring.
 
 Use jMolecules architecture annotations internally. The JFoundry wrapper annotations remain public facades for business projects.
+
+`FrameworkModuleRules` enforce these boundaries. The framework and each `jfoundry-<runtime>-integration-tests` module
+apply them to the classes on their classpath in `FrameworkModuleArchitectureTest`. When adding a runtime adapter
+module, put it on the matching integration test module's test classpath so that the self-check sees it; for Helidon,
+also exclude it from the default surefire execution so that the `@HelidonTest` container does not load it.
 
 ## Red Flags
 
@@ -109,3 +120,4 @@ Use jMolecules architecture annotations internally. The JFoundry wrapper annotat
 - A default starter starts pulling broker clients, Outbox store adapters, Inbox store adapters, or MyBatis-Plus stores implicitly.
 - Outbox/Inbox persistence data starts extending aggregate persistence abstractions.
 - Boot auto-configuration is marked as an Onion ring package.
+- A runtime, HTTP, or web adapter package declares no Onion ring, or a Quarkus deployment package is marked as one.

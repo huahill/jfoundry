@@ -8,6 +8,8 @@ jfoundry core 模块不得依赖 Spring、Spring Boot、Helidon、Quarkus、Micr
 
 `jfoundry-core` 是运行时无关框架模块的目录分组，包含领域、架构、应用和基础设施模块；它不改变这些模块内部的 Onion 依赖方向。`jfoundry-runtime` 聚合外层运行时适配器。`jfoundry-jakarta` 包含由多个 Jakarta 运行时复用的可移植 JAX-RS 与 JTA 实现，但不负责 CDI 注册或容器生命周期。Spring 使用 `runtime/`、`autoconfigure/` 和 `starters/`，Quarkus 使用 `runtime/` 和 `deployment/`；每种运行时均直接包含一个 `jfoundry-<runtime>-integration-tests` 模块。
 
+框架内部用 jMolecules 注解声明 Onion 简化风格的环：`io.huahill.jfoundry.domain..` 是领域环，`io.huahill.jfoundry.application..` 是应用环；基础设施环除 `io.huahill.jfoundry.infrastructure..` 外，还包含共享的 HTTP、入站 Web 和 Problem Details 适配器包根 `http..`、`web..`、`webmvc..` 与 `problem..`。`jfoundry-jakarta` 和 `jfoundry-runtime` 下的运行时适配器在各自的包上声明 `@InfrastructureRing`。Spring Boot 自动配置和 Quarkus deployment 模块是装配代码，不属于任何环。`FrameworkModuleRules` 守护这些边界，每个 `jfoundry-<runtime>-integration-tests` 模块会在其类路径上执行这组规则。
+
 ## 模块职责
 
 | 区域 | 模块 |

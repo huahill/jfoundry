@@ -27,6 +27,7 @@ mvn test
 | Domain model API | `mvn -pl jfoundry-domain test` |
 | Architecture annotations | `mvn -pl jfoundry-core/jfoundry-architecture/jfoundry-hexagonal test` or relevant module |
 | ArchUnit rules | `mvn -pl jfoundry-core/jfoundry-architecture/jfoundry-architecture-test test` |
+| Runtime adapter ring declaration or module boundary | `mvn -pl jfoundry-runtime/<runtime>/jfoundry-<runtime>-integration-tests -am test -Dtest=FrameworkModuleArchitectureTest -Dsurefire.failIfNoSpecifiedTests=false` (add `-Pit` for Spring) |
 | Application SPI/core | `mvn -pl jfoundry-core/jfoundry-application/<module> test` |
 | Transaction core | `mvn -pl jfoundry-core/jfoundry-application/jfoundry-transaction-core test` |
 | Outbox core | `mvn -pl jfoundry-core/jfoundry-application/jfoundry-outbox-core test` |
@@ -50,6 +51,10 @@ mvn test
 - Add focused unit tests near changed behavior.
 - Add auto-configuration condition tests for new Boot wiring.
 - Add ArchUnit self-tests for new architecture rules.
+- `FrameworkModuleArchitectureTest` in each `jfoundry-runtime/<runtime>/jfoundry-<runtime>-integration-tests` module applies
+  `FrameworkModuleRules` to the framework modules on its classpath. Helidon keeps adapters that need broker, JPA, or scheduling
+  configuration off the `@HelidonTest` container classpath through a dedicated surefire execution: add a new Helidon adapter both
+  to that module's test dependencies and to the `classpathDependencyExcludes` of the default execution.
 - Add persistence tests for store or repository behavior.
 - Add concurrency tests for claim, retry, idempotency, or state transition changes.
 - Add runtime-local middleware integration tests only when behavior requires a concrete runtime, real database, broker, Testcontainers, or Native Image verification; keep framework-neutral tests next to the core or infrastructure implementation.

@@ -183,6 +183,12 @@
                 </exclusion>
             </exclusions>
         </dependency>
+        <!-- Runs the framework module architecture self-check over the packaged Quarkus runtime modules. -->
+        <dependency>
+            <groupId>io.github.huahill</groupId>
+            <artifactId>jfoundry-architecture-test</artifactId>
+            <scope>test</scope>
+        </dependency>
 
         <dependency>
             <groupId>io.quarkus</groupId>
