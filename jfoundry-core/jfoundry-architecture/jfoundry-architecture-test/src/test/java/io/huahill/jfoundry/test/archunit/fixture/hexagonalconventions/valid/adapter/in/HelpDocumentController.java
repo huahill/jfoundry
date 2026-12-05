@@ -1,6 +1,6 @@
 package io.huahill.jfoundry.test.archunit.fixture.hexagonalconventions.valid.adapter.in;
 
-import io.huahill.jfoundry.architecture.hexagonal.PrimaryAdapter;
+import org.jmolecules.architecture.hexagonal.PrimaryAdapter;
 import io.huahill.jfoundry.test.archunit.fixture.hexagonalconventions.valid.port.in.CreateHelpDocumentUseCase;
 
 @PrimaryAdapter

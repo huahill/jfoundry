@@ -60,16 +60,6 @@ public final class FrameworkModuleRules {
                     .because("application code must not depend on adapters, build-time modules, or autoconfiguration");
 
     @ArchTest
-    public static final ArchRule framework_should_use_jmolecules_architecture_annotations_internally =
-            noClasses()
-                    .that().resideInAPackage("io.huahill.jfoundry..")
-                    .and().resideOutsideOfPackage("io.huahill.jfoundry.architecture..")
-                    .and().doNotHaveFullyQualifiedName("io.huahill.jfoundry.test.archunit.ArchitectureStyleRules")
-                    .should().dependOnClassesThat().resideInAnyPackage("io.huahill.jfoundry.architecture..")
-                    .allowEmptyShould(true)
-                    .because("JFoundry architecture annotations are public API wrappers; framework internals use jMolecules directly");
-
-    @ArchTest
     public static final ArchRule domain_packages_should_be_onion_domain_ring =
             classes()
                     .that().resideInAPackage("io.huahill.jfoundry.domain..")

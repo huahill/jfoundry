@@ -50,21 +50,6 @@
       </dependency>
       <dependency>
         <groupId>io.github.huahill</groupId>
-        <artifactId>jfoundry-hexagonal</artifactId>
-        <version>${project.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>io.github.huahill</groupId>
-        <artifactId>jfoundry-onion</artifactId>
-        <version>${project.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>io.github.huahill</groupId>
-        <artifactId>jfoundry-cqrs</artifactId>
-        <version>${project.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>io.github.huahill</groupId>
         <artifactId>jfoundry-domain</artifactId>
         <version>${project.version}</version>
       </dependency>

@@ -31,7 +31,7 @@
         <mxCell id="core-group" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 6;strokeWidth=2;fillColor=#F8FAFC;strokeColor=#94A3B8;fontColor=#334155;fontSize=17;fontStyle=1;align=left;verticalAlign=top;spacingTop=14;spacingLeft=24;container=0;pointerEvents=0;" value="jfoundry-core/   source grouping (no aggregator POM)" vertex="1">
           <mxGeometry height="390" width="1480" x="60" y="430" as="geometry" />
         </mxCell>
-        <mxCell id="architecture" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#F3E8FF;strokeColor=#9333EA;strokeWidth=2;fontColor=#581C87;fontSize=14;align=center;verticalAlign=middle;spacing=10;" value="&lt;b&gt;jfoundry-architecture&lt;/b&gt;&lt;br&gt;&lt;br&gt;Hexagonal, Onion, CQRS&lt;br&gt;ArchUnit rules" vertex="1">
+        <mxCell id="architecture" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#F3E8FF;strokeColor=#9333EA;strokeWidth=2;fontColor=#581C87;fontSize=14;align=center;verticalAlign=middle;spacing=10;" value="&lt;b&gt;jfoundry-architecture&lt;/b&gt;&lt;br&gt;&lt;br&gt;jfoundry-architecture-test&lt;br&gt;ArchUnit rules" vertex="1">
           <mxGeometry height="175" width="300" x="90" y="515" as="geometry" />
         </mxCell>
         <mxCell id="domain" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;strokeWidth=2;fontColor=#172554;fontSize=14;align=center;verticalAlign=middle;spacing=10;" value="&lt;b&gt;jfoundry-domain&lt;/b&gt;&lt;br&gt;&lt;br&gt;aggregates, value objects&lt;br&gt;domain events, repositories" vertex="1">

@@ -17,10 +17,6 @@ class FrameworkArchitectureSelfTest {
             FrameworkModuleRules.application_must_not_depend_on_outer_layers;
 
     @ArchTest
-    static final ArchRule framework_should_use_jmolecules_architecture_annotations_internally =
-            FrameworkModuleRules.framework_should_use_jmolecules_architecture_annotations_internally;
-
-    @ArchTest
     static final ArchRule domain_packages_should_be_onion_domain_ring =
             FrameworkModuleRules.domain_packages_should_be_onion_domain_ring;
 

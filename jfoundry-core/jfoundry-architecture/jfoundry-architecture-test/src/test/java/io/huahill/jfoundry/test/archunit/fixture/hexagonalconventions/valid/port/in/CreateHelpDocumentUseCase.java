@@ -1,6 +1,6 @@
 package io.huahill.jfoundry.test.archunit.fixture.hexagonalconventions.valid.port.in;
 
-import io.huahill.jfoundry.architecture.hexagonal.PrimaryPort;
+import org.jmolecules.architecture.hexagonal.PrimaryPort;
 
 @PrimaryPort
 public interface CreateHelpDocumentUseCase {

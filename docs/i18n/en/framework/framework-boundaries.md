@@ -30,7 +30,7 @@ module applies them to the modules on its classpath.
 
 | Area | Modules |
 |------|---------|
-| Domain and architecture | `jfoundry-domain`, `jfoundry-architecture`, `jfoundry-hexagonal`, `jfoundry-onion`, `jfoundry-cqrs` |
+| Domain and architecture | `jfoundry-domain`, `jfoundry-architecture`, `jfoundry-architecture-test` |
 | Application contracts | `jfoundry-application-core`, `jfoundry-transaction-core`, `jfoundry-domain-event-core`, `jfoundry-messaging-core`, `jfoundry-outbox-core`, `jfoundry-domain-event-outbox-core`, `jfoundry-inbox-core` |
 | Framework-neutral adapters | `jfoundry-persistence-core`, `jfoundry-persistence-jpa`, `jfoundry-persistence-mybatis-plus`, `jfoundry-domain-event-persistence-bridge`, `jfoundry-messaging-jackson`, Outbox/Inbox JPA and MyBatis-Plus stores |
 | Shared Jakarta adapters | `jfoundry-http-jaxrs`, `jfoundry-web-jaxrs`, `jfoundry-restclient-jaxrs`, `jfoundry-transaction-jta`, `jfoundry-domain-event-jta`, `jfoundry-lock-el` |

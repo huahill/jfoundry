@@ -1,17 +1,12 @@
 # 架构风格指南
 
-JFoundry 通过 jMolecules 表达两类主架构风格：Hexagonal 和 Onion。它们都是纯 Java 注解模块，不依赖 Spring、Helidon 或 Quarkus。JFoundry 框架内部默认采用简化的 Onion；对外仍同时提供 Hexagonal 与 Onion 门面，业务项目按自己的架构偏好选择。
+JFoundry 使用 jMolecules 原生注解表达 Hexagonal 和 Onion 两类主架构风格，并提供对应的架构规则。注解位于 `org.jmolecules.architecture.*`，不依赖具体运行时。框架内部默认采用简化的 Onion；业务项目根据自己的架构语言选择。
 
-JFoundry 不再包装分层架构。分层架构、Hexagonal 和 Onion 在企业应用里经常表达同一组角色的不同视角；把它们叠加使用容易让新用户误以为需要同时维护多套架构词汇。若项目确实要使用分层架构，请直接依赖 `org.jmolecules:jmolecules-layered-architecture` 和 jMolecules ArchUnit 原生规则。
+## 注解依赖
 
-## 模块选择
+架构注解由 jMolecules 提供，JFoundry 不定义别名，也不包装架构单元注解。Onion 注解已通过 JFoundry 核心模块传递引入。使用 Hexagonal 时声明 `org.jmolecules:jmolecules-hexagonal-architecture`，使用 CQRS 时声明 `org.jmolecules:jmolecules-cqrs-architecture`；版本由 JFoundry 的 BOM 依赖链管理。
 
-| 模块 | 适用场景 |
-|------|----------|
-| `jfoundry-hexagonal` | 使用端口和适配器隔离应用核心与外部技术 |
-| `jfoundry-onion` | 使用 Onion 环形依赖保护领域模型 |
-
-`jfoundry-architecture` 是架构风格聚合 POM，不作为业务代码的直接运行时依赖。业务项目按需依赖具体模块。
+`jfoundry-architecture` 仅聚合提供可复用架构规则的 `jfoundry-architecture-test`，不是业务代码的注解依赖。若项目选择分层架构，请直接使用 `org.jmolecules:jmolecules-layered-architecture` 和 jMolecules 原生规则。
 
 ## 选择原则
 
@@ -27,7 +22,7 @@ Hexagonal 架构角色说明：
 | `@SecondaryPort` | 应用核心对外部能力的出站需求 | 普通端口位于 `application.port.out`；聚合 Repository 可保留在 `domain.repository` | `OrderRepository`、`PaymentGatewayPort`、`OrderEventPublisherPort` |
 | `@SecondaryAdapter` | 外部能力的具体实现 | `adapter.out.persistence`、`adapter.out.messaging`、`adapter.out.client` | MyBatis 适配器、Kafka 发送器、支付 SDK 适配器 |
 
-JFoundry 不提供裸 `@Port` / `@Adapter` 包装注解；如果方向明确，就使用 Primary 或 Secondary 特化注解。如果项目确实需要模糊角色，请直接使用 jMolecules 原生 `@Port` / `@Adapter`。Spring Boot 自动配置只负责装配适配器，不标注为适配器。
+如果方向明确，就使用 jMolecules 原生的 Primary 或 Secondary 特化注解。Spring Boot 自动配置只负责装配适配器，不标注为适配器。
 
 聚合 Repository 首先是 DDD Repository 契约。在 Hexagonal 项目中，它可以同时标注为 `@SecondaryPort`，但仍保留在 `domain.repository`，不需要在应用层 `port.out` 再复制一份接口。`@SecondaryAdapter` 可以实现普通 Secondary Port，也可以实现这种 DDD Repository。
 
@@ -95,7 +90,7 @@ Onion 的 CQRS 命令使用按业务动作命名的应用处理器或服务，�
 
 ![onion-architecture.png](../../assets/onion-architecture.png)
 
-JFoundry 框架内部直接使用 jMolecules 原生架构注解，`jfoundry-hexagonal` 与 `jfoundry-onion` 保留为业务项目使用的稳定门面。`JFoundryRules` 会同时识别 JFoundry 包装注解和 jMolecules 原生注解。
+`JFoundryRules` 使用 jMolecules 原生架构注解识别角色。
 
 ### 如何选择？
 
@@ -105,7 +100,7 @@ JFoundry 框架内部直接使用 jMolecules 原生架构注解，`jfoundry-hexa
 | Hexagonal | 正在从控制器 → 服务 → 映射器迁移，希望逐步拆出主端口、次端口和适配器 | 控制器调主端口，应用服务调次端口，MyBatis 适配器实现次端口 |
 | Hexagonal | 领域事件需要可靠外部化，Outbox、MessageSender、消息代理发送器都要作为外部能力处理 | 订单创建后写 Outbox，再由 Kafka `MessageSender` 投递 |
 | Onion | 更关心依赖向领域核心收敛，不需要显式区分主端口和次端口 | 定价、计费、审批规则库主要维护聚合、值对象和领域服务，外部集成较少 |
-| Onion | 既有项目已经按领域层 / 应用层 / 基础设施分包，并且依赖方向基本向内 | 老系统保留 Onion 包结构，只补充 jfoundry 注解和 ArchUnit 规则 |
+| Onion | 既有项目已经按领域层 / 应用层 / 基础设施分包，并且依赖方向基本向内 | 老系统保留 Onion 包结构，只补充 jMolecules 注解和 jfoundry ArchUnit 规则 |
 | Onion Classical | 团队明确需要区分领域模型、领域服务、应用服务、基础设施等更细的环 | 复杂领域平台已有成熟的 Onion Classical 术语和包结构 |
 | 不强制选择完整架构风格 | 简单 CRUD 后台、短期原型、没有明显业务不变量或外部端口 | 管理台只维护少量表单和列表，可先使用更简单的 Spring Boot 分层 |
 

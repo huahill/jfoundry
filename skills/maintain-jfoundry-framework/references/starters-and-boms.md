@@ -135,9 +135,10 @@ Starters are user-facing dependency entry points. They should:
 ## Runtime-Neutral Dependency Entry Points
 
 Do not publish runtime-neutral starter wrappers. Consumers depend directly on the Domain, Application,
-architecture-style, and framework-neutral adapter modules they use. In particular, architecture style is
-an explicit project choice: select `jfoundry-hexagonal` or `jfoundry-onion` instead of allowing a runtime
-integration to select or combine them implicitly.
+framework-neutral adapter modules, and native jMolecules architecture artifacts they use. Architecture
+style is an explicit project choice: use jMolecules annotations directly instead of allowing a runtime
+integration to select or combine styles implicitly. Onion annotations arrive through core modules;
+Hexagonal and CQRS artifacts are explicit consumer dependencies managed by the BOM chain.
 
 Keep runtime-managed clients, broker senders, and platform lifecycle assembly in the matching Spring,
 Quarkus, or Helidon integration.

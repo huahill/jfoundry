@@ -7,8 +7,7 @@ Use this file before adding modules, classes, annotations, rules, adapters, star
 | Change | Location |
 |---|---|
 | Domain building block, entity/value object/event abstraction | `jfoundry-domain` |
-| Architecture facade annotation | `jfoundry-core/jfoundry-architecture/jfoundry-hexagonal` or `jfoundry-core/jfoundry-architecture/jfoundry-onion` |
-| CQRS annotation or dispatcher contract | `jfoundry-core/jfoundry-architecture/jfoundry-cqrs` |
+| Architecture or CQRS annotation | Native `org.jmolecules.architecture.*` annotation; do not introduce aliases or wrap architectural units |
 | Reusable ArchUnit rule or test helper | `jfoundry-core/jfoundry-architecture/jfoundry-architecture-test` |
 | Application service marker or application-layer contract | `jfoundry-core/jfoundry-application/jfoundry-application-core` |
 | Application transaction abstraction or `TransactionRunner` contract | `jfoundry-core/jfoundry-application/jfoundry-transaction-core` |
@@ -38,7 +37,7 @@ Use this file before adding modules, classes, annotations, rules, adapters, star
 | Quarkus consumer, middleware, or Native Image integration verification | `jfoundry-runtime/jfoundry-quarkus/jfoundry-quarkus-integration-tests` |
 | Helidon MP CDI, JTA, JAX-RS, scheduling, or JPA runtime behavior | Direct capability modules under `jfoundry-runtime/jfoundry-helidon` |
 | Helidon MP consumer, middleware, or Native Image integration verification | `jfoundry-runtime/jfoundry-helidon/jfoundry-helidon-integration-tests` |
-| User dependency entry point | A direct Domain, Application, architecture-style, or framework-neutral adapter dependency; use `jfoundry-runtime/jfoundry-spring/starters` for Spring Boot assembly |
+| User dependency entry point | A direct Domain, Application, native jMolecules architecture annotation, or framework-neutral adapter dependency; use `jfoundry-runtime/jfoundry-spring/starters` for Spring Boot assembly |
 | Framework-neutral unit or adapter verification | Next to the core or infrastructure implementation under test |
 
 ## Decision Rules

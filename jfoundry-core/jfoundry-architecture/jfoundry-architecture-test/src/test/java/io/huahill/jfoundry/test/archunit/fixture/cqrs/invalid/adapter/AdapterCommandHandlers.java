@@ -1,7 +1,7 @@
 package io.huahill.jfoundry.test.archunit.fixture.cqrs.invalid.adapter;
 
-import io.huahill.jfoundry.architecture.cqrs.CommandDispatcher;
-import io.huahill.jfoundry.architecture.cqrs.CommandHandler;
+import org.jmolecules.architecture.cqrs.CommandDispatcher;
+import org.jmolecules.architecture.cqrs.CommandHandler;
 
 class AdapterCommandHandlers {
 
