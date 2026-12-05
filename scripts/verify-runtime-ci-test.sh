@@ -95,6 +95,16 @@ main spring --stage native-mybatis-plus
 assert_contains "maven::-pl ${SPRING_INTEGRATION_MODULE} -am -Pnative-mybatis-plus verify"
 assert_not_contains "spring-native-smoke"
 
+CALLS=()
+main spring --stage native-jpa
+assert_contains "maven::-pl ${SPRING_INTEGRATION_MODULE} -am -Pnative-jpa verify"
+assert_not_contains "spring-native-smoke"
+
+if (main quarkus --stage native-jpa) >/dev/null 2>&1; then
+    echo "The JPA consumer stage must reject other runtimes." >&2
+    exit 1
+fi
+
 GRAALVM_HOME="/graalvm"
 is_macos() {
     return 0
@@ -124,6 +134,7 @@ main all
 assert_before "-Pit verify" "spring-native-smoke"
 assert_before "spring-native-smoke" "-Pjvm-integration verify"
 assert_before "spring-native-smoke" "-Pnative-mybatis-plus verify"
+assert_before "-Pnative-mybatis-plus verify" "-Pnative-jpa verify"
 assert_contains "helidon-native-smoke"
 assert_contains "-pl ${HELIDON_INTEGRATION_MODULE} -am -Pjvm-redisson verify"
 assert_before "-pl ${HELIDON_INTEGRATION_MODULE} -am -Pjvm-redisson verify" "helidon-native-smoke"

@@ -299,3 +299,13 @@ JAVA_25_HOME=/path/to/java-25 \
 GRAALVM_HOME=/path/to/graalvm-25 \
 bash scripts/verify-runtime-ci.sh spring
 ```
+
+The `native-jpa` stage builds an application-service consumer with domain-event externalization,
+JPA Outbox, Flyway, and PostgreSQL. It runs the same commit/rollback assertions on the JVM and the
+native executable, checking business rows, serialized Outbox metadata, migration execution, and
+HTTPS URL support. Missing Docker or a missing executable fails verification. This stage is a
+required CI merge-gate dependency.
+
+```bash
+GRAALVM_HOME=/path/to/graalvm-25 bash scripts/verify-runtime-ci.sh spring --stage native-jpa
+```
