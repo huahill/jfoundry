@@ -24,17 +24,17 @@ final class JFoundryRuleSets {
     }
 
     static final class Hexagonal {
-
         @ArchTest
-        static final ArchTests baseline = ArchTests.in(Baseline.class);
-
+        static final ArchTests guards = ArchTests.in(HexagonalGuards.class);
         @ArchTest
         static final ArchRule jmolecules = JMoleculesArchitectureRules.ensureHexagonal();
+    }
 
+    static final class HexagonalGuards {
         @ArchTest
-        static final ArchRule architectureStyleDeclared =
-                ArchitectureStyleRules.hexagonal_must_be_declared;
-
+        static final ArchTests baseline = ArchTests.in(Baseline.class);
+        @ArchTest
+        static final ArchRule architectureStyleDeclared = ArchitectureStyleRules.hexagonal_must_be_declared;
         @ArchTest
         static final ArchRule noMixedArchitectureStyles =
                 ArchitectureStyleRules.hexagonal_and_onion_must_not_be_mixed;
@@ -49,35 +49,42 @@ final class JFoundryRuleSets {
         static final ArchTests conventions = ArchTests.in(HexagonalConventionRules.class);
     }
 
-    static final class OnionSimple {
-
+    static final class HexagonalStrictGuards {
         @ArchTest
-        static final ArchTests baseline = ArchTests.in(Baseline.class);
+        static final ArchTests architecture = ArchTests.in(HexagonalGuards.class);
+        @ArchTest
+        static final ArchTests conventions = ArchTests.in(HexagonalConventionRules.class);
+    }
 
+    static final class OnionSimple {
+        @ArchTest
+        static final ArchTests guards = ArchTests.in(OnionSimpleGuards.class);
         @ArchTest
         static final ArchRule jmolecules = JMoleculesArchitectureRules.ensureOnionSimple();
+    }
 
+    static final class OnionSimpleGuards {
         @ArchTest
-        static final ArchRule architectureStyleDeclared =
-                ArchitectureStyleRules.onion_simple_must_be_declared;
-
+        static final ArchTests baseline = ArchTests.in(Baseline.class);
+        @ArchTest
+        static final ArchRule architectureStyleDeclared = ArchitectureStyleRules.onion_simple_must_be_declared;
         @ArchTest
         static final ArchRule noMixedArchitectureStyles =
                 ArchitectureStyleRules.hexagonal_and_onion_must_not_be_mixed;
     }
 
     static final class OnionClassical {
-
         @ArchTest
-        static final ArchTests baseline = ArchTests.in(Baseline.class);
-
+        static final ArchTests guards = ArchTests.in(OnionClassicalGuards.class);
         @ArchTest
         static final ArchRule jmolecules = JMoleculesArchitectureRules.ensureOnionClassical();
+    }
 
+    static final class OnionClassicalGuards {
         @ArchTest
-        static final ArchRule architectureStyleDeclared =
-                ArchitectureStyleRules.onion_classical_must_be_declared;
-
+        static final ArchTests baseline = ArchTests.in(Baseline.class);
+        @ArchTest
+        static final ArchRule architectureStyleDeclared = ArchitectureStyleRules.onion_classical_must_be_declared;
         @ArchTest
         static final ArchRule noMixedArchitectureStyles =
                 ArchitectureStyleRules.hexagonal_and_onion_must_not_be_mixed;

@@ -146,6 +146,9 @@ Need inward dependencies and domain-centered ring language -> Onion
 Simple CRUD or short-lived prototype -> Do not introduce a full style yet
 ```
 
+Projects declaring architectural units can combine guards with the options overloads described in
+[architecture rules](archunit-rules.md#architectural-units).
+
 ## Rule Entry Points
 
 ```java

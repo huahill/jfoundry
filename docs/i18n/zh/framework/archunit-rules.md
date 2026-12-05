@@ -132,6 +132,9 @@ ArchTests hexagonalRules = JFoundryRules.hexagonalStrict();
 - `JFoundryRules.hexagonal()`：基础守护规则 + jMolecules Hexagonal 主风格入口；适合只需要原生 Hexagonal 依赖规则、不需要 JFoundry 包名和类型形态约定的场景。
 - `JFoundryRules.hexagonalConventions()`：只启用 JFoundry Hexagonal 推荐落地约定，可与自定义主架构规则组合使用。
 - `JFoundryRules.hexagonalAdapterPackageConvention(...)`：守护所选的一套 Hexagonal Adapter 方向包名。
+- `JFoundryRules.hexagonalGuards()`、`hexagonalStrictGuards()`：保留基础与风格守护规则，不包含原生风格规则；严格入口还包含推荐落地约定。
+- `JFoundryRules.onionSimpleGuards()`、`onionClassicalGuards()`：保留基础与风格守护规则，不包含原生风格规则。
+- `JFoundryRules.hexagonal(options)`、`onionSimple(options)`、`onionClassical(options)`：整体角色检查加独立可配置的单元边界检查。
 - `JFoundryRules.noMixedHexagonalAndOnion()`：单独启用 Hexagonal/Onion 互斥规则。
 
 Hexagonal、Onion Simple 和 Onion Classical 主架构入口会在分析范围内完全没有对应架构注解时
@@ -155,32 +158,92 @@ jMolecules 原生架构规则不再通过一个混合入口暴露，而是随 `J
 
 ## 架构单元
 
-jMolecules 的架构单元（Architectural Unit）是标注了 `@Module`、`@Hexagon`、`@Onion`、`@Layered` 或自定义
-`@ArchitecturalUnit` 注解的包及其子包。主架构入口携带的 jMolecules 原生规则会按单元分别校验：
+jMolecules 架构单元是标注了 `@Module`、`@Hexagon`、`@Onion`、`@Layered` 或自定义
+`@ArchitecturalUnit` 注解的包及其子包。现有无参入口保留 jMolecules 原生行为：
 
-- 单元内部，以及单元与单元之外代码之间的引用，仍按原有的环或端口规则校验。
-- 单元之间的引用由两端共同决定：引用方的角色必须是允许访问其他单元的角色（referrers），被引用方必须暴露目标角色（exposure）。
-- 没有声明任何单元时，行为与引入架构单元之前完全一致。jfoundry 自身的包不声明单元。
-
-默认值偏向收紧：
+- 单元内部应用角色依赖规则。
+- 单元之间的引用同时要求引用方角色获准跨单元访问，并且目标单元暴露被引用角色。
+- 所有单元之外的代码只能引用目标单元暴露的类型。
+- 单元边界规则不限制单元内部指向所有单元之外代码的引用。
+- 没有声明单元时，角色规则检查整个分析范围。jfoundry 自身的包不声明单元。
 
 | 风格 | 默认可引用其他单元的角色 | 默认对外暴露的角色 |
-|------|--------------------------|--------------------|
+|---|---|---|
 | Onion Simple 与 Onion Classical | 基础设施环 | 基础设施环 |
 | Hexagonal | Secondary Adapter | Primary Adapter |
 
-因此，按模块标注了 `@Module` 的业务项目里，"订单模块的应用服务调用库存模块的应用服务"这类跨模块调用默认会被拦下。
-`JFoundryRules` 入口固定使用上述默认值，需要调整时直接使用 `jmolecules-archunit` 的 options 入口：
+组合根由项目确定，jfoundry 不自动识别。架构单元继续使用原生注解，包括 `exposes` 和
+`refersVia` 声明。`ArchitectureStyleRules.hexagonal_and_onion_must_not_be_mixed` 始终检查
+整个分析范围，不因架构单元而放宽。
 
-- 放开应用层互调：`OnionVerificationOptions.defaults().withDirectApplicationAccess()` 或
-  `HexagonalVerificationOptions.defaults().withDirectApplicationAccess()`。Onion 的领域环仍然不能跨单元引用。
-- 只放开单个方向：在被引用单元上声明 `@Onion(additionallyExposes = Onion.Exposure.APPLICATION)` 或
-  `@Hexagon(additionallyExposes = Hexagon.Exposure.PRIMARY_PORTS)`；引用方的限制由它自己的 `refersVia` 决定。
-- 关闭单元解析：`withUnitResolver(ArchitecturalUnitResolver.none())`，回到整个分析范围视为单一架构的旧行为。
+### 分开检查角色依赖和单元边界
 
-Onion 的 `Exposure` 不包含领域环，因此一个单元的领域模型不能被其他单元引用，跨模块协作必须经过应用层或使用标识符。
-`@Module` 同样声明架构单元，已经使用它的项目会按上述规则校验。
-`ArchitectureStyleRules.hexagonal_and_onion_must_not_be_mixed` 仍按整个分析范围判断，不随单元放宽。
+将 `hexagonalStrictGuards()` 或 `hexagonalGuards()`、`onionSimpleGuards()`、
+`onionClassicalGuards()` 与对应的选项重载组合。选项重载包含两部分：
+
+1. 关闭单元解析，在**完整分析范围**上应用默认角色依赖规则。
+2. 使用传入选项检查单元边界，包括范围、引用方和暴露角色。
+
+传入选项只影响第二部分，不改变第一部分默认的角色查找方式和 Hexagonal 校验深度。
+选项不能为 `null`。从边界范围排除的类型仍接受角色检查。
+`hexagonalStrict()` 等价于严格守护规则加原生风格规则，行为保持不变。
+
+分析范围应覆盖整个应用，仅通过边界选项排除组合根和显式选择的端口签名模型。
+缩小 `@AnalyzeClasses` 会让被移除类型退出所有检查；对未拆分的
+`JMoleculesArchitectureRules.ensureHexagonal(options)` 设置范围也会缩小它的角色检查。
+
+在拆分的 Hexagonal 用法中，由调用单元的应用代码发起跨单元调用，并在调用单元上明确允许
+应用角色访问其他单元，例如：
+
+```java
+@org.jmolecules.architecture.hexagonal.Hexagon(
+        exposes = org.jmolecules.architecture.hexagonal.Hexagon.Exposure.PRIMARY_PORTS,
+        additionallyRefersVia = org.jmolecules.architecture.hexagonal.Hexagon.Referrer.APPLICATION)
+package com.example.app.order;
+```
+
+目标单元暴露主要端口。边界选项 `withReferrers(Hexagon.Referrer.APPLICATION, ...)` 或
+`withDirectApplicationAccess()` 也可允许应用角色引用；后者还会开放应用角色的暴露。
+Onion 项目使用对应的单元声明或 `OnionVerificationOptions`，应用层协作需要应用环暴露。
+Onion 领域环不能对其他单元暴露。
+
+拆分入口比原生按单元检查更严格：次要适配器引用另一个单元的主要端口会违反整体角色规则。
+若项目选择原生规则支持的适配器间接调用方式，需要使用原生带范围规则，并补足被排除类型失去的
+角色检查；拆分入口不支持这种调用方式。
+
+```java
+import com.tngtech.archunit.junit.AnalyzeClasses;
+import com.tngtech.archunit.junit.ArchTest;
+import com.tngtech.archunit.junit.ArchTests;
+import com.tngtech.archunit.core.importer.ImportOption.DoNotIncludeTests;
+import com.tngtech.archunit.lang.ArchRule;
+import io.huahill.jfoundry.test.archunit.JFoundryRules;
+import org.jmolecules.archunit.HexagonalVerificationOptions;
+
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideOutsideOfPackage;
+
+@AnalyzeClasses(packages = "com.example.app", importOptions = DoNotIncludeTests.class)
+class ArchitectureTest {
+    @ArchTest
+    static final ArchTests guards = JFoundryRules.hexagonalStrictGuards();
+
+    @ArchTest
+    static final ArchRule hexagonal = JFoundryRules.hexagonal(HexagonalVerificationOptions.defaults()
+            .withScope(resideOutsideOfPackage("..boot..")
+                    .and(resideOutsideOfPackage("..application.order.port.in.model.."))));
+}
+```
+
+示例中的模型包是项目确定的排除项，不是通用包名约定。在 jMolecules ArchUnit 0.34.0 中，
+位于 `@Application` 包的更深子包中的记录类型不具备自己的角色。`PRIMARY_PORTS` 暴露不会
+同时暴露这些记录类型，追加应用角色暴露也不会让未标注的记录类型对外可见。应从边界检查中
+排除明确选择的参数和结果模型，并通过项目规则将跨单元访问目标限制为声明的端口及选定的契约
+模型。不要为了消除模型违规而排除整个应用包。Onion Simple 和 Classical 的测试夹具也验证了
+未标注角色的签名模型无法被暴露的行为。
+
+项目应断言每个预期单元都已声明。两个单元互相调用会形成包级循环，应记录该决策，并在各单元
+内部检查包循环；不要使用拒绝既定协作关系的全局包切片无环规则。这些检查证明依赖方向和暴露
+范围，不证明数据所有权或语义独立性。
 
 ## 精细控制
 
