@@ -63,21 +63,6 @@ public final class HexagonalConventionRules {
             "..infrastructure.persistence.."
     };
 
-    private static final String JFOUNDRY_APPLICATION =
-            "io.huahill.jfoundry.architecture.hexagonal.Application";
-
-    private static final String JFOUNDRY_PRIMARY_ADAPTER =
-            "io.huahill.jfoundry.architecture.hexagonal.PrimaryAdapter";
-
-    private static final String JFOUNDRY_PRIMARY_PORT =
-            "io.huahill.jfoundry.architecture.hexagonal.PrimaryPort";
-
-    private static final String JFOUNDRY_SECONDARY_ADAPTER =
-            "io.huahill.jfoundry.architecture.hexagonal.SecondaryAdapter";
-
-    private static final String JFOUNDRY_SECONDARY_PORT =
-            "io.huahill.jfoundry.architecture.hexagonal.SecondaryPort";
-
     private static final String JMOLECULES_APPLICATION =
             "org.jmolecules.architecture.hexagonal.Application";
 
@@ -198,7 +183,6 @@ public final class HexagonalConventionRules {
                     .that().resideInAnyPackage("..application..", "..app..", "..domain..", "..service..")
                     .or().areAnnotatedWith(JMOLECULES_APPLICATION)
                     .or().areMetaAnnotatedWith(JMOLECULES_APPLICATION)
-                    .or().areAnnotatedWith(JFOUNDRY_APPLICATION)
                     .should().dependOnClassesThat().resideInAnyPackage(PERSISTENCE_DETAIL_PACKAGES)
                     .allowEmptyShould(true)
                     .because("application and domain code should depend on ports, not MyBatis, mapper, data, or persistence details");
@@ -221,7 +205,7 @@ public final class HexagonalConventionRules {
         return new com.tngtech.archunit.base.DescribedPredicate<>("are hexagonal applications") {
             @Override
             public boolean test(JavaClass input) {
-                return hasAnnotationInClassOrPackage(input, JMOLECULES_APPLICATION, JFOUNDRY_APPLICATION);
+                return hasAnnotationInClassOrPackage(input, JMOLECULES_APPLICATION);
             }
         };
     }
@@ -230,7 +214,7 @@ public final class HexagonalConventionRules {
         return new com.tngtech.archunit.base.DescribedPredicate<>("are hexagonal primary adapters") {
             @Override
             public boolean test(JavaClass input) {
-                return hasAnnotationInClassOrPackage(input, JMOLECULES_PRIMARY_ADAPTER, JFOUNDRY_PRIMARY_ADAPTER);
+                return hasAnnotationInClassOrPackage(input, JMOLECULES_PRIMARY_ADAPTER);
             }
         };
     }
@@ -239,7 +223,7 @@ public final class HexagonalConventionRules {
         return new com.tngtech.archunit.base.DescribedPredicate<>("are hexagonal primary ports") {
             @Override
             public boolean test(JavaClass input) {
-                return hasAnnotationInClassOrPackage(input, JMOLECULES_PRIMARY_PORT, JFOUNDRY_PRIMARY_PORT);
+                return hasAnnotationInClassOrPackage(input, JMOLECULES_PRIMARY_PORT);
             }
         };
     }
@@ -248,7 +232,7 @@ public final class HexagonalConventionRules {
         return new com.tngtech.archunit.base.DescribedPredicate<>("are hexagonal secondary adapters") {
             @Override
             public boolean test(JavaClass input) {
-                return hasAnnotationInClassOrPackage(input, JMOLECULES_SECONDARY_ADAPTER, JFOUNDRY_SECONDARY_ADAPTER);
+                return hasAnnotationInClassOrPackage(input, JMOLECULES_SECONDARY_ADAPTER);
             }
         };
     }
@@ -257,7 +241,7 @@ public final class HexagonalConventionRules {
         return new com.tngtech.archunit.base.DescribedPredicate<>("are hexagonal secondary ports") {
             @Override
             public boolean test(JavaClass input) {
-                return hasAnnotationInClassOrPackage(input, JMOLECULES_SECONDARY_PORT, JFOUNDRY_SECONDARY_PORT);
+                return hasAnnotationInClassOrPackage(input, JMOLECULES_SECONDARY_PORT);
             }
         };
     }
@@ -280,9 +264,8 @@ public final class HexagonalConventionRules {
             public void check(JavaClass item, ConditionEvents events) {
                 for (Dependency dependency : item.getDirectDependenciesFromSelf()) {
                     JavaClass target = dependency.getTargetClass();
-                    if (hasAnnotationInClassOrPackage(target, JMOLECULES_SECONDARY_PORT, JFOUNDRY_SECONDARY_PORT)
-                            || hasAnnotationInClassOrPackage(target, JMOLECULES_SECONDARY_ADAPTER,
-                            JFOUNDRY_SECONDARY_ADAPTER)
+                    if (hasAnnotationInClassOrPackage(target, JMOLECULES_SECONDARY_PORT)
+                            || hasAnnotationInClassOrPackage(target, JMOLECULES_SECONDARY_ADAPTER)
                             || DddRepositoryTypes.isRepositoryInterface(target)) {
                         events.add(SimpleConditionEvent.satisfied(item, dependency.getDescription()));
                     }
@@ -296,7 +279,7 @@ public final class HexagonalConventionRules {
             @Override
             public void check(JavaClass item, ConditionEvents events) {
                 for (JavaClass rawInterface : item.getAllRawInterfaces()) {
-                    if (hasAnnotationInClassOrPackage(rawInterface, JMOLECULES_SECONDARY_PORT, JFOUNDRY_SECONDARY_PORT)
+                    if (hasAnnotationInClassOrPackage(rawInterface, JMOLECULES_SECONDARY_PORT)
                             || DddRepositoryTypes.isRepositoryInterface(rawInterface)) {
                         return;
                     }

@@ -1,6 +1,6 @@
 package io.huahill.jfoundry.test.archunit.fixture.hexagonalrepositories.valid.adapter.out;
 
-import io.huahill.jfoundry.architecture.hexagonal.SecondaryAdapter;
+import org.jmolecules.architecture.hexagonal.SecondaryAdapter;
 import io.huahill.jfoundry.test.archunit.fixture.hexagonalrepositories.valid.domain.repository.HelpDocumentRepository;
 
 @SecondaryAdapter

@@ -154,11 +154,6 @@ public final class ArchitectureStyleRules {
 
     @SuppressWarnings("unchecked")
     private static final Class<? extends Annotation>[] HEXAGONAL_ANNOTATIONS = new Class[]{
-            io.huahill.jfoundry.architecture.hexagonal.Application.class,
-            io.huahill.jfoundry.architecture.hexagonal.PrimaryAdapter.class,
-            io.huahill.jfoundry.architecture.hexagonal.PrimaryPort.class,
-            io.huahill.jfoundry.architecture.hexagonal.SecondaryAdapter.class,
-            io.huahill.jfoundry.architecture.hexagonal.SecondaryPort.class,
             org.jmolecules.architecture.hexagonal.Application.class,
             org.jmolecules.architecture.hexagonal.Adapter.class,
             org.jmolecules.architecture.hexagonal.Port.class,
@@ -170,13 +165,6 @@ public final class ArchitectureStyleRules {
 
     @SuppressWarnings("unchecked")
     private static final Class<? extends Annotation>[] ONION_ANNOTATIONS = new Class[]{
-            io.huahill.jfoundry.architecture.onion.simplified.DomainRing.class,
-            io.huahill.jfoundry.architecture.onion.simplified.ApplicationRing.class,
-            io.huahill.jfoundry.architecture.onion.simplified.InfrastructureRing.class,
-            io.huahill.jfoundry.architecture.onion.classical.DomainModelRing.class,
-            io.huahill.jfoundry.architecture.onion.classical.DomainServiceRing.class,
-            io.huahill.jfoundry.architecture.onion.classical.ApplicationServiceRing.class,
-            io.huahill.jfoundry.architecture.onion.classical.InfrastructureRing.class,
             org.jmolecules.architecture.onion.simplified.DomainRing.class,
             org.jmolecules.architecture.onion.simplified.ApplicationRing.class,
             org.jmolecules.architecture.onion.simplified.InfrastructureRing.class,
@@ -188,9 +176,6 @@ public final class ArchitectureStyleRules {
 
     @SuppressWarnings("unchecked")
     private static final Class<? extends Annotation>[] ONION_SIMPLE_ANNOTATIONS = new Class[]{
-            io.huahill.jfoundry.architecture.onion.simplified.DomainRing.class,
-            io.huahill.jfoundry.architecture.onion.simplified.ApplicationRing.class,
-            io.huahill.jfoundry.architecture.onion.simplified.InfrastructureRing.class,
             org.jmolecules.architecture.onion.simplified.DomainRing.class,
             org.jmolecules.architecture.onion.simplified.ApplicationRing.class,
             org.jmolecules.architecture.onion.simplified.InfrastructureRing.class
@@ -198,10 +183,6 @@ public final class ArchitectureStyleRules {
 
     @SuppressWarnings("unchecked")
     private static final Class<? extends Annotation>[] ONION_CLASSICAL_ANNOTATIONS = new Class[]{
-            io.huahill.jfoundry.architecture.onion.classical.DomainModelRing.class,
-            io.huahill.jfoundry.architecture.onion.classical.DomainServiceRing.class,
-            io.huahill.jfoundry.architecture.onion.classical.ApplicationServiceRing.class,
-            io.huahill.jfoundry.architecture.onion.classical.InfrastructureRing.class,
             org.jmolecules.architecture.onion.classical.DomainModelRing.class,
             org.jmolecules.architecture.onion.classical.DomainServiceRing.class,
             org.jmolecules.architecture.onion.classical.ApplicationServiceRing.class,

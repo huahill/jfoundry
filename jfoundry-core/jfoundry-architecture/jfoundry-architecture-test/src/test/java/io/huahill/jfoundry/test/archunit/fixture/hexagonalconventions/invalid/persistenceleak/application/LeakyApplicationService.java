@@ -1,6 +1,6 @@
 package io.huahill.jfoundry.test.archunit.fixture.hexagonalconventions.invalid.persistenceleak.application;
 
-import io.huahill.jfoundry.architecture.hexagonal.Application;
+import org.jmolecules.architecture.hexagonal.Application;
 import io.huahill.jfoundry.test.archunit.fixture.hexagonalconventions.invalid.persistenceleak.mybatis.mapper.HelpDocumentMapper;
 
 @Application

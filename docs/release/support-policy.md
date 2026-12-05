@@ -9,6 +9,12 @@ JFoundry uses Semantic Versioning beginning with `1.0.0`.
 - A backward-incompatible API, configuration, SQL-template, or behavior change requires the next
   major version. A compatible deprecation remains available for at least one subsequent minor
   release and is described in release notes.
+- Documented exception for `1.9.0`: the 16 architecture annotation aliases and the
+  `jfoundry-hexagonal`, `jfoundry-onion`, and `jfoundry-cqrs` artifacts are removed without a
+  deprecation release. The small number of known consumers can migrate directly to the native
+  jMolecules annotations and artifacts. This exception also removes the public
+  `FrameworkModuleRules.framework_should_use_jmolecules_architecture_annotations_internally` rule,
+  which becomes obsolete. See the [1.9.0 upgrade guide](../i18n/en/integration/upgrade-1.9.md).
 - Patch releases contain compatible fixes, dependency updates, documentation corrections, and
   security remediation. They do not intentionally change framework semantics.
 - The currently maintained support line is the latest released `1.x` version. Security reports are
