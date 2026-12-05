@@ -15,7 +15,7 @@ GRAALVM_HOME="${GRAALVM_HOME:-}"
 
 usage() {
     cat <<'EOF'
-Usage: scripts/verify-runtime-ci.sh <spring|quarkus|helidon|all> [--stage <middleware|jvm-redisson|native|native-mybatis-plus|native-redisson|all>]
+Usage: scripts/verify-runtime-ci.sh <spring|quarkus|helidon|all> [--stage <middleware|jvm-redisson|native|native-mybatis-plus|native-jpa|native-redisson|all>]
 
 Runs the selected runtime's CI-equivalent verification. The default stage is all.
 
@@ -159,6 +159,12 @@ verify_spring() {
         run_maven "${GRAALVM_HOME}" -pl "${SPRING_INTEGRATION_MODULE}" -am -Pnative-mybatis-plus verify
     fi
 
+    if [[ "${stage}" == "native-jpa" || "${stage}" == "all" ]]; then
+        require_graalvm
+        require_docker
+        run_maven "${GRAALVM_HOME}" -pl "${SPRING_INTEGRATION_MODULE}" -am -Pnative-jpa verify
+    fi
+
     if [[ "${stage}" == "native-redisson" || "${stage}" == "all" ]]; then
         require_graalvm
         require_docker
@@ -234,14 +240,18 @@ main() {
     shift
 
     if [[ $# -gt 0 ]]; then
-        [[ $# -eq 2 && "$1" == "--stage" ]] || fail "Expected --stage <middleware|jvm-redisson|native|native-mybatis-plus|native-redisson|all>."
+        [[ $# -eq 2 && "$1" == "--stage" ]] || fail "Expected --stage <middleware|jvm-redisson|native|native-mybatis-plus|native-jpa|native-redisson|all>."
         stage="$2"
     fi
 
     case "${stage}" in
-        middleware|jvm-redisson|native|native-mybatis-plus|native-redisson|all) ;;
+        middleware|jvm-redisson|native|native-mybatis-plus|native-jpa|native-redisson|all) ;;
         *) fail "Unknown stage: ${stage}" ;;
     esac
+
+    if [[ "${stage}" == "native-jpa" && "${runtime}" != "spring" ]]; then
+        fail "The native-jpa stage is only supported for Spring."
+    fi
 
     case "${runtime}" in
         spring)
