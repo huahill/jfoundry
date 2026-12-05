@@ -1,6 +1,9 @@
 package io.huahill.jfoundry.test.archunit;
 
 import com.tngtech.archunit.junit.ArchTests;
+import com.tngtech.archunit.lang.ArchRule;
+import org.jmolecules.archunit.HexagonalVerificationOptions;
+import org.jmolecules.archunit.OnionVerificationOptions;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -20,6 +23,31 @@ class JFoundryRulesTest {
         assertThat(JFoundryRules.class.getMethod("aggregateRepositoryConventions").getReturnType())
                 .isEqualTo(ArchTests.class);
         assertThat(JFoundryRules.class.getMethod("jmoleculesDdd").getReturnType()).isEqualTo(ArchTests.class);
+    }
+
+    @Test
+    void exposesGuardGroupsAndSeparateUnitBoundaryRules() throws NoSuchMethodException {
+        assertThat(JFoundryRules.hexagonalGuards().getDefinitionLocation())
+                .isEqualTo(JFoundryRuleSets.HexagonalGuards.class);
+        assertThat(JFoundryRules.hexagonalStrictGuards().getDefinitionLocation())
+                .isEqualTo(JFoundryRuleSets.HexagonalStrictGuards.class);
+        assertThat(JFoundryRules.onionSimpleGuards().getDefinitionLocation())
+                .isEqualTo(JFoundryRuleSets.OnionSimpleGuards.class);
+        assertThat(JFoundryRules.onionClassicalGuards().getDefinitionLocation())
+                .isEqualTo(JFoundryRuleSets.OnionClassicalGuards.class);
+        assertThat(JFoundryRules.class.getMethod("hexagonal", HexagonalVerificationOptions.class).getReturnType())
+                .isEqualTo(ArchRule.class);
+        assertThat(JFoundryRules.class.getMethod("onionSimple", OnionVerificationOptions.class).getReturnType())
+                .isEqualTo(ArchRule.class);
+        assertThat(JFoundryRules.class.getMethod("onionClassical", OnionVerificationOptions.class).getReturnType())
+                .isEqualTo(ArchRule.class);
+    }
+
+    @Test
+    void rejectsNullUnitBoundaryOptions() {
+        assertThatThrownBy(() -> JFoundryRules.hexagonal(null)).isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> JFoundryRules.onionSimple(null)).isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> JFoundryRules.onionClassical(null)).isInstanceOf(NullPointerException.class);
     }
 
     @Test

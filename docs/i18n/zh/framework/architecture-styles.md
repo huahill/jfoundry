@@ -117,6 +117,8 @@ JFoundry 框架内部直接使用 jMolecules 原生架构注解，`jfoundry-hexa
 只是简单 CRUD 或短期原型 -> 先不要引入完整架构风格
 ```
 
+声明架构单元的项目可将守护规则与选项重载组合，具体见[架构规则](archunit-rules.md#架构单元)。
+
 ## 启用规则
 
 新业务项目选择 Hexagonal 时，推荐启用严格入口：

@@ -70,6 +70,9 @@ mandate either package vocabulary. Onion projects do not use it.
 |-------|----------|
 | `JFoundryRules.hexagonalStrict()` | Recommended Hexagonal project baseline. |
 | `JFoundryRules.hexagonal()` | Native jMolecules Hexagonal rules plus jfoundry baseline guards. |
+| `JFoundryRules.hexagonalGuards()` / `hexagonalStrictGuards()` | Hexagonal guards without the native style rule. |
+| `JFoundryRules.onionSimpleGuards()` / `onionClassicalGuards()` | Onion guards without the native style rule. |
+| `JFoundryRules.hexagonal(options)` / `onionSimple(options)` / `onionClassical(options)` | Whole-scope role rules plus separately configurable unit boundaries. |
 | `JFoundryRules.hexagonalConventions()` | Only jfoundry Hexagonal implementation conventions. |
 | `JFoundryRules.hexagonalAdapterPackageConvention(...)` | Enforce one selected Hexagonal Adapter package vocabulary. |
 | `JFoundryRules.onionSimple()` | Onion Simple project baseline. |
@@ -84,42 +87,100 @@ requires at least one selected-style marker, not every possible role or ring in 
 ## Architectural Units
 
 jMolecules architectural units are packages annotated with `@Module`, `@Hexagon`, `@Onion`,
-`@Layered`, or a custom `@ArchitecturalUnit` annotation, together with their sub-packages. The
-native jMolecules rules inside the primary entrypoints are verified per unit:
+`@Layered`, or a custom `@ArchitecturalUnit` annotation, together with their sub-packages.
+The existing no-argument entry points retain native jMolecules behavior:
 
-- References inside a unit, and between a unit and code outside every unit, follow the existing
-  ring and port rules.
-- References between units depend on both ends: the referring role must be allowed to access other
-  units (referrers), and the target unit must expose the referenced role (exposure).
-- Without any declared unit, behavior is unchanged from before architectural units existed.
-  jfoundry's own packages declare no units.
+- Inside each unit, the role dependency rules apply.
+- References from one unit to another require an allowed referring role and an exposed target role.
+- References from code outside every unit can target only types exposed by the target unit.
+- References from a unit to code outside every unit are not restricted by the unit boundary rule.
+- Without any declared unit, the role rules apply over the whole scope. jfoundry's own packages
+  declare no units.
 
-The defaults are strict:
-
-| Style | Roles that may refer to other units | Roles exposed to other units |
-|-------|-------------------------------------|------------------------------|
+| Style | Default roles referring to other units | Default exposed roles |
+|---|---|---|
 | Onion Simple and Onion Classical | Infrastructure ring | Infrastructure ring |
 | Hexagonal | Secondary Adapter | Primary Adapter |
 
-A modular business project that annotates packages with `@Module` therefore fails by default on
-the common "order application service calls the inventory application service" reference.
-`JFoundryRules` entrypoints keep these defaults; to adjust them, use the `jmolecules-archunit`
-options API directly:
+The composition root is project-specific; jfoundry does not detect it automatically. Native
+unit annotations stay native, including their `exposes` and `refersVia` declarations.
+`ArchitectureStyleRules.hexagonal_and_onion_must_not_be_mixed` remains global, even across units.
 
-- Allow application-to-application calls: `OnionVerificationOptions.defaults().withDirectApplicationAccess()`
-  or `HexagonalVerificationOptions.defaults().withDirectApplicationAccess()`. The Onion domain ring
-  still cannot be referenced across units.
-- Open one direction only: declare `@Onion(additionallyExposes = Onion.Exposure.APPLICATION)` or
-  `@Hexagon(additionallyExposes = Hexagon.Exposure.PRIMARY_PORTS)` on the target unit; the referring
-  unit stays limited by its own `refersVia`.
-- Disable unit resolution: `withUnitResolver(ArchitecturalUnitResolver.none())` restores the
-  single-architecture behavior over the whole analysis scope.
+### Separate role and unit boundary checks
 
-The Onion `Exposure` values do not include the domain ring, so a unit's domain model cannot be
-referenced by another unit; cross-module collaboration goes through the application ring or uses
-identifiers. `@Module` declares an architectural unit as well, so projects that already use it are
-verified this way. `ArchitectureStyleRules.hexagonal_and_onion_must_not_be_mixed` still applies to
-the whole analysis scope; it is not relaxed per unit.
+Combine `hexagonalStrictGuards()` (or `hexagonalGuards()`, `onionSimpleGuards()`,
+`onionClassicalGuards()`) with the corresponding options overload. The overload combines:
+
+1. Default role dependency rules over the **whole analysis scope**, with unit resolution disabled.
+2. Unit boundary rules using the supplied options, including their scope, referrers, and exposure.
+
+Caller options affect only the second check. They do not change the first check's default
+stereotype lookup or, for Hexagonal, its default verification depth. Null options are rejected.
+A type excluded from the boundary scope remains subject to the role rules.
+`hexagonalStrict()` is the strict guards plus the native style rule; its behavior is unchanged.
+
+Analyze the whole application. Exclude the composition root and explicitly owned port signature
+models only through the boundary options. Narrowing `@AnalyzeClasses` removes those types from
+all checks. Applying a scope to the unsplit `JMoleculesArchitectureRules.ensureHexagonal(options)`
+also narrows its role checks.
+
+For the split Hexagonal recipe, place cross-unit calls in application code and explicitly permit
+that referring role on each calling unit, for example:
+
+```java
+@org.jmolecules.architecture.hexagonal.Hexagon(
+        exposes = org.jmolecules.architecture.hexagonal.Hexagon.Exposure.PRIMARY_PORTS,
+        additionallyRefersVia = org.jmolecules.architecture.hexagonal.Hexagon.Referrer.APPLICATION)
+package com.example.app.order;
+```
+
+The target exposes its primary ports. Boundary options such as
+`withReferrers(Hexagon.Referrer.APPLICATION, ...)` or `withDirectApplicationAccess()` can also
+permit the application referrer; the latter opens application exposure as well.
+Onion projects use the matching Onion unit declarations or `OnionVerificationOptions`, with
+application-ring exposure for application collaboration. Onion domain rings are never exposed.
+
+This split is intentionally stricter than native per-unit role checking: a secondary adapter
+referencing another unit's primary port violates the whole-scope role rule. A project selecting
+that native adapter-mediated collaboration style must use a native scoped rule instead and account
+for the role checks lost on excluded types; the split entry points do not support that style.
+
+```java
+import com.tngtech.archunit.junit.AnalyzeClasses;
+import com.tngtech.archunit.junit.ArchTest;
+import com.tngtech.archunit.junit.ArchTests;
+import com.tngtech.archunit.core.importer.ImportOption.DoNotIncludeTests;
+import com.tngtech.archunit.lang.ArchRule;
+import io.huahill.jfoundry.test.archunit.JFoundryRules;
+import org.jmolecules.archunit.HexagonalVerificationOptions;
+
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideOutsideOfPackage;
+
+@AnalyzeClasses(packages = "com.example.app", importOptions = DoNotIncludeTests.class)
+class ArchitectureTest {
+    @ArchTest
+    static final ArchTests guards = JFoundryRules.hexagonalStrictGuards();
+
+    @ArchTest
+    static final ArchRule hexagonal = JFoundryRules.hexagonal(HexagonalVerificationOptions.defaults()
+            .withScope(resideOutsideOfPackage("..boot..")
+                    .and(resideOutsideOfPackage("..application.order.port.in.model.."))));
+}
+```
+
+The model package in the example is a project-owned exclusion, not a universal naming convention.
+With jMolecules ArchUnit 0.34.0, records in sub-packages of an `@Application` package have no
+stereotype of their own. Exposing `PRIMARY_PORTS` does not expose those records, and adding
+application exposure does not make the unannotated records exposed. Exclude explicitly selected
+parameter/result models from the boundary check and keep a project rule allowing cross-unit
+targets only through declared ports and their selected contract models. Do not exclude an entire
+application package to hide model violations. The same lack of exposure for unannotated signature
+models is covered by the Onion Simple and Classical fixtures.
+
+Keep project assertions that every intended unit is declared. Two units calling each other create
+a package cycle; record that decision and check package cycles **within each unit**, rather than
+applying a global package-slice acyclicity rule that rejects the chosen collaboration. These checks
+prove dependency direction and exposure, not data ownership or semantic independence.
 
 ## Maven Dependency
 

@@ -2,6 +2,11 @@ package io.huahill.jfoundry.test.archunit;
 
 import com.tngtech.archunit.junit.ArchTests;
 import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.CompositeArchRule;
+import org.jmolecules.archunit.ArchitecturalUnitResolver;
+import org.jmolecules.archunit.HexagonalVerificationOptions;
+import org.jmolecules.archunit.JMoleculesArchitectureRules;
+import org.jmolecules.archunit.OnionVerificationOptions;
 
 import java.util.Objects;
 
@@ -37,7 +42,11 @@ import java.util.Objects;
 /// verify architectural units such as jMolecules {@code @Module} packages individually, with the jMolecules defaults
 /// for references between units: Onion units expose and are only referenced by their infrastructure ring, and
 /// Hexagonal units expose primary adapters and are only referenced by secondary adapters. Projects that need other
-/// defaults use the {@code jmolecules-archunit} options API directly.
+/// defaults can combine the corresponding guards entrypoint with an options overload. Those overloads
+/// apply default role rules over the entire analysis scope and configure unit boundaries separately.
+/// Their options never narrow the role rules or change the default depth and stereotype lookup.
+/// Cross-unit references must satisfy both checks; in particular, a secondary adapter referencing a
+/// primary port is rejected by the whole-scope role rules, even across units.
 public final class JFoundryRules {
 
     private JFoundryRules() {
@@ -51,6 +60,25 @@ public final class JFoundryRules {
         return ArchTests.in(JFoundryRuleSets.Hexagonal.class);
     }
 
+    /// JFoundry baseline, Hexagonal declaration, and global style mutual-exclusion guards.
+    /// Combine with {@link #hexagonal(HexagonalVerificationOptions)} for separate unit boundaries.
+    public static ArchTests hexagonalGuards() {
+        return ArchTests.in(JFoundryRuleSets.HexagonalGuards.class);
+    }
+    /// Default Hexagonal role rules over the whole analysis scope, plus configurable unit boundaries.
+    /// The options affect only unit boundaries; role rules retain default depth and stereotype lookup.
+    /// A boundary scope exclusion does not exempt a type from role checks. Cross-unit secondary-adapter
+    /// references to primary ports remain role violations; application referrers need an explicit unit
+    /// declaration or boundary option permitting them.
+    /// @param unitBoundaryOptions options for the unit boundary check only
+    /// @return the composite role and unit boundary rule
+    /// @throws NullPointerException if the options are null
+    public static ArchRule hexagonal(HexagonalVerificationOptions unitBoundaryOptions) {
+        Objects.requireNonNull(unitBoundaryOptions, "Unit boundary options must not be null.");
+        return CompositeArchRule.of(JMoleculesArchitectureRules.ensureHexagonal(
+                HexagonalVerificationOptions.defaults().withUnitResolver(ArchitecturalUnitResolver.none())))
+                .and(JMoleculesArchitectureRules.ensureHexagonalUnitBoundaries(unitBoundaryOptions));
+    }
     /// Recommended implementation conventions for Hexagonal Architecture / Ports and Adapters.
     /// <p>
     /// This entrypoint adds type-shape, package-name, and adapter-isolation conventions that are
@@ -63,10 +91,16 @@ public final class JFoundryRules {
     /// <p>
     /// Includes the dependency rules from {@link #hexagonal()} and the JFoundry recommended
     /// implementation conventions from {@link #hexagonalConventions()}.
+    /// Equivalent to {@link #hexagonalStrictGuards()} plus the native jMolecules style rule.
+    /// Unit-aware projects can replace that style rule with {@link #hexagonal(HexagonalVerificationOptions)}.
     public static ArchTests hexagonalStrict() {
         return ArchTests.in(JFoundryRuleSets.HexagonalStrict.class);
     }
 
+    /// Hexagonal guards plus the recommended implementation conventions, without the native style rule.
+    public static ArchTests hexagonalStrictGuards() {
+        return ArchTests.in(JFoundryRuleSets.HexagonalStrictGuards.class);
+    }
     /// Verifies that Hexagonal adapters use one selected primary/secondary package vocabulary.
     /// <p>
     /// This is an opt-in project convention, not a universal Hexagonal Architecture rule.
@@ -84,6 +118,23 @@ public final class JFoundryRules {
         return ArchTests.in(JFoundryRuleSets.OnionSimple.class);
     }
 
+    /// JFoundry baseline, Onion Simple declaration, and global style mutual-exclusion guards.
+    /// Combine with {@link #onionSimple(OnionVerificationOptions)} for separate unit boundaries.
+    public static ArchTests onionSimpleGuards() {
+        return ArchTests.in(JFoundryRuleSets.OnionSimpleGuards.class);
+    }
+    /// Default Onion Simple role rules over the whole analysis scope, plus configurable unit boundaries.
+    /// The options affect only unit boundaries; role rules retain their default stereotype lookup.
+    /// A boundary scope exclusion does not exempt a type from role checks.
+    /// @param unitBoundaryOptions options for the unit boundary check only
+    /// @return the composite role and unit boundary rule
+    /// @throws NullPointerException if the options are null
+    public static ArchRule onionSimple(OnionVerificationOptions unitBoundaryOptions) {
+        Objects.requireNonNull(unitBoundaryOptions, "Unit boundary options must not be null.");
+        return CompositeArchRule.of(JMoleculesArchitectureRules.ensureOnionSimple(
+                OnionVerificationOptions.defaults().withUnitResolver(ArchitecturalUnitResolver.none())))
+                .and(JMoleculesArchitectureRules.ensureOnionSimpleUnitBoundaries(unitBoundaryOptions));
+    }
     /// Classical Onion Architecture rules.
     /// <p>
     /// Includes JFoundry baseline guard rules, native jMolecules Onion Classical rules, and the
@@ -92,6 +143,23 @@ public final class JFoundryRules {
         return ArchTests.in(JFoundryRuleSets.OnionClassical.class);
     }
 
+    /// JFoundry baseline, Onion Classical declaration, and global style mutual-exclusion guards.
+    /// Combine with {@link #onionClassical(OnionVerificationOptions)} for separate unit boundaries.
+    public static ArchTests onionClassicalGuards() {
+        return ArchTests.in(JFoundryRuleSets.OnionClassicalGuards.class);
+    }
+    /// Default Onion Classical role rules over the whole analysis scope, plus configurable unit boundaries.
+    /// The options affect only unit boundaries; role rules retain their default stereotype lookup.
+    /// A boundary scope exclusion does not exempt a type from role checks.
+    /// @param unitBoundaryOptions options for the unit boundary check only
+    /// @return the composite role and unit boundary rule
+    /// @throws NullPointerException if the options are null
+    public static ArchRule onionClassical(OnionVerificationOptions unitBoundaryOptions) {
+        Objects.requireNonNull(unitBoundaryOptions, "Unit boundary options must not be null.");
+        return CompositeArchRule.of(JMoleculesArchitectureRules.ensureOnionClassical(
+                OnionVerificationOptions.defaults().withUnitResolver(ArchitecturalUnitResolver.none())))
+                .and(JMoleculesArchitectureRules.ensureOnionClassicalUnitBoundaries(unitBoundaryOptions));
+    }
     /// Mutual-exclusion rule for Hexagonal and Onion as primary architecture styles.
     public static ArchRule noMixedHexagonalAndOnion() {
         return ArchitectureStyleRules.hexagonal_and_onion_must_not_be_mixed;
