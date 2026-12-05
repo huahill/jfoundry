@@ -15,6 +15,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.context.annotation.Role;
 
 @AutoConfiguration
@@ -48,12 +49,13 @@ public class DomainEventDispatchAutoConfiguration {
             return new DefaultDomainEventDispatchCoordinator(dispatchers.orderedStream().toList());
         }
 
+        /// Keeps advisor discovery independent of runtime dispatcher initialization.
         @Bean
         @ConditionalOnBean(DomainEventDispatchCoordinator.class)
         @ConditionalOnMissingBean
         public DomainEventDispatchInterceptor domainEventDispatchInterceptor(
                 DomainEventScope scope,
-                DomainEventDispatchCoordinator coordinator) {
+                @Lazy DomainEventDispatchCoordinator coordinator) {
             return new DomainEventDispatchInterceptor(scope, coordinator);
         }
 

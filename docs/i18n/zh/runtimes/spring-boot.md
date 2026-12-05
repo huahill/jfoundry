@@ -94,6 +94,8 @@ JFoundry Boot BOM 管理 Spring Boot 与 Spring 专属 JFoundry 模块。Spring 
 
 领域事件启动器会启用应用服务边界上的领域事件派发，并默认通过 `SpringApplicationEventDispatcher` 把已派发事件发布到 Spring `ApplicationEventPublisher`。普通监听器在进程内观察这次发布；`@TransactionalEventListener` 可选择 `AFTER_COMMIT` 等事务阶段。这与 Outbox 路径不同。另一个 `SpringApplicationEventDispatcher` 会替换这个默认发布器，其它 `DomainEventDispatcher` Bean 仍然叠加。应用服务调用失败时，待分发的聚合事件不会被发布。聚合行为仍使用 `recordEvent(...)` 显式记录每个领域事实。`DomainEventContext.register(...)` 只允许在 `@ApplicationService` 调用内使用；作用域外立即失败。
 
+Spring AOT 处理过程中，检查领域事件切面不会初始化派发协调器或派发器依赖的存储。运行时派发继续遵循下述事务阶段和顺序。
+
 聚合 Repository 的自动收集只由领域事件 Outbox 组合启动器中显式提供的持久化桥接层负责。它使用与事件无关的
 `AggregatePersistenceObserver` 完成钩子，并且只在持久化成功后为实现 `EventRecordable` 的聚合注册事件。仅选择领域事件或通用持久化时，两者仍保持独立；应用也可以直接注册到 `DomainEventContext`。
 
