@@ -1,2 +1,2 @@
-@io.huahill.jfoundry.architecture.hexagonal.Application
+@org.jmolecules.architecture.hexagonal.Application
 package io.huahill.jfoundry.test.archunit.fixture.hexagonalpackage;

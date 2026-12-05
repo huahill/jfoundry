@@ -60,7 +60,6 @@ class CiArchitectureTest {
 
 | 规则 | 作用 |
 |------|------|
-| `framework_should_use_jmolecules_architecture_annotations_internally` | JFoundry 框架内部直接使用 jMolecules 架构注解，不依赖 JFoundry 包装注解；包装注解作为业务项目门面保留 |
 | `domain_must_not_depend_on_outer_layers` | `io.huahill.jfoundry.domain..` 不得依赖 application、适配器、Quarkus 构建期模块和 autoconfigure 包 |
 | `application_must_not_depend_on_outer_layers` | `io.huahill.jfoundry.application..` 不得依赖适配器、Quarkus 构建期模块和 autoconfigure 包 |
 | `domain_packages_should_be_onion_domain_ring` | `io.huahill.jfoundry.domain..` 必须标注 Onion 简化 `DomainRing` |

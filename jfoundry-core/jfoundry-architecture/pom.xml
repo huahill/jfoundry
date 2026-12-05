@@ -12,7 +12,7 @@
     <packaging>pom</packaging>
 
     <name>jfoundry-architecture</name>
-    <description>Aggregate module for JFoundry architecture style stereotypes</description>
+    <description>Aggregate module for reusable JFoundry architecture verification</description>
 
     <dependencies>
         <dependency>
@@ -22,9 +22,6 @@
     </dependencies>
 
     <subprojects>
-        <subproject>jfoundry-hexagonal</subproject>
-        <subproject>jfoundry-onion</subproject>
-        <subproject>jfoundry-cqrs</subproject>
         <subproject>jfoundry-architecture-test</subproject>
     </subprojects>
 </project>

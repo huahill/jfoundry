@@ -21,18 +21,18 @@
             <scope>compile</scope>
         </dependency>
         <dependency>
-            <groupId>io.github.huahill</groupId>
-            <artifactId>jfoundry-hexagonal</artifactId>
+            <groupId>org.jmolecules</groupId>
+            <artifactId>jmolecules-hexagonal-architecture</artifactId>
             <scope>compile</scope>
         </dependency>
         <dependency>
-            <groupId>io.github.huahill</groupId>
-            <artifactId>jfoundry-onion</artifactId>
+            <groupId>org.jmolecules</groupId>
+            <artifactId>jmolecules-onion-architecture</artifactId>
             <scope>compile</scope>
         </dependency>
         <dependency>
-            <groupId>io.github.huahill</groupId>
-            <artifactId>jfoundry-cqrs</artifactId>
+            <groupId>org.jmolecules</groupId>
+            <artifactId>jmolecules-cqrs-architecture</artifactId>
             <scope>compile</scope>
         </dependency>
         <dependency>

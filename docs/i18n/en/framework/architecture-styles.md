@@ -1,21 +1,21 @@
 # Architecture Styles
 
-jfoundry expresses two primary architecture styles through jMolecules: Hexagonal Architecture
-(Ports and Adapters) and Onion Architecture. Both are pure Java annotation modules and do not
-depend on Spring, Helidon, Quarkus, Micronaut, or other runtime frameworks.
+jfoundry verifies two primary architecture styles expressed with native jMolecules annotations:
+Hexagonal Architecture (Ports and Adapters) and Onion Architecture. The annotations use
+`org.jmolecules.architecture.*` packages and are independent of runtime frameworks.
 
 jfoundry internals use Onion Simple to keep module roles consistent. Business applications can
 choose either Hexagonal or Onion based on their architecture language.
 
-## Module Choice
+## Annotation Dependencies
 
-| Module | Use when |
-|--------|----------|
-| `jfoundry-hexagonal` | The project wants explicit primary/secondary ports and adapters. |
-| `jfoundry-onion` | The project wants dependency direction to converge toward the domain model. |
+Architecture annotations belong to jMolecules; jfoundry does not define aliases or wrap unit
+annotations. Onion annotations are already available through jfoundry core modules. Hexagonal
+users declare `org.jmolecules:jmolecules-hexagonal-architecture`; CQRS users declare
+`org.jmolecules:jmolecules-cqrs-architecture`. The jfoundry BOM chain manages their versions.
 
-`jfoundry-architecture` is an aggregate POM for architecture style modules. Business code should
-normally depend on the concrete style module or a starter that brings it in.
+`jfoundry-architecture` aggregates `jfoundry-architecture-test`, which supplies reusable ArchUnit
+rules. It is not an annotation dependency for business code.
 
 ## Hexagonal
 
@@ -29,8 +29,8 @@ Hexagonal Architecture is useful when external inputs and outputs are first-clas
 | `@SecondaryPort` | `application.port.out`; `domain.repository` for aggregate repositories | Capability the application requires from the outside. |
 | `@SecondaryAdapter` | `adapter.out.persistence`, `adapter.out.messaging` | Technology implementation of an outgoing port. |
 
-jfoundry intentionally does not wrap generic `@Port` or `@Adapter`; use the primary/secondary
-specializations when direction is known.
+Use the native primary/secondary specializations when direction is known. Spring Boot
+auto-configuration assembles adapters without declaring an architecture role of its own.
 
 An aggregate repository remains a DDD repository contract. In a Hexagonal project it may also be
 annotated as a `@SecondaryPort`, while remaining under `domain.repository`; do not duplicate it as
@@ -134,7 +134,7 @@ reasons.
 | Hexagonal | An existing controller-service-mapper design is being separated into primary ports, secondary ports, and adapters. | A controller calls a primary port, the application calls a secondary port, and a MyBatis adapter implements it. |
 | Hexagonal | Reliable event externalization treats Outbox storage, `MessageSender`, and broker delivery as external capabilities. | Creating an order records an Outbox message that a Kafka sender later delivers. |
 | Onion | The primary concern is inward dependencies and domain-core protection rather than explicit port direction. | A pricing or approval rules library centers on aggregates, value objects, and domain services with few external integrations. |
-| Onion | An existing project already separates domain, application, and infrastructure with inward dependencies. | Keep the Onion package structure and add JFoundry annotations and ArchUnit rules. |
+| Onion | An existing project already separates domain, application, and infrastructure with inward dependencies. | Keep the Onion package structure and add jMolecules annotations and jfoundry ArchUnit rules. |
 | Onion Classical | The team deliberately uses distinct domain model, domain service, application service, and infrastructure rings. | A mature domain platform already has stable Onion Classical terminology and boundaries. |
 | No full style yet | The scope is simple CRUD, a short-lived prototype, or has few business invariants and external ports. | An administration tool only maintains a small number of forms and lists. |
 

@@ -1,6 +1,6 @@
 package io.huahill.jfoundry.test.archunit.fixture.hexagonalconventions.valid.service;
 
-import io.huahill.jfoundry.architecture.hexagonal.Application;
+import org.jmolecules.architecture.hexagonal.Application;
 import io.huahill.jfoundry.test.archunit.fixture.hexagonalconventions.valid.port.in.CreateHelpDocumentUseCase;
 import io.huahill.jfoundry.test.archunit.fixture.hexagonalconventions.valid.port.out.HelpDocumentReadModelPort;
 

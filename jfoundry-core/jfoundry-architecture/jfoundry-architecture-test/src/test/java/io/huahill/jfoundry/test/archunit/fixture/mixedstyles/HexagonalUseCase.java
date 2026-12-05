@@ -1,6 +1,6 @@
 package io.huahill.jfoundry.test.archunit.fixture.mixedstyles;
 
-import io.huahill.jfoundry.architecture.hexagonal.Application;
+import org.jmolecules.architecture.hexagonal.Application;
 
 @Application
 class HexagonalUseCase {

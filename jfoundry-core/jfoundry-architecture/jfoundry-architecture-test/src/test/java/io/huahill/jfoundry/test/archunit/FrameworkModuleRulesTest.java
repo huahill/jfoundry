@@ -10,7 +10,6 @@ class FrameworkModuleRulesTest {
     void allFrameworkModuleRulesAreNonNull() {
         assertThat(FrameworkModuleRules.domain_must_not_depend_on_outer_layers).isNotNull();
         assertThat(FrameworkModuleRules.application_must_not_depend_on_outer_layers).isNotNull();
-        assertThat(FrameworkModuleRules.framework_should_use_jmolecules_architecture_annotations_internally).isNotNull();
         assertThat(FrameworkModuleRules.domain_packages_should_be_onion_domain_ring).isNotNull();
         assertThat(FrameworkModuleRules.application_packages_should_be_onion_application_ring).isNotNull();
         assertThat(FrameworkModuleRules.infrastructure_packages_should_be_onion_infrastructure_ring).isNotNull();

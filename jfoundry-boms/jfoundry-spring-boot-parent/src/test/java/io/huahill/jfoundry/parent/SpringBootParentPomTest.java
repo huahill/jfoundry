@@ -173,8 +173,9 @@ class SpringBootParentPomTest {
         assertThat(managesDependency(boot, "io.github.huahill", "jfoundry-domain-event-jta")).isFalse();
         Document aggregate = document(Path.of("..", "jfoundry-dependencies", "pom.xml"));
         assertThat(managesDependency(aggregate, "io.github.huahill", "jfoundry-application-core")).isTrue();
-        assertThat(managesDependency(aggregate, "io.github.huahill", "jfoundry-hexagonal")).isTrue();
-        assertThat(managesDependency(aggregate, "io.github.huahill", "jfoundry-onion")).isTrue();
+        assertThat(managesDependency(aggregate, "io.github.huahill", "jfoundry-hexagonal")).isFalse();
+        assertThat(managesDependency(aggregate, "io.github.huahill", "jfoundry-onion")).isFalse();
+        assertThat(managesDependency(aggregate, "io.github.huahill", "jfoundry-cqrs")).isFalse();
         assertThat(managesDependency(aggregate, "io.github.huahill", "jfoundry-webmvc-spring-boot-starter")).isFalse();
         assertThat(managesDependency(aggregate, "io.github.huahill", "jfoundry-transaction-quarkus-runtime")).isFalse();
         assertThat(managesDependency(boot, "org.jmolecules.integrations", "jmolecules-spring")).isFalse();
@@ -191,6 +192,32 @@ class SpringBootParentPomTest {
                 new Coordinate("io.github.huahill", "jfoundry-foundation-dependencies", "${project.version}"));
         assertThat(managesDependency(boot, "org.mybatis", "mybatis-spring")).isFalse();
         assertThat(managesDependency(boot, "org.jmolecules.integrations", "jmolecules-spring")).isFalse();
+    }
+
+    @Test
+    void architectureDependenciesUseTheNativeArtifactsThroughTheConsumerBomChain() throws Exception {
+        Document boot = document(Path.of("..", "jfoundry-spring-boot-dependencies", "pom.xml"));
+        Document aggregate = document(Path.of("..", "jfoundry-dependencies", "pom.xml"));
+        Document foundation = document(Path.of("..", "jfoundry-foundation-dependencies", "pom.xml"));
+        Document architecture = document(Path.of("..", "..", "jfoundry-core", "jfoundry-architecture",
+                "jfoundry-architecture-test", "pom.xml"));
+
+        assertThat(importedBoms(boot)).contains(
+                new Coordinate("io.github.huahill", "jfoundry-dependencies", "${project.version}"));
+        assertThat(importedBoms(aggregate)).contains(
+                new Coordinate("io.github.huahill", "jfoundry-foundation-dependencies", "${project.version}"));
+        assertThat(importedBoms(foundation)).contains(
+                new Coordinate("org.jmolecules", "jmolecules-bom", "${jmolecules.version}"));
+        Element dependencies = child(architecture.getDocumentElement(), "dependencies");
+        for (String artifact : List.of("jmolecules-hexagonal-architecture", "jmolecules-onion-architecture",
+                "jmolecules-cqrs-architecture")) {
+            assertThat(children(dependencies, "dependency").stream()
+                    .filter(dependency -> "org.jmolecules".equals(childText(dependency, "groupId")))
+                    .filter(dependency -> artifact.equals(childText(dependency, "artifactId")))
+                    .map(dependency -> child(dependency, "version")))
+                    .as("native architecture dependency managed through the consumer BOM: %s", artifact)
+                    .containsExactly((Element) null);
+        }
     }
 
     @Test

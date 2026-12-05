@@ -35,7 +35,7 @@ rule without treating an `ArchRule[]` array as a single rule.
 | `PersistenceRules` | Keep persistence implementations free of transaction boundary leakage and component scanning shortcuts. |
 | `ValueObjectRules` | Require value objects to be immutable and to provide value semantics. |
 | `ArchitectureStyleRules` | Require the selected primary style to be declared and prevent Hexagonal and Onion from being mixed in the same analysis scope. |
-| `FrameworkModuleRules` | Guard jfoundry's own Onion ring declarations, keep domain and application code free of adapter and build-time dependencies, and keep wrapper annotations out of framework internals. |
+| `FrameworkModuleRules` | Guard jfoundry's own Onion ring declarations, keep domain and application code free of adapter and build-time dependencies. |
 | `AggregateRepositoryConventionRules` | Optional guardrails for jMolecules `Repository` and jfoundry `AggregateRepository` interfaces that expose query wrappers, paging APIs, or persistence service/mapper APIs. |
 | `CqrsRules` | Optional architecture-neutral placement and dependency rules for CQRS commands, query models, handlers, and dispatchers. |
 | `HexagonalConventionRules` | Hexagonal-only port, adapter, package, persistence-isolation, and secondary-side CQRS boundary conventions. |
