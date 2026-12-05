@@ -12,7 +12,7 @@ readonly FAILURE="failure"
 readonly REQUIRED_FULL_RESULTS=(
     "${SUCCESS}" "${SUCCESS}" "${SUCCESS}" "${SUCCESS}" "${SUCCESS}" "${SUCCESS}"
     "${SUCCESS}" "${SUCCESS}" "${SUCCESS}" "${SUCCESS}" "${SUCCESS}"
-    "${SUCCESS}" "${SUCCESS}"
+    "${SUCCESS}" "${SUCCESS}" "${SUCCESS}"
 )
 
 assert_succeeds() {
@@ -32,7 +32,7 @@ assert_fails() {
 docs_only_rest=(
     "${SKIPPED}" "${SKIPPED}"
     "${SKIPPED}" "${SKIPPED}" "${SKIPPED}" "${SKIPPED}" "${SKIPPED}" "${SKIPPED}" "${SKIPPED}"
-    "${SKIPPED}" "${SKIPPED}" "${SKIPPED}" "${SKIPPED}" "${SKIPPED}" "${SKIPPED}"
+    "${SKIPPED}" "${SKIPPED}" "${SKIPPED}" "${SKIPPED}" "${SKIPPED}" "${SKIPPED}" "${SKIPPED}"
 )
 
 assert_succeeds false false "${SUCCESS}" "${docs_only_rest[@]}"
@@ -43,7 +43,7 @@ assert_succeeds true true "${SUCCESS}" "${SUCCESS}" "${SUCCESS}" "${REQUIRED_FUL
 assert_succeeds true false "${SUCCESS}" "${SUCCESS}" "${SKIPPED}" "${REQUIRED_FULL_RESULTS[@]}"
 
 full_results_with_skipped_native=("${REQUIRED_FULL_RESULTS[@]}")
-full_results_with_skipped_native[7]="${SKIPPED}"
+full_results_with_skipped_native[8]="${SKIPPED}"
 assert_fails true true "${SUCCESS}" "${SUCCESS}" "${SUCCESS}" "${full_results_with_skipped_native[@]}"
 
 full_results_with_failed_test=("${REQUIRED_FULL_RESULTS[@]}")

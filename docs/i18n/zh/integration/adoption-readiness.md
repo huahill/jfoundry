@@ -78,7 +78,7 @@ jfoundry 不只是项目脚手架。它的主要价值是为业务应用中反�
 简单，同时覆盖完整架构与集成链路。同一套业务规则、数据库模型、集成契约和验收场景已通过分别维护
 的 Hexagonal 与 Onion Simple 变体验证。截至评估日期，已记录的证据包括：
 
-- jfoundry 在 Java 25 下完成 67 模块测试矩阵，其中包括基础运行时、MyBatis-Plus 和
+- jfoundry 在 Java 25 下完成 67 模块测试矩阵，其中包括基础运行时、MyBatis-Plus、JPA Outbox/Flyway 和
   Redisson 能力的 Spring Boot 原生镜像验证。
 - 插件发布的全部技能、Codex 插件清单和 Claude 市场元数据通过校验。
 - 两个架构变体均通过同一套完整自动化测试，其中包含 5 个基于容器的端到端场景。
@@ -108,7 +108,7 @@ Hexagonal Port/Adapter 约定分离。
 
 - Java 25 业务应用。
 - 受支持的 Spring Boot 与 Spring Framework 版本，包括 JVM 中间件集成，以及基础运行时、
-  MyBatis-Plus 持久化与 Redisson 锁的 GraalVM 原生镜像验证。费用报销审批
+  MyBatis-Plus 持久化、JPA Outbox/Flyway 事务组合与 Redisson 锁的 GraalVM 原生镜像验证。费用报销审批
   Demo 还使用两个原生可执行文件验证 Kafka、Outbox、Inbox、PostgreSQL 和支付投影链路。
 - 受支持 Quarkus 版本的 CDI 发现、Jakarta Transactions `TransactionRunner`、JPA 聚合持久化、领域事件分发和
   JPA Outbox/Inbox。JVM 中间件配置档与原生镜像 CI 验证任务都针对 PostgreSQL 运行这些路径。Redisson 仍是独立阶段，会先运行 JVM 配置档再构建原生镜像。

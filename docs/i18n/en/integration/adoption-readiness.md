@@ -95,7 +95,7 @@ scenarios were validated with separately maintained Hexagonal and Onion Simple v
 assessment date, the recorded evidence includes:
 
 - jfoundry test matrices on Java 25 across the 67-module reactor, including Spring Boot Native
-  Image verification for the base runtime, MyBatis-Plus, and Redisson capabilities.
+  Image verification for the base runtime, MyBatis-Plus, JPA Outbox/Flyway, and Redisson capabilities.
 - Validation of every shipped plugin skill, the Codex plugin manifest, and the Claude marketplace
   metadata.
 - Both architecture variants passed the same complete automated demo suite, including five
@@ -132,7 +132,7 @@ The strongest evidence currently applies to:
 
 - Java 25 business applications.
 - The supported Spring Boot and Spring Framework versions, including JVM middleware integration and GraalVM
-  Native Image verification for the base runtime, MyBatis-Plus persistence, and Redisson locking.
+  Native Image verification for the base runtime, MyBatis-Plus persistence, JPA Outbox/Flyway transaction composition, and Redisson locking.
   The expense approval demo additionally verifies its Kafka, Outbox,
   Inbox, PostgreSQL, and payment-projection path with two Native Image executables.
 - CDI discovery, Jakarta Transactions `TransactionRunner`, JPA aggregate persistence, domain-event

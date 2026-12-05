@@ -212,3 +212,12 @@ JAVA_25_HOME=/path/to/java-25 \
 GRAALVM_HOME=/path/to/graalvm-25 \
 bash scripts/verify-runtime-ci.sh spring
 ```
+
+`native-jpa` 验证任务构建包含应用服务、领域事件外部化、JPA Outbox、Flyway 和 PostgreSQL 的
+使用方应用。JVM 与原生可执行文件运行相同的提交和回滚断言，检查业务记录、序列化后的 Outbox
+元数据、迁移执行结果及 HTTPS URL 支持。缺少 Docker 或可执行文件会使验证失败。此任务是
+CI 合并门禁的必需依赖。
+
+```bash
+GRAALVM_HOME=/path/to/graalvm-25 bash scripts/verify-runtime-ci.sh spring --stage native-jpa
+```
