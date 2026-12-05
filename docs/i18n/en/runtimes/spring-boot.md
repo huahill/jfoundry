@@ -115,6 +115,10 @@ not dispatch their pending aggregate events. Aggregate behavior still explicitly
 fact with `recordEvent(...)`. `DomainEventContext.register(...)` is legal only inside an
 `@ApplicationService` invocation; outside that scope it fails immediately.
 
+During Spring AOT processing, inspecting the domain-event advisor does not initialize the dispatch
+coordinator or dispatcher-backed stores. Runtime dispatch keeps the transaction phases and ordering
+described below.
+
 Automatic collection from aggregate repositories is provided only by the explicit persistence bridge
 included in the Domain Event Outbox combination starter. It uses the event-neutral
 `AggregatePersistenceObserver` completion hook and registers an `EventRecordable` aggregate only
