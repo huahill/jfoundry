@@ -31,7 +31,7 @@ public final class AggregateRepositoryConventionRules {
             classes()
                     .that(DddRepositoryTypes.areRepositoryInterfaces())
                     .should(exposeTypesMatching(AggregateRepositoryConventionRules::isQueryConditionType,
-                            "expose generic query condition types"))
+                            "not expose generic query condition types"))
                     .allowEmptyShould(true)
                     .because("aggregate repositories should expose business-named boundaries instead of generic query conditions");
 
@@ -41,7 +41,7 @@ public final class AggregateRepositoryConventionRules {
             classes()
                     .that(DddRepositoryTypes.areRepositoryInterfaces())
                     .should(exposeTypesMatching(AggregateRepositoryConventionRules::isPagingType,
-                            "expose paging types"))
+                            "not expose paging types"))
                     .allowEmptyShould(true)
                     .because("paging and listing use cases should go through read/lookup ports, not aggregate repositories");
 
@@ -51,7 +51,7 @@ public final class AggregateRepositoryConventionRules {
             classes()
                     .that(DddRepositoryTypes.areRepositoryInterfaces())
                     .should(exposeTypesMatching(AggregateRepositoryConventionRules::isPersistenceServiceType,
-                            "expose persistence service or mapper types"))
+                            "not expose persistence service or mapper types"))
                     .allowEmptyShould(true)
                     .because("aggregate repositories should not leak BaseMapper, IService, JpaRepository, or similar infrastructure APIs");
 

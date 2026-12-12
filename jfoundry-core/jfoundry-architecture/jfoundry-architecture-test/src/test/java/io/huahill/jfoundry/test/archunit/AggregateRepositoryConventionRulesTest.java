@@ -20,7 +20,8 @@ class AggregateRepositoryConventionRulesTest {
     void aggregateRepositoriesMustNotExposeQueryConditionTypes() {
         assertThatThrownBy(() -> AggregateRepositoryConventionRules.aggregate_repositories_must_not_expose_query_condition_types
                 .check(IMPORTER.importPackages("io.huahill.jfoundry.test.archunit.fixture.repositoryconventions.invalid.querycondition")))
-                .isInstanceOf(AssertionError.class);
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("should not expose generic query condition types");
 
         AggregateRepositoryConventionRules.aggregate_repositories_must_not_expose_query_condition_types
                 .check(IMPORTER.importPackages("io.huahill.jfoundry.test.archunit.fixture.repositoryconventions.valid"));
@@ -30,7 +31,8 @@ class AggregateRepositoryConventionRulesTest {
     void aggregateRepositoriesMustNotExposePagingTypes() {
         assertThatThrownBy(() -> AggregateRepositoryConventionRules.aggregate_repositories_must_not_expose_paging_types
                 .check(IMPORTER.importPackages("io.huahill.jfoundry.test.archunit.fixture.repositoryconventions.invalid.paging")))
-                .isInstanceOf(AssertionError.class);
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("should not expose paging types");
 
         assertThatThrownBy(() -> AggregateRepositoryConventionRules.aggregate_repositories_must_not_expose_paging_types
                 .check(IMPORTER.importPackages(
@@ -45,7 +47,8 @@ class AggregateRepositoryConventionRulesTest {
     void aggregateRepositoriesMustNotExposePersistenceServiceTypes() {
         assertThatThrownBy(() -> AggregateRepositoryConventionRules.aggregate_repositories_must_not_expose_persistence_service_types
                 .check(IMPORTER.importPackages("io.huahill.jfoundry.test.archunit.fixture.repositoryconventions.invalid.persistenceservice")))
-                .isInstanceOf(AssertionError.class);
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("should not expose persistence service or mapper types");
 
         AggregateRepositoryConventionRules.aggregate_repositories_must_not_expose_persistence_service_types
                 .check(IMPORTER.importPackages("io.huahill.jfoundry.test.archunit.fixture.repositoryconventions.valid"));
