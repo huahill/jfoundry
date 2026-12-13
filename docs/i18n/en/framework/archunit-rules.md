@@ -39,6 +39,7 @@ rule without treating an `ArchRule[]` array as a single rule.
 | `AggregateRepositoryConventionRules` | Optional guardrails for jMolecules `Repository` and jfoundry `AggregateRepository` interfaces that expose query wrappers, paging APIs, or persistence service/mapper APIs. |
 | `CqrsRules` | Optional architecture-neutral placement and dependency rules for CQRS commands, query models, handlers, and dispatchers. |
 | `HexagonalConventionRules` | Hexagonal-only port, adapter, package, persistence-isolation, and secondary-side CQRS boundary conventions. |
+| `HexagonalUnitStructureRules` | Guard the inside of every `@Hexagon` unit for the port-only inbound policy: driving adapters enter through the inbound contract, the contract stays out of application internals, application-core packages declare `@Application`, services stay narrow, and units stay away from the composition root. |
 
 `FrameworkModuleRules` only target jfoundry's own packages. `io.huahill.jfoundry.infrastructure..`, `http..`, `web..`,
 `webmvc..`, and `problem..` hold the technical, HTTP, web, and Problem Details adapters of the Onion infrastructure
@@ -75,6 +76,7 @@ mandate either package vocabulary. Onion projects do not use it.
 | `JFoundryRules.hexagonal(options)` / `onionSimple(options)` / `onionClassical(options)` | Whole-scope role rules plus separately configurable unit boundaries. |
 | `JFoundryRules.hexagonalConventions()` | Only jfoundry Hexagonal implementation conventions. |
 | `JFoundryRules.hexagonalAdapterPackageConvention(...)` | Enforce one selected Hexagonal Adapter package vocabulary. |
+| `JFoundryRules.hexagonalUnitStructure(options)` | Guard the inside of every `@Hexagon` unit for projects whose driving adapters follow the port-only inbound policy. |
 | `JFoundryRules.onionSimple()` | Onion Simple project baseline. |
 | `JFoundryRules.onionClassical()` | Onion Classical project baseline. |
 | `JFoundryRules.aggregateRepositoryConventions()` | Optional repository API hardening. |
@@ -181,6 +183,63 @@ Keep project assertions that every intended unit is declared. Two units calling 
 a package cycle; record that decision and check package cycles **within each unit**, rather than
 applying a global package-slice acyclicity rule that rejects the chosen collaboration. These checks
 prove dependency direction and exposure, not data ownership or semantic independence.
+
+### Structure inside a Hexagonal unit
+
+jMolecules role rules only check types that carry a role. A service, model, or adapter without one
+is invisible to them, and a role declared on a package does not reach its sub-packages.
+`hexagonalUnitStructure(options)` closes that gap for a project whose driving adapters follow the
+port-only inbound policy: every primary adapter depends on primary-port contracts and the models
+they expose, never on application services or application internals. The entrypoint is opt-in and
+reads package locations, so it also holds for types without a role. A project that wants only some
+of the rules, or needs one rule alone to prove it with a counterexample, uses the same-named
+methods on `HexagonalUnitStructureRules`.
+
+Every package annotated with `@Hexagon` in the analyzed classes is one unit; a unit nested inside
+another is checked on its own. For each unit, the rule checks that:
+
+- **Driving adapters depend on the unit only through its inbound contract.** A driving adapter is a
+  class in an `..adapter.in..` or `..adapter.primary..` package, or one that carries
+  `@PrimaryAdapter` on itself or on one of its packages, wherever it lives. The inbound contract
+  holds the types of the unit's inbound port packages (`..port.in..`, `..ports.in..`,
+  `..port.inbound..`, `..ports.inbound..`, `..usecase..`, `..usecases..`), everything they reach
+  through contract packages, the read models in packages ending in `.view`, and the failure
+  vocabulary of the packages ending in `.failure`. A read model that no inbound port reaches stays
+  private.
+- **The inbound contract does not depend on application internals.** Whatever the contract reaches
+  is something a driving adapter may have to name.
+- **Every application-core package declares `@Application`.** Application-core packages lie under
+  an `..application..` or `..app..` package of the unit and hold neither adapters, inbound
+  contract, nor outbound ports. A package that holds nothing but its `package-info` needs no role.
+- **Application services have at most the configured number of constructor parameters**, seven by
+  default. Records, exceptions, compiler-generated classes, non-static member classes, and classes
+  outside the application core are not measured.
+- **No class of a unit depends on the composition root**, once the composition root is declared.
+
+```java
+@AnalyzeClasses(packages = "com.example.app", importOptions = DoNotIncludeTests.class)
+class ArchitectureTest {
+    @ArchTest
+    static final ArchRule unitStructure = JFoundryRules.hexagonalUnitStructure(
+            HexagonalUnitStructureOptions.builder()
+                    .compositionRoot("com.example.app.boot..")
+                    .maxConstructorParameters(7)
+                    .build());
+}
+```
+
+Dependencies are the ones ArchUnit records, which include parameter, return, and field types next to
+calls. The composition root takes ArchUnit package identifiers and has to lie outside every unit;
+without it, the last check is left out. Analyze the unit root packages together with their
+`package-info`, otherwise no unit is found.
+
+Each part fails instead of passing when it finds nothing to check. A scope with no `@Hexagon` unit,
+driving adapter, inbound contract, application-core package, or application service reports what is
+missing. That only proves the rule is live: keep a project assertion with a floor of your own, such
+as the number of driving adapters, so that a renamed package cannot shrink the scope silently. The
+rule does not replace the role rules or `hexagonalStrictGuards()`; secondary adapters, references
+between units, package cycles inside a unit, and the collaboration between the capabilities of a
+unit stay with those rules and with project rules.
 
 ## Maven Dependency
 

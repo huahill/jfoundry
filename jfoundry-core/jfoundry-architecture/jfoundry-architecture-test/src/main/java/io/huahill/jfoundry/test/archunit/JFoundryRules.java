@@ -37,6 +37,8 @@ import java.util.Objects;
 /// {@link #jmoleculesDdd()} returns selected official jMolecules DDD rules.
 /// {@link #cqrs()} returns optional CQRS rules;
 /// {@link #aggregateRepositoryConventions()} returns optional aggregate repository boundary conventions.
+/// {@link #hexagonalUnitStructure(HexagonalUnitStructureOptions)} returns optional rules about the inside
+/// of a {@code @Hexagon} unit for projects whose driving adapters follow the port-only inbound policy.
 /// <p>
 /// The native jMolecules rules inside {@link #hexagonal()}, {@link #onionSimple()}, and {@link #onionClassical()}
 /// verify architectural units such as jMolecules {@code @Module} packages individually, with the jMolecules defaults
@@ -108,6 +110,32 @@ public final class JFoundryRules {
             HexagonalAdapterPackageConvention convention) {
         return HexagonalConventionRules.adapterPackageConvention(
                 Objects.requireNonNull(convention, "Hexagonal adapter package convention must not be null."));
+    }
+
+    /// Unit-internal structure of every jMolecules {@code @Hexagon} unit in the analysis scope.
+    /// <p>
+    /// This opt-in rule serves projects whose driving adapters follow the port-only inbound policy.
+    /// jMolecules role rules only see types that carry a role, so this rule reads package
+    /// locations instead and checks, for each unit:
+    /// <ul>
+    ///   <li>driving adapters name only what the unit's inbound contract exposes: its inbound ports,
+    ///       the read models they reach, and the failure vocabulary;</li>
+    ///   <li>the inbound contract does not depend on application internals;</li>
+    ///   <li>every application-core package declares {@code @Application}, because a role declared
+    ///       on a package does not reach its sub-packages;</li>
+    ///   <li>application services stay within the configured constructor width;</li>
+    ///   <li>no class of a unit depends on the composition root, once one is declared.</li>
+    /// </ul>
+    /// Each part fails instead of passing when it finds nothing to check, so a scope without a
+    /// unit, a driving adapter, or an inbound contract does not pass for nothing. Analyze the unit
+    /// root packages together with their {@code package-info}. Package cycles inside a unit and
+    /// the collaboration between its capabilities are project decisions and stay in project rules.
+    /// @param options the project decisions the code does not show
+    /// @return the composite unit structure rule
+    /// @throws NullPointerException if the options are null
+    public static ArchRule hexagonalUnitStructure(HexagonalUnitStructureOptions options) {
+        return HexagonalUnitStructureRules.all(
+                Objects.requireNonNull(options, "Hexagonal unit structure options must not be null."));
     }
 
     /// Simplified Onion Architecture rules.
