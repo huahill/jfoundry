@@ -22,7 +22,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 /// conventions used by JFoundry projects.
 public final class HexagonalConventionRules {
 
-    private static final String[] INBOUND_PORT_PACKAGES = {
+    static final String[] INBOUND_PORT_PACKAGES = {
             "..port.in..",
             "..ports.in..",
             "..port.inbound..",
@@ -31,7 +31,7 @@ public final class HexagonalConventionRules {
             "..usecases.."
     };
 
-    private static final String[] OUTBOUND_PORT_PACKAGES = {
+    static final String[] OUTBOUND_PORT_PACKAGES = {
             "..port.out..",
             "..ports.out..",
             "..port.outbound..",
@@ -306,7 +306,7 @@ public final class HexagonalConventionRules {
         };
     }
 
-    private static boolean hasAnnotationInClassOrPackage(JavaClass javaClass, String... annotations) {
+    static boolean hasAnnotationInClassOrPackage(JavaClass javaClass, String... annotations) {
         if (isAnnotatedWithAny(javaClass, annotations)) {
             return true;
         }

@@ -111,6 +111,22 @@ ArchTests aggregateRepositoryRules = JFoundryRules.aggregateRepositoryConvention
 - 该规则不根据 `*View`、`*Summary`、`*Record`、`*Response`、`*DTO` 等后缀判断读模型，因为这些名称也可能是合法聚合或领域概念。
 - 如果项目希望禁止应用层或领域层直接依赖 MyBatis-Plus `Wrapper`、本地历史框架 `Specification` 或其它条件对象，应在业务侧按自己的模块/包名补充本地 ArchUnit 规则，避免 JFoundry 对开源用户做过度假设。
 
+### HexagonalUnitStructureRules
+
+这组规则守护每个 `@Hexagon` 单元的内部结构，每条规则对应一个关注点，供驱动适配器遵循“只经入站契约
+进入”策略的项目选用。它不会进入任何主架构入口，每条规则都可以单独启用，例如用反例证明其中一条。
+完整语义见下文“Hexagonal 单元内部结构”一节。
+
+| 规则 | 作用 |
+|------|------|
+| `drivingAdaptersUseOnlyTheInboundContract()` | 驱动适配器只经单元的入站契约依赖该单元 |
+| `inboundContractStaysOutOfApplicationInternals()` | 入站契约不依赖应用内部实现 |
+| `applicationCorePackagesDeclareTheirRole()` | 每个应用核心包声明 `@Application` |
+| `unitsMustNotDependOnTheCompositionRoot(options)` | 单元中的类不依赖组合根 |
+| `applicationServicesStayNarrow(options)` | 应用服务的构造参数不超过配置的数量 |
+
+全部启用时使用 `JFoundryRules.hexagonalUnitStructure(options)`。
+
 ## 架构风格入口
 
 如果业务项目选择明确的架构风格，可使用显式主风格入口：
@@ -132,6 +148,7 @@ ArchTests hexagonalRules = JFoundryRules.hexagonalStrict();
 - `JFoundryRules.hexagonal()`：基础守护规则 + jMolecules Hexagonal 主风格入口；适合只需要原生 Hexagonal 依赖规则、不需要 JFoundry 包名和类型形态约定的场景。
 - `JFoundryRules.hexagonalConventions()`：只启用 JFoundry Hexagonal 推荐落地约定，可与自定义主架构规则组合使用。
 - `JFoundryRules.hexagonalAdapterPackageConvention(...)`：守护所选的一套 Hexagonal Adapter 方向包名。
+- `JFoundryRules.hexagonalUnitStructure(options)`：守护每个 `@Hexagon` 单元的内部结构，供驱动适配器遵循“只经入站契约进入”策略的项目使用。
 - `JFoundryRules.hexagonalGuards()`、`hexagonalStrictGuards()`：保留基础与风格守护规则，不包含原生风格规则；严格入口还包含推荐落地约定。
 - `JFoundryRules.onionSimpleGuards()`、`onionClassicalGuards()`：保留基础与风格守护规则，不包含原生风格规则。
 - `JFoundryRules.hexagonal(options)`、`onionSimple(options)`、`onionClassical(options)`：整体角色检查加独立可配置的单元边界检查。
@@ -244,6 +261,52 @@ class ArchitectureTest {
 项目应断言每个预期单元都已声明。两个单元互相调用会形成包级循环，应记录该决策，并在各单元
 内部检查包循环；不要使用拒绝既定协作关系的全局包切片无环规则。这些检查证明依赖方向和暴露
 范围，不证明数据所有权或语义独立性。
+
+### Hexagonal 单元内部结构
+
+jMolecules 角色规则只检查带角色的类型。没有角色的服务、模型和适配器对它不可见，并且声明在包上的
+角色不会延伸到子包。`hexagonalUnitStructure(options)` 为采用“只经入站契约进入”策略的项目补上这个
+缺口：每个主要适配器只依赖主要端口契约及其暴露的模型，不依赖应用服务或应用内部实现。该入口需要
+显式启用，它读取包位置，因此对没有角色的类型同样有效。只需要其中几条规则，或要单独取出一条规则用
+反例证明时，直接使用 `HexagonalUnitStructureRules` 上的同名方法。
+
+分析范围中每个标注 `@Hexagon` 的包是一个单元；嵌套在另一个单元里的单元单独检查。对每个单元，
+规则检查：
+
+- **驱动适配器只经单元的入站契约依赖该单元。** 驱动适配器是位于 `..adapter.in..` 或
+  `..adapter.primary..` 包中的类，或在自身或所在包上标注了 `@PrimaryAdapter` 的类，与它位于哪里
+  无关。入站契约包含单元入站端口包（`..port.in..`、`..ports.in..`、`..port.inbound..`、
+  `..ports.inbound..`、`..usecase..`、`..usecases..`）中的类型、这些类型经契约包到达的类型、以
+  `.view` 结尾的包中的读模型，以及以 `.failure` 结尾的包中的整套失败词汇。没有被任何入站端口
+  到达的读模型保持私有。
+- **入站契约不依赖应用内部实现。** 契约到达的类型，都是驱动适配器可能需要引用的类型。
+- **每个应用核心包都声明 `@Application`。** 应用核心包位于单元的 `..application..` 或 `..app..`
+  包之下，且不包含适配器、入站契约和出站端口。只有 `package-info` 的包不需要角色。
+- **应用服务的构造参数不超过配置的数量**，默认为 7。记录类型、异常、编译器生成的类、非静态
+  成员类，以及应用核心之外的类不参与度量。
+- **单元中的类不依赖组合根**，前提是声明了组合根。
+
+```java
+@AnalyzeClasses(packages = "com.example.app", importOptions = DoNotIncludeTests.class)
+class ArchitectureTest {
+    @ArchTest
+    static final ArchRule unitStructure = JFoundryRules.hexagonalUnitStructure(
+            HexagonalUnitStructureOptions.builder()
+                    .compositionRoot("com.example.app.boot..")
+                    .maxConstructorParameters(7)
+                    .build());
+}
+```
+
+依赖指 ArchUnit 记录的依赖，除调用外还包括参数类型、返回类型和字段类型。组合根使用 ArchUnit 包
+标识符，并且必须位于所有单元之外；不声明时，最后一条检查不参与。分析范围要包含单元根包及其
+`package-info`，否则找不到任何单元。
+
+每一部分在找不到检查对象时都会失败而不是通过：分析范围中没有 `@Hexagon` 单元、驱动适配器、入站
+契约、应用核心包或应用服务时，规则会报告缺少什么。这只证明规则是活的：项目应保留自己的数量下限
+断言，例如驱动适配器的数量，避免包被改名后检查范围悄悄缩小。该规则不替代角色规则和
+`hexagonalStrictGuards()`；次要适配器、单元之间的引用、单元内部的包循环，以及单元内各能力之间的
+协作，仍由这些规则和项目规则负责。
 
 ## 精细控制
 

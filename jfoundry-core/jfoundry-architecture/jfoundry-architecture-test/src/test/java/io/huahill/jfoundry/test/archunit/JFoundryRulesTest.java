@@ -51,6 +51,15 @@ class JFoundryRulesTest {
     }
 
     @Test
+    void exposesUnitStructureRulesAsOneParameterizedRule() throws NoSuchMethodException {
+        assertThat(JFoundryRules.class
+                .getMethod("hexagonalUnitStructure", HexagonalUnitStructureOptions.class).getReturnType())
+                .isEqualTo(ArchRule.class);
+        assertThatThrownBy(() -> JFoundryRules.hexagonalUnitStructure(null))
+                .isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
     void doesNotExposeAllAggregator() {
         assertThatThrownBy(() -> JFoundryRules.class.getDeclaredMethod("all"))
                 .isInstanceOf(NoSuchMethodException.class);
