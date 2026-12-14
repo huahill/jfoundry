@@ -34,7 +34,7 @@
         <helidon.groovy-all.version>3.0.25</helidon.groovy-all.version>
         <helidon.jackson-annotations.version>2.23</helidon.jackson-annotations.version>
         <helidon.testcontainers.version>2.0.5</helidon.testcontainers.version>
-        <redisson.version>4.8.0</redisson.version>
+        <redisson.version>4.9.0</redisson.version>
     </properties>
 
     <dependencyManagement>
