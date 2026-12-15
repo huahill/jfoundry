@@ -39,6 +39,17 @@ class HexagonalConventionRulesTest {
     }
 
     @Test
+    void packageLevelPortRolesExposeContractModels() {
+        // The valid port.in package declares the PrimaryPort role on the package, so its command
+        // record is exposed with the port: the residence rule still sees it through the package
+        // role, while the interface rule only demands interfaces from explicitly declared ports.
+        HexagonalConventionRules.primary_ports_must_be_interfaces
+                .check(IMPORTER.importPackages("io.huahill.jfoundry.test.archunit.fixture.hexagonalconventions.valid"));
+        HexagonalConventionRules.primary_ports_must_reside_in_inbound_port_packages
+                .check(IMPORTER.importPackages("io.huahill.jfoundry.test.archunit.fixture.hexagonalconventions.valid"));
+    }
+
+    @Test
     void secondaryPortsMustBeInterfacesInOutboundPortPackages() {
         assertThatThrownBy(() -> HexagonalConventionRules.secondary_ports_must_be_interfaces
                 .check(IMPORTER.importPackages("io.huahill.jfoundry.test.archunit.fixture.hexagonalconventions.invalid.secondaryport")))

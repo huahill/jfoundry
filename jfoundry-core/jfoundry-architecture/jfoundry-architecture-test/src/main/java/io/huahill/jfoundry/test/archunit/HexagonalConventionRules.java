@@ -81,14 +81,17 @@ public final class HexagonalConventionRules {
     private HexagonalConventionRules() {
     }
 
-    /// Primary ports are inbound API contracts and should be interfaces.
+    /// Primary ports are inbound API contracts and should be interfaces. A role declared on the
+    /// package exposes the contract models with the port, so only a type that carries the role
+    /// itself has to be an interface.
     @ArchTest
     public static final ArchRule primary_ports_must_be_interfaces =
             classes()
-                    .that(areHexagonalPrimaryPorts())
+                    .that(areDeclaredPrimaryPorts())
                     .should().beInterfaces()
                     .allowEmptyShould(true)
-                    .because("primary ports expose inbound application contracts and should be interfaces");
+                    .because("a type declared a primary port is the contract's entry point and should be"
+                            + " an interface; a package-level role exposes the contract models with the port");
 
     /// Primary ports should live in inbound port packages.
     @ArchTest
@@ -108,14 +111,16 @@ public final class HexagonalConventionRules {
                     .allowEmptyShould(true)
                     .because("primary ports should not expose models owned by outbound port packages");
 
-    /// Secondary ports are outbound API contracts and should be interfaces.
+    /// Secondary ports are outbound API contracts and should be interfaces. As with primary ports,
+    /// a package-level role only exposes the contract models, which need not be interfaces.
     @ArchTest
     public static final ArchRule secondary_ports_must_be_interfaces =
             classes()
-                    .that(areHexagonalSecondaryPorts())
+                    .that(areDeclaredSecondaryPorts())
                     .should().beInterfaces()
                     .allowEmptyShould(true)
-                    .because("secondary ports describe outbound needs and should be interfaces");
+                    .because("a type declared a secondary port describes an outbound need and should be"
+                            + " an interface; a package-level role exposes the contract models with the port");
 
     /// Secondary ports should live in outbound port packages; DDD repositories may remain in
     /// domain repository packages.
@@ -242,6 +247,27 @@ public final class HexagonalConventionRules {
             @Override
             public boolean test(JavaClass input) {
                 return hasAnnotationInClassOrPackage(input, JMOLECULES_SECONDARY_PORT);
+            }
+        };
+    }
+
+    /// A port role declared on the package exposes the whole contract of that package, so only a
+    /// role on the type itself says that this particular type is a port.
+    private static com.tngtech.archunit.base.DescribedPredicate<JavaClass> areDeclaredPrimaryPorts() {
+        return new com.tngtech.archunit.base.DescribedPredicate<>("are declared primary ports") {
+            @Override
+            public boolean test(JavaClass input) {
+                return isAnnotatedWithAny(input, JMOLECULES_PRIMARY_PORT);
+            }
+        };
+    }
+
+    /// A secondary port role declared on the type itself, as opposed to one inherited from its package.
+    private static com.tngtech.archunit.base.DescribedPredicate<JavaClass> areDeclaredSecondaryPorts() {
+        return new com.tngtech.archunit.base.DescribedPredicate<>("are declared secondary ports") {
+            @Override
+            public boolean test(JavaClass input) {
+                return isAnnotatedWithAny(input, JMOLECULES_SECONDARY_PORT);
             }
         };
     }
