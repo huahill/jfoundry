@@ -10,6 +10,7 @@ import io.huahill.jfoundry.application.transaction.TransactionRunner;
 import io.huahill.jfoundry.infrastructure.inbox.jpa.JpaInboxClaimStrategies;
 import io.huahill.jfoundry.infrastructure.inbox.jpa.JpaInboxClaimStrategy;
 import io.huahill.jfoundry.infrastructure.inbox.jpa.JpaInboxMessageStore;
+import io.huahill.jfoundry.infrastructure.persistence.jpa.JpaEntityAccess;
 
 import javax.sql.DataSource;
 import java.sql.SQLException;
@@ -30,8 +31,9 @@ public final class QuarkusJpaInboxProducer {
 
     @Produces
     @DefaultBean
-    InboxMessageStore inboxMessageStore(EntityManager entityManager, JpaInboxClaimStrategy claimStrategy) {
-        return new JpaInboxMessageStore(entityManager, claimStrategy);
+    InboxMessageStore inboxMessageStore(EntityManager entityManager, JpaEntityAccess entityAccess,
+                                        JpaInboxClaimStrategy claimStrategy) {
+        return new JpaInboxMessageStore(entityManager, entityAccess, claimStrategy);
     }
 
     @Produces

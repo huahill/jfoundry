@@ -27,6 +27,7 @@ public abstract class JpaAggregateRepository<
         implements AggregatePersistenceContextAware {
 
     protected final EntityManager entityManager;
+    private final JpaEntityAccess entityAccess;
     private final Class<E> entityType;
     private final JpaAggregateMapper<A, ID, E, K> mapper;
     private final @Nullable JpaAuditStamping auditStamping;
@@ -41,12 +42,38 @@ public abstract class JpaAggregateRepository<
     }
 
     /// Creates a repository that applies technical audit stamps to {@link JpaAuditData} entities.
+    /// <p>
+    /// Reads go through {@link EntityManagerJpaEntityAccess}, which is compiled against Jakarta
+    /// Persistence 3.x. On a runtime that provides Jakarta Persistence 4.0 the application works on
+    /// the JVM, but native-image analysis cannot resolve those calls; use the constructor that takes
+    /// a {@link JpaEntityAccess} compiled against the runtime's Persistence API instead.
     protected JpaAggregateRepository(
             EntityManager entityManager,
             Class<E> entityType,
             JpaAggregateMapper<A, ID, E, K> mapper,
             @Nullable JpaAuditStamping auditStamping) {
+        this(entityManager, new EntityManagerJpaEntityAccess(entityManager), entityType, mapper, auditStamping);
+    }
+
+    /// Creates a repository whose reads use the supplied {@link JpaEntityAccess}.
+    protected JpaAggregateRepository(
+            EntityManager entityManager,
+            JpaEntityAccess entityAccess,
+            Class<E> entityType,
+            JpaAggregateMapper<A, ID, E, K> mapper) {
+        this(entityManager, entityAccess, entityType, mapper, null);
+    }
+
+    /// Creates a repository whose reads use the supplied {@link JpaEntityAccess} and that applies
+    /// technical audit stamps to {@link JpaAuditData} entities.
+    protected JpaAggregateRepository(
+            EntityManager entityManager,
+            JpaEntityAccess entityAccess,
+            Class<E> entityType,
+            JpaAggregateMapper<A, ID, E, K> mapper,
+            @Nullable JpaAuditStamping auditStamping) {
         this.entityManager = Objects.requireNonNull(entityManager, "EntityManager must not be null.");
+        this.entityAccess = Objects.requireNonNull(entityAccess, "JpaEntityAccess must not be null.");
         this.entityType = Objects.requireNonNull(entityType, "Entity type must not be null.");
         this.mapper = Objects.requireNonNull(mapper, "JpaAggregateMapper must not be null.");
         this.auditStamping = auditStamping;
@@ -72,7 +99,7 @@ public abstract class JpaAggregateRepository<
     @Override
     protected final @Nullable A doFindById(ID id) {
         AggregatePersistenceContext context = requirePersistenceContext();
-        E entity = entityManager.find(entityType, mapper.toEntityId(id));
+        E entity = entityAccess.find(entityType, mapper.toEntityId(id));
         if (entity == null) {
             return null;
         }

@@ -111,6 +111,17 @@ class JpaOutboxMessageStoreTest {
     }
 
     @Test
+    void nullClaimTokenPublishesNoClaimedRow() {
+        append(pending("evt-1", Instant.now()));
+        inTransactionResult(() -> store.claimDispatchable(1, "node-a"));
+        String noClaimToken = null;
+
+        inTransaction(() -> store.markAsPublished("evt-1", noClaimToken));
+
+        assertThat(load("evt-1").getStatus()).isEqualTo(OutboxMessageStatus.DISPATCHING);
+    }
+
+    @Test
     void usesJpqlForClaimTokenGuardedPublication() {
         append(pending("evt-1", Instant.now()));
         OutboxMessage claim = inTransactionResult(() -> store.claimDispatchable(1, "node-a").get(0));

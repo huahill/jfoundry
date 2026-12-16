@@ -9,6 +9,7 @@ import io.huahill.jfoundry.application.inbox.InboxClaimSource;
 import io.huahill.jfoundry.application.inbox.InboxExecutionResult;
 import io.huahill.jfoundry.application.inbox.InboxMessage;
 import io.huahill.jfoundry.application.inbox.InboxMessageStatus;
+import io.huahill.jfoundry.infrastructure.persistence.jpa.EntityManagerJpaEntityAccess;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -44,7 +45,7 @@ class JpaInboxMessageStoreTest {
     void setUp() {
         entityManager = entityManagerFactory.createEntityManager();
         claimAttempts = new AtomicInteger();
-        store = new JpaInboxMessageStore(entityManager, (manager, messageId, consumerName, claimToken, now) -> {
+        store = new JpaInboxMessageStore(entityManager, (operations, manager, messageId, consumerName, claimToken, now) -> {
             claimAttempts.incrementAndGet();
             InboxMessage message = InboxMessage.processing(messageId, consumerName);
             message.setClaimedAt(now);
@@ -89,6 +90,31 @@ class JpaInboxMessageStoreTest {
         assertThat(retry.source()).isEqualTo(InboxClaimSource.FAILED_RETRY);
         assertThat(retry.claimToken()).isNotEqualTo(initial.claimToken());
         assertThat(load("msg-1", "billing").getErrorMessage()).isNull();
+    }
+
+    @Test
+    void marksAFailedMessageWithoutAnErrorMessage() {
+        Instant now = Instant.parse("2026-07-27T10:00:00Z");
+        InboxClaim claim = inTransactionResult(() -> store.claim("msg-1", "billing", now, LEASE));
+
+        assertThat(inTransactionResult(() -> store.markFailed(
+                "msg-1", "billing", claim.claimToken(), null, now))).isTrue();
+
+        InboxMessage failed = load("msg-1", "billing");
+        assertThat(failed.getStatus()).isEqualTo(InboxMessageStatus.FAILED);
+        assertThat(failed.getErrorMessage()).isNull();
+    }
+
+    @Test
+    void claimOperationsBindANullParameterAsSqlNull() {
+        persist(InboxMessage.processing("msg-1", "billing"));
+        JpaInboxClaimOperations operations =
+                new JpaInboxClaimEntityAccessOperations(new EntityManagerJpaEntityAccess(entityManager));
+
+        Long matching = inTransactionResult(() -> operations.single(
+                "select count(e) from JpaInboxMessageEntity e where e.id = :id", Long.class, "id", null));
+
+        assertThat(matching).isZero();
     }
 
     @Test

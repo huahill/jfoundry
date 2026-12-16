@@ -59,6 +59,7 @@ mvn test
 - Add concurrency tests for claim, retry, idempotency, or state transition changes.
 - Add runtime-local middleware integration tests only when behavior requires a concrete runtime, real database, broker, Testcontainers, or Native Image verification; keep framework-neutral tests next to the core or infrastructure implementation.
 - Keep each supported runtime's verification explicit: a JVM middleware path that exercises real runtime wiring and a Native Image consumer startup check. Record an upstream limitation as an exception rather than claiming unsupported Native behavior. Helidon Native JTA and JPA are currently such exceptions; preserve the reproducible evidence in [Helidon issue #8863](https://github.com/helidon-io/helidon/issues/8863#issuecomment-5078931015).
+- `jfoundry-spring-integration-tests` declares shared adapters with `test` scope, so nearest-wins mediation hides a runtime dependency that such an adapter gains later. When an adapter used at runtime by a `native-*` profile gains a dependency, promote that dependency to `compile` in the same profile; otherwise Spring AOT processing fails with `NoClassDefFoundError` while the JVM stages still pass. A change to a shared adapter requires the matching stage of every runtime that uses it, not only of the runtime that motivated the change.
 - Mockito's Java agent is opt-in per module. When adding Mockito usage to test sources, or when a test framework loads Mockito during test startup, ensure the module has a test dependency that resolves `mockito-core` and override `mockito.javaagent.argLine` with `-javaagent:${org.mockito:mockito-core:jar}`. Do not enable the Mockito Java agent in modules that do not load Mockito during tests.
 
 When changing public API, starter dependencies, configuration properties, table schemas, or release baselines, include compatibility impact in the final report even if tests pass.
@@ -78,6 +79,7 @@ Before pushing a branch, select the narrowest CI-equivalent stage that covers th
 | --- | --- |
 | Spring Boot auto-configuration, starter, dependency scope, or AOT hints | `scripts/verify-runtime-ci.sh spring --stage native` |
 | Spring application-service event dispatch, JPA Outbox composition, or Flyway/AOT initialization | `scripts/verify-runtime-ci.sh spring --stage native-jpa` |
+| Jakarta Persistence adapter read or query code, or a Quarkus JPA extension | `scripts/verify-runtime-ci.sh quarkus --stage native` |
 | Spring Redisson lock adapter or starter | `scripts/verify-runtime-ci.sh spring --stage native-redisson` |
 | Quarkus Redisson lock adapter | `scripts/verify-runtime-ci.sh quarkus --stage native-redisson` |
 | Helidon JVM Redisson lock adapter | `scripts/verify-runtime-ci.sh helidon --stage jvm-redisson` |
