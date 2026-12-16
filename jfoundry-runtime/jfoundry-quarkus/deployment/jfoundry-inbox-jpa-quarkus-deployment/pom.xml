@@ -25,12 +25,21 @@
             <version>${project.version}</version>
         </dependency>
         <dependency>
+            <groupId>io.github.huahill</groupId>
+            <artifactId>jfoundry-persistence-jpa-quarkus-deployment</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-arc-deployment</artifactId>
         </dependency>
         <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-hibernate-orm-deployment</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-hibernate-accessor-deployment</artifactId>
         </dependency>
 
         <dependency>

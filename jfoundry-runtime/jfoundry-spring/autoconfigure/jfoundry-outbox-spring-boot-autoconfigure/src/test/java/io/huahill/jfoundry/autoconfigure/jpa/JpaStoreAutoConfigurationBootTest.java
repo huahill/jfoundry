@@ -105,7 +105,7 @@ class JpaStoreAutoConfigurationBootTest {
 
         @Bean
         JpaInboxClaimStrategy h2JpaInboxClaimStrategy() {
-            return (entityManager, messageId, consumerName, claimToken, now) -> {
+            return (operations, entityManager, messageId, consumerName, claimToken, now) -> {
                 InboxMessage message = InboxMessage.processing(messageId, consumerName);
                 message.setClaimedAt(now);
                 message.setClaimToken(claimToken);

@@ -32,6 +32,12 @@
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-hibernate-orm-deployment</artifactId>
         </dependency>
+        <!-- Quarkus 4 requires extension deployment modules to mirror the deployment dependencies
+             that quarkus-hibernate-orm-deployment resolves conditionally. -->
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-hibernate-accessor-deployment</artifactId>
+        </dependency>
 
         <dependency>
             <groupId>org.junit.jupiter</groupId>
