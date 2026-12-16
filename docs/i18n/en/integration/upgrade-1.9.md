@@ -30,3 +30,45 @@ any explicit field reference. Existing rule entry points continue recognizing na
 
 See [architecture styles](../framework/architecture-styles.md) and
 [architecture rules](../framework/archunit-rules.md) for current usage.
+
+## JPA Inbox claim strategy
+
+Version 1.9.0 changes `JpaInboxClaimStrategy.tryClaim`. A `JpaInboxClaimOperations` parameter now
+comes first, before the `EntityManager`:
+
+```java
+boolean tryClaim(JpaInboxClaimOperations operations, EntityManager entityManager,
+                 String messageId, String consumerName, String claimToken, Instant now);
+```
+
+1. Add the `operations` parameter before `entityManager`.
+2. Replace `entityManager.createNativeQuery(...)` with
+   `operations.executeNativeUpdate(sql, positionalParameters)`.
+3. Replace a `createQuery` lookup with
+   `operations.single(jpql, resultType, parameterName, parameterValue)`.
+4. Keep `entityManager.persist(...)` as it is.
+
+This applies to every runtime. The built-in PostgreSQL and MySQL strategies already use the new
+signature, so an application that relies on them needs no change.
+
+## Quarkus JPA repositories
+
+Version 1.9.0 moves the Quarkus line to 4.0.x, which provides Jakarta Persistence 4.0. This version
+declares `find`, `createQuery`, and `createNativeQuery` on `EntityHandler` instead of `EntityManager`.
+A Quarkus `JpaAggregateRepository` subclass must receive the CDI `JpaEntityAccess` bean and pass it to
+the constructor that accepts `JpaEntityAccess`:
+
+```java
+@Singleton
+public final class OrderRepository
+        extends JpaAggregateRepository<Order, OrderId, OrderEntity, String> {
+
+    public OrderRepository(EntityManager entityManager, JpaEntityAccess entityAccess) {
+        super(entityManager, entityAccess, OrderEntity.class, new OrderMapper());
+    }
+}
+```
+
+A repository built with the `EntityManager`-only constructor still runs on the JVM, but Native Image
+analysis cannot resolve those calls and the native build fails. Spring Boot and Helidon repository
+assembly is unchanged.

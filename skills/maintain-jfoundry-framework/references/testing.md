@@ -78,6 +78,7 @@ Before pushing a branch, select the narrowest CI-equivalent stage that covers th
 | --- | --- |
 | Spring Boot auto-configuration, starter, dependency scope, or AOT hints | `scripts/verify-runtime-ci.sh spring --stage native` |
 | Spring application-service event dispatch, JPA Outbox composition, or Flyway/AOT initialization | `scripts/verify-runtime-ci.sh spring --stage native-jpa` |
+| Jakarta Persistence adapter read or query code, or a Quarkus JPA extension | `scripts/verify-runtime-ci.sh quarkus --stage native` |
 | Spring Redisson lock adapter or starter | `scripts/verify-runtime-ci.sh spring --stage native-redisson` |
 | Quarkus Redisson lock adapter | `scripts/verify-runtime-ci.sh quarkus --stage native-redisson` |
 | Helidon JVM Redisson lock adapter | `scripts/verify-runtime-ci.sh helidon --stage jvm-redisson` |

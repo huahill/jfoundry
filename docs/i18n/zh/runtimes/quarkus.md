@@ -141,9 +141,25 @@ Mutiny 返回类型；它只提供进程内领域事件编排，不会引入 Out
 `jfoundry-persistence-quarkus-runtime`、`jfoundry-persistence-jpa`、
 `jfoundry-persistence-jpa-quarkus-runtime`、应用所选的 Quarkus Hibernate ORM 与数据源扩展。持久化扩展
 提供事务绑定的聚合上下文与审计默认值。JPA 能力会将已知的 Hibernate 连接与查询超时失败翻译为 `ExternalAccessException`；应用可替换 CDI
-`PersistenceFailureTranslator`。仓储子类必须是 CDI Bean，并通过构造器接收 `EntityManager`。
+`PersistenceFailureTranslator`。仓储子类必须是 CDI Bean，并通过构造器接收 `EntityManager` 和
+`JpaEntityAccess`，再把两者传给接收 `JpaEntityAccess` 的 `JpaAggregateRepository` 构造器。
+`jfoundry-persistence-jpa-quarkus-runtime` 提供该 CDI Bean。Quarkus 平台使用 Jakarta Persistence 4.0，
+它把 `find`、`createQuery` 和 `createNativeQuery` 从 `EntityManager` 移到了父接口 `EntityHandler`，
+该 Bean 因此在 `EntityHandler` 上调用这些操作。使用只接收 `EntityManager` 的构造器构建的仓储可以在
+JVM 上运行，因为 JVM 会通过父接口解析这些调用，但原生镜像分析无法解析它们，原生构建会失败。
 jfoundry 扩展会发现实现 `AggregatePersistenceContextAware` 的 CDI Bean，并自动注入绑定到 JTA
 事务的持久化上下文。应用也可以声明自己的 CDI `AggregatePersistenceContext` Bean 覆盖此默认实现。
+
+```java
+@Singleton
+public final class OrderRepository
+        extends JpaAggregateRepository<Order, OrderId, OrderEntity, String> {
+
+    public OrderRepository(EntityManager entityManager, JpaEntityAccess entityAccess) {
+        super(entityManager, entityAccess, OrderEntity.class, new OrderMapper());
+    }
+}
+```
 
 应将 `findById(...)`、领域行为和 `modify(...)` 保持在同一个 `TransactionRunner` 回调中。Quarkus
 会把注入的 `EntityManager` 与聚合持久化状态绑定到该事务，因此仓储会更新同一持久化上下文中

@@ -18,6 +18,7 @@
 4. Add Spring Boot auto-configuration only in a capability-specific module under `jfoundry-runtime/jfoundry-spring/autoconfigure`.
 5. Add a dedicated starter when users should opt in explicitly.
 6. Add persistence tests and copyable SQL templates or DDL guidance where applicable. Do not introduce auto-run framework migrations.
+7. In the Jakarta Persistence adapters, read and query through `JpaEntityAccess` (or `JpaInboxClaimOperations` inside a claim strategy) instead of calling `find`, `createQuery`, or `createNativeQuery` on `EntityManager`. The infrastructure modules compile against the Foundation-managed Persistence 3.x API while the Quarkus platform provides 4.0, which declares those operations on `EntityHandler`; a direct call passes every JVM test and fails only in the Quarkus Native Image stage.
 
 ## Change Outbox Or Inbox State Behavior
 

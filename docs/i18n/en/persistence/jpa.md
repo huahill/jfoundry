@@ -6,7 +6,7 @@ and [reliable messaging](../capabilities/reliable-messaging.md) contracts using 
 ## Aggregate Persistence
 
 The supported default is one JPA-managed entity graph for one aggregate. `JpaAggregateRepository`
-loads that graph with `EntityManager.find`, tracks the managed root, applies aggregate changes to
+loads that graph through `JpaEntityAccess`, tracks the managed root, applies aggregate changes to
 the same graph, and flushes before reporting success. It never calls `merge`; load, domain behavior,
 and `modify(...)` must remain in one transaction and persistence context.
 
@@ -46,6 +46,17 @@ the supported Quarkus and Helidon assembly, the application creates the `EntityM
 completes each transaction, registers the aggregate and framework entities with its persistence
 unit, and supplies a transaction-scoped `AggregatePersistenceContext` to `JpaAggregateRepository`.
 The repository must be used only inside that persistence context and transaction.
+
+The JPA adapters read and query through the `JpaEntityAccess` interface instead of calling
+`EntityManager` directly. Jakarta Persistence 4.0 moved `find`, `createQuery`, and
+`createNativeQuery` from `EntityManager` to its new `EntityHandler` superinterface.
+`jfoundry-persistence-jpa` is compiled against Persistence 3.x and ships
+`EntityManagerJpaEntityAccess`, whose bytecode names `EntityManager`. The JVM resolves those calls on
+4.0 through the superinterface, but native-image analysis does not. When assembling against
+Persistence 4.0, pass a `JpaEntityAccess` compiled against 4.0 to the `JpaAggregateRepository`,
+`JpaOutboxMessageStore`, and `JpaInboxMessageStore` constructors that accept it. The constructors
+without a `JpaEntityAccess` use `EntityManagerJpaEntityAccess`. Write-side operations such as
+`persist` stay on the supplied `EntityManager`.
 
 JPQL is portable query language over entities and fields. Hibernate translates JPQL to the selected
 database dialect for ordinary queries and updates. The Inbox first-claim operation is intentionally
@@ -102,11 +113,15 @@ user-provided `InboxMessageStore`, `OutboxMessageStore`, `InboxTemplate`, or
 `JpaInboxClaimStrategy` takes precedence.
 
 A custom claim strategy implements
-`boolean tryClaim(EntityManager entityManager, String messageId, String consumerName, String claimToken, Instant now)`.
+`boolean tryClaim(JpaInboxClaimOperations operations, EntityManager entityManager, String messageId, String consumerName, String claimToken, Instant now)`.
 It must atomically create the `PROCESSING` row with both the supplied token and claim time, and
 return `false` for an existing delivery; include a concurrent duplicate-delivery test for the target
-database. Raw JPA/Hibernate Outbox and Inbox assembly must apply the transaction boundaries described
-by [reliable messaging](../capabilities/reliable-messaging.md).
+database. Reach the database through `operations`: `executeNativeUpdate(sql, positionalParameters)`
+runs a native update and `single(jpql, resultType, parameterName, parameterValue)` reads one result.
+Use `entityManager` only for write-side operations such as `persist`. Calling `createNativeQuery` or
+`createQuery` on `entityManager` compiles to a declaring type that native-image analysis cannot
+resolve on Jakarta Persistence 4.0. Raw JPA/Hibernate Outbox and Inbox assembly must apply the
+transaction boundaries described by [reliable messaging](../capabilities/reliable-messaging.md).
 
 For runtime assembly and configuration, see [Spring Boot](../runtimes/spring-boot.md), [Quarkus](../runtimes/quarkus.md),
 [Helidon MP](../runtimes/helidon.md), and the [auto-configuration reference](../reference/spring-boot-autoconfiguration.md).

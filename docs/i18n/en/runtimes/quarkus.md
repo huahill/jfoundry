@@ -162,10 +162,28 @@ selected by the application. The persistence extension supplies the transaction-
 context and auditing defaults. The JPA capability translates known Hibernate connection and query-timeout
 failures into `ExternalAccessException`; applications may replace its CDI `PersistenceFailureTranslator`.
 A repository subclass must be a CDI bean and
-receive `EntityManager` through its constructor. The jfoundry extension discovers CDI beans that
+receive `EntityManager` and `JpaEntityAccess` through its constructor, then pass both to the
+`JpaAggregateRepository` constructor that accepts `JpaEntityAccess`.
+`jfoundry-persistence-jpa-quarkus-runtime` supplies that CDI bean. The Quarkus platform provides
+Jakarta Persistence 4.0, which moved `find`, `createQuery`, and `createNativeQuery` from
+`EntityManager` to its `EntityHandler` superinterface, so the bean calls them on `EntityHandler`.
+A repository built with the `EntityManager`-only constructor runs on the JVM, where those calls
+resolve through the superinterface, but Native Image analysis cannot resolve them and the native
+build fails. The jfoundry extension discovers CDI beans that
 implement `AggregatePersistenceContextAware` and supplies a JTA transaction-bound persistence
 context automatically. An application may replace that default by declaring its own CDI
 `AggregatePersistenceContext` bean.
+
+```java
+@Singleton
+public final class OrderRepository
+        extends JpaAggregateRepository<Order, OrderId, OrderEntity, String> {
+
+    public OrderRepository(EntityManager entityManager, JpaEntityAccess entityAccess) {
+        super(entityManager, entityAccess, OrderEntity.class, new OrderMapper());
+    }
+}
+```
 
 Keep `findById(...)`, domain behavior, and `modify(...)` in the same `TransactionRunner` callback.
 Quarkus binds the injected `EntityManager` and aggregate persistence state to that transaction, so

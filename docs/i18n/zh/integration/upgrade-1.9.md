@@ -24,3 +24,39 @@
 也被删除，因为已不存在需要限制的包装注解。请移除对该字段的显式引用。现有规则入口继续识别原生注解。
 
 当前用法参见[架构风格指南](../framework/architecture-styles.md)和[架构规则](../framework/archunit-rules.md)。
+
+## JPA Inbox 领取策略
+
+1.9.0 修改了 `JpaInboxClaimStrategy.tryClaim` 的签名：新增 `JpaInboxClaimOperations` 参数，位于 `EntityManager` 之前：
+
+```java
+boolean tryClaim(JpaInboxClaimOperations operations, EntityManager entityManager,
+                 String messageId, String consumerName, String claimToken, Instant now);
+```
+
+1. 在 `entityManager` 之前添加 `operations` 参数。
+2. 把 `entityManager.createNativeQuery(...)` 替换为 `operations.executeNativeUpdate(sql, positionalParameters)`。
+3. 把基于 `createQuery` 的查询替换为 `operations.single(jpql, resultType, parameterName, parameterValue)`。
+4. `entityManager.persist(...)` 保持不变。
+
+该变更适用于所有运行时。内置的 PostgreSQL 和 MySQL 策略已使用新签名，依赖它们的应用无需修改。
+
+## Quarkus JPA 仓储
+
+1.9.0 把 Quarkus 版本线升级到 4.0.x，它提供 Jakarta Persistence 4.0。该版本把 `find`、`createQuery` 和
+`createNativeQuery` 声明在 `EntityHandler` 上，而不是 `EntityManager`。Quarkus 的 `JpaAggregateRepository`
+子类必须接收 CDI `JpaEntityAccess` Bean，并把它传给接收 `JpaEntityAccess` 的构造器：
+
+```java
+@Singleton
+public final class OrderRepository
+        extends JpaAggregateRepository<Order, OrderId, OrderEntity, String> {
+
+    public OrderRepository(EntityManager entityManager, JpaEntityAccess entityAccess) {
+        super(entityManager, entityAccess, OrderEntity.class, new OrderMapper());
+    }
+}
+```
+
+使用只接收 `EntityManager` 的构造器构建的仓储仍可在 JVM 上运行，但原生镜像分析无法解析这些调用，
+原生构建会失败。Spring Boot 和 Helidon 的仓储装配不变。
