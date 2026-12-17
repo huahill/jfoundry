@@ -170,9 +170,14 @@ SNAPSHOTs; it intentionally rejects SNAPSHOT versions.
 GitHub Actions publishes SNAPSHOTs through `.github/workflows/snapshot.yml`. It runs when `main`
 is pushed and can also be started manually from the Actions tab. The workflow verifies that the
 current root version is a SNAPSHOT before deploying. It installs the reactor locally, then publishes
-20 modules at a time with the single-thread command above. It waits 10 minutes before the next
-chunk. A chunk that still receives error 1015 is retried after the same quiet wait; earlier chunks
-are not published again.
+up to 20 modules per chunk in reactor order. Maven 4 uses `-N` with `-pl` to prevent selected
+aggregators from pulling their children into the same chunk. The workflow waits 60 seconds between
+successful chunks. On HTTP 429 or Cloudflare error 1015, it waits 10 minutes before retrying the
+affected chunk, with at most three attempts per chunk. Other deployment failures stop the workflow.
+
+Each module becomes available as its snapshot metadata is updated. During a publish or after a
+partial failure, consumers can resolve modules from different builds under the same `-SNAPSHOT`
+version. Wait for the workflow to succeed before refreshing a full set of dependencies with `-U`.
 
 Consumers must add the Central Portal snapshots repository to resolve these versions:
 

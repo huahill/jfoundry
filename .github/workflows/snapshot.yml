@@ -65,15 +65,15 @@ jobs:
         run: |
           set -euo pipefail
 
-          # Central Portal blocks the runner after a few dozen snapshot modules. Further requests
-          # during that block refresh it, so publish in small chunks and wait quietly between them.
+          # Requests during a rate limit can extend the block. Allow a longer pause before retrying.
           chunk_size=20
-          quiet_seconds=600
+          chunk_delay_seconds=60
+          rate_limit_delay_seconds=600
           max_attempts=3
           order_log="${RUNNER_TEMP}/snapshot-reactor-order.log"
           deploy_log="${RUNNER_TEMP}/snapshot-deploy.log"
 
-          ./mvnw -B -DskipTests validate | tee "${order_log}"
+          ./mvnw -B -T 1 -DskipTests validate | tee "${order_log}"
           mapfile -t artifacts < <(sed -nE 's/.*< [^:>]+:([^ >]+) >.*/\1/p' "${order_log}" | awk '!seen[$0]++')
           if (( ${#artifacts[@]} == 0 )); then
             echo "Could not read the Maven reactor order." >&2
@@ -83,7 +83,8 @@ jobs:
           ./mvnw -B -DskipTests install
 
           deploy_chunk() {
-            ./mvnw -B -T 1 -DskipTests -nsu deploy \
+            # Maven 4 otherwise expands selected aggregators to include their children.
+            ./mvnw -B -T 1 -DskipTests -nsu -N deploy \
               -DaltDeploymentRepository=jfoundry::https://central.sonatype.com/repository/maven-snapshots/ \
               -Daether.connector.basic.parallelPut=false \
               -Daether.connector.basic.upstreamThreads=1 \
@@ -116,20 +117,20 @@ jobs:
               if [[ "${status}" -eq 0 ]]; then
                 break
               fi
-              if ! grep -Eq 'status=429|error-1015|Error 1015' "${deploy_log}"; then
+              if ! grep -Eiq 'status( code)?[=: ]+429([^0-9]|$)|error[- ]1015' "${deploy_log}"; then
                 exit "${status}"
               fi
               if (( attempt >= max_attempts )); then
                 exit "${status}"
               fi
-              echo "Central Portal rate limited snapshot chunk $(( index / chunk_size + 1 )) (attempt ${attempt}/${max_attempts}). Waiting ${quiet_seconds}s before retrying the same chunk."
-              sleep "${quiet_seconds}"
+              echo "Central Portal rate limited snapshot chunk $(( index / chunk_size + 1 )) (attempt ${attempt}/${max_attempts}). Waiting ${rate_limit_delay_seconds}s before retrying the same chunk."
+              sleep "${rate_limit_delay_seconds}"
               attempt=$(( attempt + 1 ))
             done
 
             index="${chunk_end}"
             if (( index < total )); then
-              echo "Waiting ${quiet_seconds}s before the next Central snapshot deploy chunk."
-              sleep "${quiet_seconds}"
+              echo "Waiting ${chunk_delay_seconds}s before the next Central snapshot deploy chunk."
+              sleep "${chunk_delay_seconds}"
             fi
           done
