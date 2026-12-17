@@ -4,6 +4,7 @@
 它不是运行时能力目录，也不负责选择启动器、消息代理或持久化适配器。
 
 - [值对象规范](value-object.md) — 不可变值、相等性与 ArchUnit 检查。
+- [领域状态机](state-machine.md)
 - [领域事件](domain-event.md) — 由聚合记录的显式业务事实。
 - [Repository 与读侧契约迁移指南](repository-vs-read-contracts.md) — 写侧仓储与读侧查询。
 

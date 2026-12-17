@@ -206,6 +206,7 @@ public final class Order extends BaseAggregateRoot<Order, OrderId> {
 
 - [Modeling](docs/i18n/en/modeling/index.md)
 - [Value Object Guide](docs/i18n/en/modeling/value-object.md)
+- [Domain State Machines](docs/i18n/en/modeling/state-machine.md)
 - [Domain Events](docs/i18n/en/modeling/domain-event.md)
 - [Repository and Read-side Contracts](docs/i18n/en/modeling/repository-vs-read-contracts.md)
 

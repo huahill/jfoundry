@@ -6,6 +6,7 @@ runtime capability catalog and does not select starters, brokers, or persistence
 adapters.
 
 - [Value Object Guide](value-object.md) — immutable values, equality, and ArchUnit checks.
+- [Domain State Machines](state-machine.md)
 - [Domain Events](domain-event.md) — explicit business facts recorded by an aggregate.
 - [Repository and Read-side Contracts](repository-vs-read-contracts.md) — write-side
   repositories versus read-side queries.
