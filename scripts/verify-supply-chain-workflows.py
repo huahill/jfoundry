@@ -223,7 +223,18 @@ def main() -> None:
             "git merge-base --is-ancestor",
             'gh workflow run release.yml --repo "${GITHUB_REPOSITORY}" --ref main -f "release_tag=${RELEASE_TAG}"',
         ],
-        ".github/workflows/snapshot.yml": ["bash scripts/maven-project-version.sh", "is_snapshot=true", "if: steps.version.outputs.is_snapshot == 'true'", "./mvnw -B -T 1 -DskipTests -nsu deploy", "-Daether.connector.basic.parallelPut=false", "-Daether.connector.basic.upstreamThreads=1", "-Daether.transport.http.maxConnectionsPerRoute=1", "status=429|error-1015|Error 1015", "Waiting ${quiet_seconds}s before the next Central snapshot deploy chunk."],
+        ".github/workflows/snapshot.yml": [
+            "bash scripts/maven-project-version.sh",
+            "is_snapshot=true",
+            "if: steps.version.outputs.is_snapshot == 'true'",
+            "./mvnw -B -T 1 -DskipTests -nsu -N deploy",
+            "-Daether.connector.basic.parallelPut=false",
+            "-Daether.connector.basic.upstreamThreads=1",
+            "-Daether.transport.http.maxConnectionsPerRoute=1",
+            "status( code)?[=: ]+429([^0-9]|$)|error[- ]1015",
+            'sleep "${rate_limit_delay_seconds}"',
+            'sleep "${chunk_delay_seconds}"',
+        ],
         ".github/workflows/prepare-snapshot.yml": ["workflow_run:", "workflows:", "- Release", "git tag --points-at", "contents: write", "pull-requests: write", "scripts/set-maven-reactor-version.py", "git push --set-upstream origin", "gh pr create"],
     }
     verify_ci(root)
@@ -252,6 +263,10 @@ def main() -> None:
     if 'gh workflow run prepare-snapshot.yml --repo "${GITHUB_REPOSITORY}" --ref main' not in release_source:
         fail("release.yml must dispatch snapshot preparation from the trusted main workflow")
     snapshot_source = (root / ".github/workflows/snapshot.yml").read_text(encoding="utf-8")
+    snapshot_lines = {line.strip() for line in snapshot_source.splitlines()}
+    for setting in ("chunk_size=20", "chunk_delay_seconds=60", "rate_limit_delay_seconds=600", "max_attempts=3"):
+        if setting not in snapshot_lines:
+            fail(f".github/workflows/snapshot.yml must contain: {setting}")
     if "-DforceStdout | tail -n 1" in snapshot_source:
         fail(".github/workflows/snapshot.yml must not use bare Maven 4 version extraction")
     if "sed -n 's/^\\[INFO\\] \\[stdout\\] //p'" in snapshot_source:

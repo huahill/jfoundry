@@ -301,9 +301,14 @@ jobs:
       - name: Publish SNAPSHOT
         if: steps.version.outputs.is_snapshot == 'true'
         run: |
-          ./mvnw -B -T 1 -DskipTests -nsu deploy -Daether.connector.basic.parallelPut=false -Daether.connector.basic.upstreamThreads=1 -Daether.transport.http.maxConnectionsPerRoute=1
-          grep -Eq 'status=429|error-1015|Error 1015' deploy.log
-          echo "Waiting ${quiet_seconds}s before the next Central snapshot deploy chunk."
+          chunk_size=20
+          chunk_delay_seconds=60
+          rate_limit_delay_seconds=600
+          max_attempts=3
+          ./mvnw -B -T 1 -DskipTests -nsu -N deploy -Daether.connector.basic.parallelPut=false -Daether.connector.basic.upstreamThreads=1 -Daether.transport.http.maxConnectionsPerRoute=1
+          grep -Eiq 'status( code)?[=: ]+429([^0-9]|$)|error[- ]1015' deploy.log
+          sleep "${rate_limit_delay_seconds}"
+          sleep "${chunk_delay_seconds}"
 YAML
 assert_rejects "${temp_dir}"
 write_compliant_auto_merge_workflow
@@ -418,6 +423,16 @@ jobs:
           gh workflow run release.yml --repo "${GITHUB_REPOSITORY}" --ref main -f "release_tag=${RELEASE_TAG}"
 YAML
 assert_accepts "${temp_dir}"
+
+snapshot="${temp_dir}/.github/workflows/snapshot.yml"
+cp "${snapshot}" "${snapshot}.bak"
+sed 's/-N deploy/deploy/' "${snapshot}.bak" > "${snapshot}"
+assert_rejects_with_message "${temp_dir}" ".github/workflows/snapshot.yml must contain: ./mvnw -B -T 1 -DskipTests -nsu -N deploy"
+sed 's/chunk_delay_seconds=60$/chunk_delay_seconds=600/' "${snapshot}.bak" > "${snapshot}"
+assert_rejects_with_message "${temp_dir}" ".github/workflows/snapshot.yml must contain: chunk_delay_seconds=60"
+sed 's/rate_limit_delay_seconds=600/rate_limit_delay_seconds=60/' "${snapshot}.bak" > "${snapshot}"
+assert_rejects_with_message "${temp_dir}" ".github/workflows/snapshot.yml must contain: rate_limit_delay_seconds=600"
+mv "${snapshot}.bak" "${snapshot}"
 printf '\nCENTRAL_PASSWORD: blocked\n' >> "${temp_dir}/.github/workflows/dispatch-stable-release.yml"
 assert_rejects "${temp_dir}"
 cat > "${temp_dir}/.github/workflows/dispatch-stable-release.yml" <<'YAML'
