@@ -1,5 +1,7 @@
 package io.huahill.jfoundry.domain.statemachine;
 
+import io.huahill.jfoundry.domain.specification.Requirement;
+
 import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -36,10 +38,9 @@ public final class StateMachine<S, E, C> {
             return new TransitionResult.Rejected<>(TransitionResult.Failure.UNDEFINED_TRANSITION,
                     "statemachine.transition.undefined");
         }
-        for (var condition : edge.conditions()) {
-            if (!condition.specification().isSatisfiedBy(context)) {
-                return new TransitionResult.Rejected<>(TransitionResult.Failure.CONDITION_REJECTED, condition.code());
-            }
+        var rejection = Requirement.firstRejection(context, edge.conditions());
+        if (rejection.isPresent()) {
+            return new TransitionResult.Rejected<>(TransitionResult.Failure.CONDITION_REJECTED, rejection.orElseThrow());
         }
         return new TransitionResult.Accepted<>(edge.target());
     }
