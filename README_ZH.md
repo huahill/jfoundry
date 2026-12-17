@@ -201,6 +201,7 @@ public final class Order extends BaseAggregateRoot<Order, OrderId> {
 
 - [建模](docs/i18n/zh/modeling/index.md)
 - [值对象规范](docs/i18n/zh/modeling/value-object.md)
+- [领域状态机](docs/i18n/zh/modeling/state-machine.md)
 - [领域事件](docs/i18n/zh/modeling/domain-event.md)
 - [Repository 与读侧契约迁移指南](docs/i18n/zh/modeling/repository-vs-read-contracts.md)
 

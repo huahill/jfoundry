@@ -7,6 +7,7 @@ package io.huahill.jfoundry.domain.specification;
 /// adapters should use their underlying ORM or SQL expression capabilities.
 ///
 /// @param <T> candidate type
+@FunctionalInterface
 public interface Specification<T> {
 
     /// Determines whether the candidate satisfies this specification.
