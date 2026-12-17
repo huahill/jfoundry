@@ -48,3 +48,22 @@ static final StateMachine<State, Event, Facts> ORDERS =
 按合法入口分别对照预期可达状态，考虑历史数据恢复路径，再单独测试条件组合。
 当状态和事件都用枚举表示时，测试中可使用 `jfoundry-architecture-test` 提供的
 `io.huahill.jfoundry.test.StateMachineDiagram.mermaid(ORDERS)`，按枚举名称生成结构图。
+
+## 解释不涉及状态转换的决策
+
+规约回答一个条件是否成立。要求（`Requirement`）把规约与本次使用的拒绝码配对。同一操作的查询和命令可以共用一组有序要求，在不可变事实快照上求值。
+
+```java
+import io.huahill.jfoundry.domain.specification.Requirement;
+
+record Access(boolean suspended, boolean verified) {}
+List<Requirement<Access>> requirements = List.of(
+        Requirement.of("suspended", access -> !access.suspended()),
+        Requirement.of("unverified", Access::verified));
+var reason = Requirement.firstRejection(new Access(true, false), requirements);
+// Optional.of("suspended")
+```
+
+首个不满足的规约决定拒绝码，后续规约不再执行。全部满足或没有要求时返回空值，规约抛出的异常原样传递。状态机的转换条件也实现这一接口，按同样的顺序求值。
+
+应用层在授权范围内读取事实，明确区分信息缺失和条件不满足，将结果组装成调用者可见的操作。命令执行前要在相应的并发控制范围内复验。存储、远程调用和提示文案翻译留在规约之外。

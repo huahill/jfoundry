@@ -54,3 +54,22 @@ the initial state and follows edges without evaluating conditions. Compare it wi
 set for each valid entry point, including any legacy restoration paths. Exercise guard combinations
 separately. For enum keys, `io.huahill.jfoundry.test.StateMachineDiagram.mermaid(ORDERS)` from
 `jfoundry-architecture-test` renders the structural graph using enum names in tests.
+
+## Explaining a decision without a transition
+
+A specification answers one yes-or-no question. A requirement pairs that specification with a rejection code for a particular decision. When several checks apply to a command or query, share one ordered list and evaluate it on an immutable snapshot.
+
+```java
+import io.huahill.jfoundry.domain.specification.Requirement;
+
+record Access(boolean suspended, boolean verified) {}
+List<Requirement<Access>> requirements = List.of(
+        Requirement.of("suspended", access -> !access.suspended()),
+        Requirement.of("unverified", Access::verified));
+var reason = Requirement.firstRejection(new Access(true, false), requirements);
+// Optional.of("suspended")
+```
+
+The first failed specification wins. Passing every check or supplying an empty list returns an empty optional. Rule exceptions propagate. State machine conditions implement the same interface and use the same evaluation order.
+
+The application loads authorized facts, treats missing evidence explicitly, and translates the result into the actions a caller can see. Recheck on command execution inside the appropriate concurrency boundary. Keep storage, remote calls and message localization outside specifications.
