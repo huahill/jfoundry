@@ -70,7 +70,7 @@
         <mockito-bom.version>5.25.0</mockito-bom.version>
         <assertj-bom.version>3.27.7</assertj-bom.version>
         <slf4j-bom.version>2.0.20</slf4j-bom.version>
-        <opentelemetry.version>1.69.0</opentelemetry.version>
+        <opentelemetry.version>1.69.1</opentelemetry.version>
     </properties>
 
     <subprojects>
