@@ -7,7 +7,8 @@
   <artifactId>jfoundry-workflow-jpa-helidon</artifactId><name>jfoundry-workflow-jpa-helidon</name>
   <dependencies>
     <dependency><groupId>io.github.huahill</groupId><artifactId>jfoundry-transaction-helidon</artifactId></dependency>
-    <dependency><groupId>io.github.huahill</groupId><artifactId>jfoundry-workflow-jpa</artifactId></dependency>
+    <dependency><groupId>io.github.huahill</groupId><artifactId>jfoundry-workflow-jdbc</artifactId></dependency>
+    <dependency><groupId>io.github.huahill</groupId><artifactId>jfoundry-persistence-jpa</artifactId></dependency>
     <dependency><groupId>org.jmolecules</groupId><artifactId>jmolecules-onion-architecture</artifactId></dependency>
     <dependency><groupId>jakarta.persistence</groupId><artifactId>jakarta.persistence-api</artifactId><scope>provided</scope></dependency>
     <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><scope>test</scope></dependency>

@@ -52,6 +52,9 @@ any `MetaObjectHandler`.
 
 ## Outbox And Inbox Stores
 
+The JDBC stores use the current `SqlSession` connection through `MybatisPlusConnectionAccess`.
+They do not register mappers, pagination plugins or table name interceptors.
+
 Choose `jfoundry-outbox-mybatis-plus-spring-boot-starter` for the built-in `OutboxMessageStore` and
 `jfoundry-inbox-mybatis-plus-spring-boot-starter` for the built-in `InboxMessageStore`. These are
 explicit choices; `jfoundry-persistence-mybatis-plus-spring-boot-starter` assembles business persistence only

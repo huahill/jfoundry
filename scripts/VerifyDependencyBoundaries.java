@@ -68,6 +68,13 @@ public final class VerifyDependencyBoundaries {
         boolean quarkus = isQuarkus(coordinate);
         boolean helidon = isHelidon(coordinate);
 
+        boolean core = pom.startsWith("jfoundry-core");
+        if (core && (groupId.equals("jakarta.persistence") || groupId.equals("org.hibernate.orm")
+                || groupId.equals("org.mybatis") || groupId.equals("com.baomidou")
+                || coordinate.equals("io.github.huahill:jfoundry-persistence-jpa")
+                || coordinate.equals("io.github.huahill:jfoundry-persistence-mybatis-plus"))) {
+            violations.add(format(pom, coordinate, context, "core-orm-dependency"));
+        }
         if (module == ModuleKind.CORE && (spring || quarkus || helidon) && !isAllowedCoreApi(groupId, artifactId)) {
             violations.add(format(pom, coordinate, context, "core-runtime-dependency"));
         }
@@ -152,7 +159,7 @@ public final class VerifyDependencyBoundaries {
 
     private static ModuleKind classify(Path relativePath) {
         String path = relativePath.toString().replace('\\', '/');
-        if (path.startsWith("jfoundry-core/")) {
+        if (path.startsWith("jfoundry-core/") || path.startsWith("jfoundry-integrations/")) {
             return ModuleKind.CORE;
         }
         if (path.startsWith("jfoundry-boms/jfoundry-spring-boot-dependencies")) {

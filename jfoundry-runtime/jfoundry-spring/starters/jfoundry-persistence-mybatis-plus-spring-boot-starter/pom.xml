@@ -9,7 +9,7 @@
     <name>jfoundry-persistence-mybatis-plus-spring-boot-starter</name>
     <description>
         Spring Boot starter for jfoundry business persistence with MyBatis-Plus.
-        Outbox and Inbox MyBatis-Plus stores are provided by their own feature starters.
+        Outbox and Inbox JDBC stores are provided by their own feature starters.
     </description>
 
     <dependencies>

@@ -1,6 +1,5 @@
 package io.huahill.jfoundry.infrastructure.outbox.mybatis;
 
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import io.huahill.jfoundry.application.outbox.OutboxMessage;
 import io.huahill.jfoundry.application.outbox.OutboxMessageStore;
 import io.huahill.jfoundry.application.outbox.OutboxMessageStatus;
@@ -21,17 +20,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /// {@code claimed_at} is older than the cutoff back to PENDING, clearing
 /// {@code claimed_at}/{@code claimed_by}. Fresh DISPATCHING records (claimedAt
 /// within the threshold) must remain untouched.
-/// <p>
-/// Test location rationale: this test exercises the MybatisPlus repository +
-/// mapper stack only; {@code OutboxRecoveryJob} (autoconfig-layer scheduled
-/// wrapper) is verified separately via the {@code jfoundry-autoconfigure}
-/// module's existing dispatcher tests. Keeping the repo-level test in the
-/// mybatis-plus module avoids the autoconfigure test module's known issue of
-/// cross-test ApplicationContext caching polluting the integration test that
-/// shares the same in-mem H2 DB.
-/// <p>
-/// Reuses {@link OutboxPersistenceTestConfig} for DataSource + mapper +
-/// repository wiring (same pattern as {@code ClaimDispatchableConcurrencyTest}).
 @SpringBootTest(classes = RecoverStuckDispatchingTest.TestApp.class)
 class RecoverStuckDispatchingTest {
 
@@ -44,11 +32,11 @@ class RecoverStuckDispatchingTest {
     private OutboxMessageStore repository;
 
     @Autowired
-    private OutboxMapper mapper;
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @BeforeEach
     void cleanDb() {
-        mapper.delete(null);
+        jdbc.update("DELETE FROM jfoundry_outbox_event");
     }
 
     @Test
@@ -60,12 +48,8 @@ class RecoverStuckDispatchingTest {
         repository.claimDispatchable(1, "pod-stuck");
 
         // Manually age claimedAt to 10 minutes ago (simulating pod crash during DISPATCHING).
-        // Uses standard lambdaUpdate. Custom SQL helpers on the mapper were removed; all UPDATE
-        // operations are performed through BaseMapper + Wrapper.
-        mapper.update(null,
-                Wrappers.lambdaUpdate(OutboxData.class)
-                        .set(OutboxData::getClaimedAt, Instant.now().minus(Duration.ofMinutes(10)))
-                        .eq(OutboxData::getEventId, "evt-stuck"));
+        jdbc.update("UPDATE jfoundry_outbox_event SET claimed_at = ? WHERE event_id = ?",
+                java.sql.Timestamp.from(Instant.now().minus(Duration.ofMinutes(10))), "evt-stuck");
 
         // Recover with 5-minute cutoff: claimedAt=now-10m is strictly older than now-5m.
         int recovered = repository.recoverStuckDispatching(Instant.now().minus(Duration.ofMinutes(5)));
@@ -73,10 +57,10 @@ class RecoverStuckDispatchingTest {
         assertThat(recovered).isEqualTo(1);
 
         // Verify record is back to PENDING and claim columns cleared.
-        OutboxData reset = mapper.selectById("evt-stuck");
-        assertThat(reset.getStatus()).isEqualTo(OutboxMessageStatus.PENDING.name());
-        assertThat(reset.getClaimedAt()).isNull();
-        assertThat(reset.getClaimedBy()).isNull();
+        var reset = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_event WHERE event_id = ?", "evt-stuck");
+        assertThat(reset.get("status")).isEqualTo(OutboxMessageStatus.PENDING.name());
+        assertThat(reset.get("claimed_at")).isNull();
+        assertThat(reset.get("claimed_by")).isNull();
     }
 
     @Test
@@ -92,9 +76,9 @@ class RecoverStuckDispatchingTest {
 
         assertThat(recovered).isZero();
 
-        OutboxData untouched = mapper.selectById("evt-fresh");
-        assertThat(untouched.getStatus()).isEqualTo(OutboxMessageStatus.DISPATCHING.name());
-        assertThat(untouched.getClaimedBy()).isEqualTo("pod-fresh");
+        var untouched = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_event WHERE event_id = ?", "evt-fresh");
+        assertThat(untouched.get("status")).isEqualTo(OutboxMessageStatus.DISPATCHING.name());
+        assertThat(untouched.get("claimed_by")).isEqualTo("pod-fresh");
     }
 
     @Test

@@ -7,7 +7,7 @@
 
     <artifactId>jfoundry-infrastructure</artifactId>
     <name>jfoundry-infrastructure</name>
-    <description>Technical adapters for persistence, messaging brokers, outbox stores, and inbox stores.</description>
+    <description>Runtime-neutral infrastructure and JDBC stores for framework tables.</description>
     <packaging>pom</packaging>
 
     <dependencies>
@@ -21,17 +21,9 @@
         <subproject>jfoundry-web</subproject>
         <subproject>jfoundry-persistence-core</subproject>
         <subproject>jfoundry-domain-event-persistence-bridge</subproject>
-        <subproject>jfoundry-persistence-jpa</subproject>
-        <subproject>jfoundry-messaging-jackson</subproject>
-        <subproject>jfoundry-observability-otel</subproject>
-        <subproject>jfoundry-lock-redisson</subproject>
-        <subproject>jfoundry-inbox-mybatis-plus</subproject>
-        <subproject>jfoundry-inbox-jpa</subproject>
-        <subproject>jfoundry-persistence-mybatis-plus</subproject>
-        <subproject>jfoundry-outbox-mybatis-plus</subproject>
-        <subproject>jfoundry-outbox-jpa</subproject>
-        <subproject>jfoundry-workflow-relational</subproject>
-        <subproject>jfoundry-workflow-jpa</subproject>
-        <subproject>jfoundry-workflow-mybatis-plus</subproject>
+        <subproject>jfoundry-jdbc</subproject>
+        <subproject>jfoundry-inbox-jdbc</subproject>
+        <subproject>jfoundry-outbox-jdbc</subproject>
+        <subproject>jfoundry-workflow-jdbc</subproject>
     </subprojects>
 </project>

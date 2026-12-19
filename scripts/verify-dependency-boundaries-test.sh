@@ -179,7 +179,18 @@ write_pom "jfoundry-runtime/jfoundry-spring/jfoundry-spring-integration-tests/al
 expect_allowed "allowed-spring-test"
 
 rm -rf "${FIXTURE_ROOT}/jfoundry-runtime/jfoundry-spring/jfoundry-spring-integration-tests/allowed-spring-test"
-write_pom "jfoundry-core/jfoundry-infrastructure/allowed-jpa-api" '
+write_pom "jfoundry-core/jfoundry-infrastructure/invalid-orm" '
+    <dependencies>
+        <dependency>
+            <groupId>io.github.huahill</groupId>
+            <artifactId>jfoundry-persistence-mybatis-plus</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>'
+expect_rejected "invalid-orm" "core-orm-dependency"
+rm -rf "${FIXTURE_ROOT}/jfoundry-core/jfoundry-infrastructure/invalid-orm"
+
+write_pom "jfoundry-integrations/allowed-jpa-api" '
     <dependencies>
         <dependency>
             <groupId>jakarta.persistence</groupId>
@@ -188,7 +199,7 @@ write_pom "jfoundry-core/jfoundry-infrastructure/allowed-jpa-api" '
     </dependencies>'
 expect_allowed "allowed-jpa-api"
 
-rm -rf "${FIXTURE_ROOT}/jfoundry-core/jfoundry-infrastructure/allowed-jpa-api"
+rm -rf "${FIXTURE_ROOT}/jfoundry-integrations/allowed-jpa-api"
 write_pom "jfoundry-boms/jfoundry-foundation-dependencies/allowed-mybatis" '
     <dependencyManagement>
         <dependencies>

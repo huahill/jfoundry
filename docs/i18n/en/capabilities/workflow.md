@@ -4,9 +4,7 @@
 
 Use a single 2.0 BOM. Replace the former `jfoundry-domain` JAR with `jfoundry-domain-core`.
 Add `jfoundry-statemachine-core` for direct state machine use. `jfoundry-workflow-core` contains the
-domain model and `jfoundry-workflow-engine` runs it. Choose one transaction-bound adapter,
-`jfoundry-workflow-jpa` or `jfoundry-workflow-mybatis-plus`. Both use the internal
-`jfoundry-workflow-relational` module. Install the five tables from
+domain model and `jfoundry-workflow-engine` runs it. Use `jfoundry-workflow-jdbc` with the current transaction connection. Install the five tables from
 `jfoundry/sql/workflow/{mysql,postgresql}/create_workflow.sql` through your migration tool.
 The service owns its schema. The default table prefix is `jfoundry_`.
 

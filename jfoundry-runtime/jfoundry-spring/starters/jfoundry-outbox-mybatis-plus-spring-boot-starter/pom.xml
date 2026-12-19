@@ -7,7 +7,7 @@
 
     <artifactId>jfoundry-outbox-mybatis-plus-spring-boot-starter</artifactId>
     <name>jfoundry-outbox-mybatis-plus-spring-boot-starter</name>
-    <description>Spring Boot starter for the MyBatis-Plus OutboxMessageStore adapter.</description>
+    <description>Spring Boot starter for the JDBC Outbox store on the MyBatis-Plus transaction connection.</description>
 
     <dependencies>
         <dependency>
@@ -24,12 +24,12 @@
             <artifactId>mybatis-plus-spring-boot-native-image</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.baomidou</groupId>
-            <artifactId>mybatis-plus-jsqlparser</artifactId>
+            <groupId>io.github.huahill</groupId>
+            <artifactId>jfoundry-outbox-jdbc</artifactId>
         </dependency>
         <dependency>
             <groupId>io.github.huahill</groupId>
-            <artifactId>jfoundry-outbox-mybatis-plus</artifactId>
+            <artifactId>jfoundry-persistence-mybatis-plus</artifactId>
         </dependency>
     </dependencies>
 

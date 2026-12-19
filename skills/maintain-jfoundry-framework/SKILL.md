@@ -91,7 +91,7 @@ For every module-placement decision, apply Onion Simple as defined in `reference
   `jfoundry-runtime/jfoundry-jakarta`; keep registration and lifecycle behavior in each concrete runtime.
 - Keep Spring Boot auto-configuration only in capability-specific modules under `jfoundry-runtime/jfoundry-spring/autoconfigure`.
 - Keep Spring Boot starters as dependency entry points. Do not put Java runtime logic in starter modules.
-- Keep framework-neutral technical adapters under `jfoundry-core/jfoundry-infrastructure`.
+- Keep neutral JDBC stores under `jfoundry-core/jfoundry-infrastructure` and optional technology adapters under `jfoundry-integrations`.
 - A framework-neutral infrastructure adapter may use a narrowly scoped portable Jakarta specification API
   when it expresses the adapter's technical contract. Keep providers, CDI/JAX-RS/JTA container integration,
   and runtime exception classification in runtime modules; Domain and Application modules remain Jakarta-free.

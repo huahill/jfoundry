@@ -1,13 +1,10 @@
 package io.huahill.jfoundry.integration.mysql;
 
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import io.huahill.jfoundry.application.inbox.InboxClaim;
 import io.huahill.jfoundry.application.inbox.InboxClaimResult;
 import io.huahill.jfoundry.application.inbox.InboxClaimSource;
 import io.huahill.jfoundry.application.inbox.InboxMessageStatus;
-import io.huahill.jfoundry.infrastructure.inbox.mybatis.InboxMessageData;
-import io.huahill.jfoundry.infrastructure.inbox.mybatis.InboxMessageMapper;
-import io.huahill.jfoundry.infrastructure.inbox.mybatis.MybatisPlusInboxMessageStore;
+import io.huahill.jfoundry.infrastructure.inbox.jdbc.JdbcInboxMessageStore;
 import io.huahill.jfoundry.integration.support.OutboxInboxDatabaseConfig;
 import io.huahill.jfoundry.integration.support.SqlScripts;
 import org.junit.jupiter.api.BeforeAll;
@@ -42,8 +39,8 @@ class MySqlInboxStoreIT {
     static final MySQLContainer mysql = new MySQLContainer("mysql:8.0")
             .withDatabaseName("jfoundry").withUsername("jfoundry").withPassword("jfoundry");
 
-    @Autowired private MybatisPlusInboxMessageStore store;
-    @Autowired private InboxMessageMapper mapper;
+    @Autowired private JdbcInboxMessageStore store;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @DynamicPropertySource
     static void registerProperties(DynamicPropertyRegistry registry) {
@@ -59,7 +56,7 @@ class MySqlInboxStoreIT {
     }
 
     @BeforeEach
-    void cleanDb() { mapper.delete(null); }
+    void cleanDb() { jdbc.update("DELETE FROM jfoundry_inbox_message"); }
 
     @Test
     void concurrentWorkersAcquireOnlyOneLease() throws Exception {
@@ -86,7 +83,7 @@ class MySqlInboxStoreIT {
             pool.shutdownNow();
         }
         assertThat(winners.get()).isEqualTo(1);
-        assertThat(mapper.selectCount(null)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM jfoundry_inbox_message", Integer.class)).isEqualTo(1);
     }
 
     @Test
@@ -99,7 +96,7 @@ class MySqlInboxStoreIT {
 
         assertThat(retry.source()).isEqualTo(InboxClaimSource.FAILED_RETRY);
         assertThat(store.markProcessed("evt-1", "projection", retry.claimToken(), Instant.now())).isTrue();
-        assertThat(load("evt-1", "projection").getStatus()).isEqualTo(InboxMessageStatus.PROCESSED.name());
+        assertThat(jdbc.queryForObject("SELECT status FROM jfoundry_inbox_message WHERE message_id = ? AND consumer_name = ?", String.class, "evt-1", "projection")).isEqualTo(InboxMessageStatus.PROCESSED.name());
         assertThat(claim("evt-1", "projection").result()).isEqualTo(InboxClaimResult.DUPLICATE);
     }
 
@@ -118,9 +115,4 @@ class MySqlInboxStoreIT {
         return store.claim(messageId, consumerName, Instant.now(), LEASE);
     }
 
-    private InboxMessageData load(String messageId, String consumerName) {
-        return mapper.selectOne(Wrappers.lambdaQuery(InboxMessageData.class)
-                .eq(InboxMessageData::getMessageId, messageId)
-                .eq(InboxMessageData::getConsumerName, consumerName));
-    }
 }

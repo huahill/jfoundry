@@ -1,28 +1,26 @@
 package io.huahill.jfoundry.autoconfigure.jpa;
 
+import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
-import io.huahill.jfoundry.application.inbox.InboxMessage;
+import jakarta.persistence.PersistenceContext;
 import io.huahill.jfoundry.application.inbox.InboxExecutionResult;
 import io.huahill.jfoundry.application.inbox.InboxMessageStore;
 import io.huahill.jfoundry.application.inbox.InboxTemplate;
 import io.huahill.jfoundry.application.outbox.OutboxMessage;
 import io.huahill.jfoundry.application.outbox.OutboxMessageStore;
 import io.huahill.jfoundry.application.outbox.OutboxTemplate;
-import io.huahill.jfoundry.infrastructure.inbox.jpa.JpaInboxClaimStrategy;
-import io.huahill.jfoundry.infrastructure.inbox.jpa.JpaInboxMessageEntity;
-import io.huahill.jfoundry.infrastructure.inbox.jpa.JpaInboxMessageStore;
-import io.huahill.jfoundry.infrastructure.outbox.jpa.JpaOutboxMessageEntity;
-import io.huahill.jfoundry.infrastructure.outbox.jpa.JpaOutboxMessageStore;
+import io.huahill.jfoundry.infrastructure.inbox.jdbc.JdbcInboxMessageStore;
+import io.huahill.jfoundry.infrastructure.outbox.jdbc.JdbcOutboxMessageStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Bean;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
@@ -31,9 +29,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(classes = JpaStoreAutoConfigurationBootTest.Application.class, properties = {
         "spring.datasource.url=jdbc:h2:mem:jpa-store-auto-configuration;DB_CLOSE_DELAY=-1",
         "spring.jpa.hibernate.ddl-auto=create-drop",
-        "spring.autoconfigure.exclude=io.huahill.jfoundry.autoconfigure.inbox.InboxMybatisPlusAutoConfiguration,io.huahill.jfoundry.autoconfigure.outbox.persistence.OutboxMybatisPlusAutoConfiguration,io.huahill.jfoundry.autoconfigure.outbox.dispatcher.OutboxDispatcherAutoConfiguration"
+        "spring.sql.init.schema-locations=classpath:outbox_event.sql,classpath:jfoundry/sql/inbox/common/create_inbox_message.sql",
+        "spring.autoconfigure.exclude=io.huahill.jfoundry.autoconfigure.jdbc.MybatisPlusConnectionAutoConfiguration,io.huahill.jfoundry.autoconfigure.outbox.dispatcher.OutboxDispatcherAutoConfiguration"
 })
 class JpaStoreAutoConfigurationBootTest {
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     @Autowired
     private EntityManagerFactory entityManagerFactory;
@@ -63,13 +65,13 @@ class JpaStoreAutoConfigurationBootTest {
     }
 
     @Test
-    void bootsWithTheStandardJpaFactoryAndMapsApplicationAndFrameworkEntities() {
-        assertThat(outboxMessageStore).isInstanceOf(JpaOutboxMessageStore.class);
+    void bootsWithTheStandardJpaFactoryAndMapsOnlyApplicationEntities() {
+        assertThat(outboxMessageStore).isInstanceOf(JdbcOutboxMessageStore.class);
         assertThat(outboxTemplate).isNotNull();
-        assertThat(inboxMessageStore).isInstanceOf(JpaInboxMessageStore.class);
+        assertThat(inboxMessageStore).isInstanceOf(JdbcInboxMessageStore.class);
         assertThat(entityManagerFactory.getMetamodel().entity(JpaStoreApplicationEntity.class)).isNotNull();
-        assertThat(entityManagerFactory.getMetamodel().entity(JpaOutboxMessageEntity.class)).isNotNull();
-        assertThat(entityManagerFactory.getMetamodel().entity(JpaInboxMessageEntity.class)).isNotNull();
+        assertThat(entityManagerFactory.getMetamodel().getEntities())
+                .noneMatch(type -> type.getJavaType().getName().startsWith("io.huahill.jfoundry.infrastructure."));
 
         transactions.executeWithoutResult(ignored -> outboxMessageStore.append(
                 OutboxMessage.newPending("evt-1", "topic", null, "example.Event", "{}", Instant.now())));
@@ -99,21 +101,25 @@ class JpaStoreAutoConfigurationBootTest {
                 .isEqualTo("PROCESSED");
     }
 
+    @Test
+    void inboxAndOutboxPreserveManagedEntitiesAndRollBackWithBusinessData() {
+        transactions.executeWithoutResult(tx -> {
+            var entity = new JpaStoreApplicationEntity("order");
+            entityManager.persist(entity);
+            var now = Instant.now();
+            var claim = inboxMessageStore.claim("in", "projection", now, Duration.ofMinutes(1));
+            assertThat(inboxMessageStore.markProcessed("in", "projection", claim.claimToken(), now)).isTrue();
+            outboxMessageStore.append(OutboxMessage.newPending("out", "topic", null, "example.Event", "{}", now));
+            assertThat(entityManager.contains(entity)).isTrue();
+            entityManager.flush();
+            tx.setRollbackOnly();
+        });
+        assertThat(jdbcTemplate.queryForObject("select count(*) from jfoundry_inbox_message", Long.class)).isZero();
+        assertThat(jdbcTemplate.queryForObject("select count(*) from jfoundry_outbox_event", Long.class)).isZero();
+        assertThat(entityManager.find(JpaStoreApplicationEntity.class, "order")).isNull();
+    }
+
     @SpringBootConfiguration
     @EnableAutoConfiguration
-    static class Application {
-
-        @Bean
-        JpaInboxClaimStrategy h2JpaInboxClaimStrategy() {
-            return (operations, entityManager, messageId, consumerName, claimToken, now) -> {
-                InboxMessage message = InboxMessage.processing(messageId, consumerName);
-                message.setClaimedAt(now);
-                message.setClaimToken(claimToken);
-                message.setCreatedAt(now);
-                message.setUpdatedAt(now);
-                entityManager.persist(JpaInboxMessageEntity.fromMessage(message));
-                return true;
-            };
-        }
-    }
+    static class Application {}
 }

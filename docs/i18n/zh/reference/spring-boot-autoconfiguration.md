@@ -18,11 +18,11 @@
 | `jfoundry-messaging-rocketmq-spring-boot-starter` | RocketMQ `MessageSender` 适配器 | Outbox 存储 |
 | `jfoundry-outbox-spring-boot-starter` | 通用 Outbox 核心、`OutboxTemplate` 和 JDK 派发 worker | 领域事件、Outbox 表存储 |
 | `jfoundry-domain-event-outbox-spring-boot-starter` | 领域事件、通用 Outbox、持久化桥接层和领域事件到 Outbox 自动配置 | — |
-| `jfoundry-outbox-mybatis-plus-spring-boot-starter` | Outbox 能力与 MyBatis-Plus `OutboxMessageStore` 适配器 | 数据库迁移执行 |
-| `jfoundry-outbox-jpa-spring-boot-starter` | Outbox 能力与 JPA `OutboxMessageStore` 适配器 | 数据库迁移执行 |
+| `jfoundry-outbox-mybatis-plus-spring-boot-starter` | Outbox 能力与 复用 MyBatis-Plus 连接的 JDBC Outbox 存储 | 数据库迁移执行 |
+| `jfoundry-outbox-jpa-spring-boot-starter` | Outbox 能力与 复用 JPA 连接的 JDBC Outbox 存储 | 数据库迁移执行 |
 | `jfoundry-inbox-spring-boot-starter` | Inbox 核心、`InboxTemplate` | Inbox 表存储 |
-| `jfoundry-inbox-mybatis-plus-spring-boot-starter` | MyBatis-Plus `InboxMessageStore` 适配器 | 数据库迁移执行 |
-| `jfoundry-inbox-jpa-spring-boot-starter` | JPA `InboxMessageStore` 适配器和受支持数据库的领取策略 | 数据库迁移执行，以及 PostgreSQL、MySQL 之外数据库的内置领取支持 |
+| `jfoundry-inbox-mybatis-plus-spring-boot-starter` | 复用 MyBatis-Plus 连接的 JDBC Inbox 存储 | 数据库迁移执行 |
+| `jfoundry-inbox-jpa-spring-boot-starter` | 复用 JPA 连接的 JDBC Inbox 存储 | 数据库迁移执行，以及 PostgreSQL、MySQL 之外数据库的内置领取支持 |
 | `jfoundry-persistence-mybatis-plus-spring-boot-starter` | 业务 MyBatis-Plus 持久化入口：基础自动配置、共享持久化运行时支持、MyBatis-Plus Boot 启动器和默认技术审计处理器 | Outbox/Inbox 存储 |
 | `jfoundry-persistence-jpa-spring-boot-starter` | 每个聚合一个由 JPA 管理的实体图的 jfoundry JPA 适配器、共享 Spring 事务持久化上下文、Spring Boot JPA 运行时 | 对分离聚合执行合并、手动多表或多实体图同步算法、Outbox 和 Inbox 存储 |
 | `jfoundry-webmvc-spring-boot-starter` | Web MVC `ProblemDetail` 异常响应与默认关闭的入站 Servlet HTTP 日志 | 消息、Outbox、Inbox、出站 `RestClient` 支持 |
@@ -33,7 +33,7 @@
 |--------|--------|------|
 | `jfoundry.lock.annotation.enabled` | `true` | 当存在 `DistributedLockClient` Bean 时，开启 `@DistributedLock` advisor。 |
 | `jfoundry.domain.event.dispatch.outbox.enabled` | `false` | 当存在 `DomainEventOutboxRecorder` Bean 时，开启 Outbox 领域事件派发。 |
-| `jfoundry.outbox.table-name` | `jfoundry_outbox_event` | 改写 MyBatis-Plus Outbox 物理表名。业务应用必须自行建表。 |
+| `jfoundry.outbox.table-name` | `jfoundry_outbox_event` | JDBC 存储使用的物理表名，由应用建表。 |
 | `jfoundry.web.rest-client.logging.level` | `NONE` | 为 Spring Boot 管理的出站 `RestClient.Builder` 选择 `NONE`、`BASIC`、`HEADERS` 或 `FULL` 日志级别。 |
 | `jfoundry.web.rest-client.logging.format` | `HUMAN` | 为出站 `RestClient` 日志选择 `HUMAN`（Feign 风格：`-->` 请求、`<--` 响应，body 仍一行，并以 `END HTTP` 收尾）或 `INLINE` 单行 `key=value` 事件。 |
 | `jfoundry.web.rest-client.logging.included-headers` | `accept`、`authorization`、`content-type`、`content-length`、`location`、`x-request-id` | `HEADERS` 或 `FULL` 时出站 `RestClient` 日志包含的 header 名；配置列表会替换默认值。使用 `*` 可在脱敏后输出全部 header。 |
@@ -75,11 +75,12 @@ Bean 注入默认记录器。应用通常只需提供这些映射，无需替换
 | `KafkaMessageSenderAutoConfiguration` | `SpringKafkaMessageSender` | 存在 `KafkaOperations` 类和 Bean；没有已有 `MessageSender`。 |
 | `RabbitMessageSenderAutoConfiguration` | `SpringRabbitMessageSender` | 存在 `RabbitTemplate` 类和 `RabbitOperations` Bean；没有已有 `MessageSender`。 |
 | `RocketMessageSenderAutoConfiguration` | `SpringRocketMessageSender` | 存在 RocketMQ 生产者类和 `MQProducer` Bean；没有已有 `MessageSender`。 |
-| `OutboxMybatisPlusAutoConfiguration` | Outbox 表名定制器、`MybatisPlusInterceptor`、`OutboxMessageStore` | MyBatis-Plus 和 Outbox 存储适配器类存在。SQL 模板不会自动执行。 |
-| `OutboxJpaAutoConfiguration` | JPA `OutboxMessageStore` | 存在 `EntityManagerFactory` 和 JPA Outbox 适配器；没有用户自定义 `OutboxMessageStore`。 |
+| `MybatisPlusConnectionAutoConfiguration` | `JdbcConnectionAccess` | 存在唯一的 `SqlSessionFactory` 候选和适配器。 |
+| `JpaConnectionAutoConfiguration` | `JdbcConnectionAccess` | 存在唯一的 `EntityManagerFactory` 候选和适配器，且未提供连接访问实现。 |
+| `OutboxJdbcAutoConfiguration` | `JdbcOutboxMessageStore` | 存在对应 JDBC 构件和连接访问实现，且未自定义该存储。 |
+| `InboxJdbcAutoConfiguration` | `JdbcInboxMessageStore` | 存在对应 JDBC 构件和连接访问实现，且未自定义该存储。 |
+| `WorkflowJdbcAutoConfiguration` | `JdbcWorkflowStore` | 存在对应 JDBC 构件和连接访问实现，且未自定义该存储。 |
 | `OutboxDispatcherAutoConfiguration` | `BackoffStrategy`、`OutboxDispatcher`、`DefaultOutboxMaintenance`、`JdkOutboxWorker` | 存在 Outbox 存储、消息发送器和 `TransactionRunner`。除非 `jfoundry.outbox.dispatcher.enabled=false`，否则会启动 worker。 |
-| `InboxMybatisPlusAutoConfiguration` | MyBatis-Plus `InboxMessageStore` | 存在 `SqlSessionFactory`、映射器扫描和 Inbox 存储适配器；没有已有存储。 |
-| `InboxJpaAutoConfiguration` | `JpaInboxClaimStrategy`、JPA `InboxMessageStore` | 存在 `EntityManagerFactory` 和 JPA Inbox 适配器。用户提供的 `InboxMessageStore` 或 `JpaInboxClaimStrategy` 优先；内置领取策略仅支持 PostgreSQL 和 MySQL，未知数据库产品在应用未提供策略时会快速失败。 |
 | `InboxAutoConfiguration` | `InboxTemplate` | 类路径中存在 `InboxTemplate`，且存在 `InboxMessageStore` 和 `TransactionRunner` Bean。 |
 | `WebMvcProblemDetailAutoConfiguration` | `ProblemDetailsExceptionHandler` | Servlet Web MVC 应用且处理器类存在；没有已有 JFoundry 处理器。它先于 Spring Boot Web MVC 自动配置运行，使 Boot 的通用问题详情处理器回退。 |
 | `WebMvcHttpLoggingAutoConfiguration` | `FilterRegistrationBean<HttpLoggingFilter>`、`JfoundryWebMvcProperties` | Servlet 应用与 Filter API 存在，且应用未提供 `HttpLoggingFilter` 或对应注册。`NONE` 创建 disabled registration；启用后以 `HIGHEST_PRECEDENCE + 20` 覆盖 request、async、error 派发。健康检查与应用配置的路径会在创建日志状态或 body 捕获前跳过。 |

@@ -1,10 +1,11 @@
 package io.huahill.jfoundry.infrastructure.workflow.quarkus;
 
+import io.huahill.jfoundry.infrastructure.persistence.jpa.JpaConnectionAccess;
+import io.huahill.jfoundry.infrastructure.workflow.jdbc.JdbcWorkflowStore;
 import io.huahill.jfoundry.application.event.DomainEventDispatchCoordinator;
 import io.huahill.jfoundry.application.event.DefaultDomainEventDispatchCoordinator;
 import io.huahill.jfoundry.application.transaction.TransactionRunner;
 import io.huahill.jfoundry.application.workflow.*;
-import io.huahill.jfoundry.infrastructure.workflow.jpa.JpaWorkflowStore;
 import jakarta.enterprise.context.Dependent;
 import jakarta.enterprise.inject.Disposes;
 import jakarta.enterprise.inject.Instance;
@@ -26,7 +27,8 @@ public class QuarkusJpaWorkflowProducer {
     @Produces
     @Singleton
     WorkflowStore workflowStore(EntityManager manager, Config config) {
-        return new JpaWorkflowStore(manager, config.getOptionalValue("jfoundry.workflow.table-prefix", String.class)
+        return new JdbcWorkflowStore(new JpaConnectionAccess(manager),
+                config.getOptionalValue("jfoundry.workflow.table-prefix", String.class)
                 .orElse("jfoundry_"));
     }
 

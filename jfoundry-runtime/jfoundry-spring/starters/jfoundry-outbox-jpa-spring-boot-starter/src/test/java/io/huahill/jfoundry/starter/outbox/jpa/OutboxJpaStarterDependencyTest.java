@@ -27,14 +27,14 @@ class OutboxJpaStarterDependencyTest {
 
         assertCompileNonOptional(dependencies,
                 "jfoundry-outbox-spring-boot-starter",
-                "jfoundry-outbox-jpa",
+                "jfoundry-outbox-jdbc",
                 "spring-boot-starter-data-jpa");
     }
 
     @Test
     void businessJpaStarterDoesNotIncludeReliableMessagingStores() throws Exception {
         assertThat(dependencyDeclarations(Path.of("..", "jfoundry-persistence-jpa-spring-boot-starter", "pom.xml")))
-                .doesNotContainKeys("jfoundry-outbox-jpa", "jfoundry-inbox-jpa");
+                .doesNotContainKeys("jfoundry-outbox-jdbc", "jfoundry-inbox-jdbc");
     }
 
     @Test
@@ -49,7 +49,7 @@ class OutboxJpaStarterDependencyTest {
                 "-am",
                 "dependency:tree",
                 "-Dscope=runtime",
-                "-Dincludes=io.github.huahill:jfoundry-outbox-jpa,io.github.huahill:jfoundry-inbox-jpa")
+                "-Dincludes=io.github.huahill:jfoundry-outbox-jdbc,io.github.huahill:jfoundry-inbox-jdbc")
                 .directory(projectRoot.toFile())
                 .redirectErrorStream(true)
                 .start();
@@ -59,7 +59,7 @@ class OutboxJpaStarterDependencyTest {
         String jpaStarterTree = dependencyTreeFor(output, "jfoundry-persistence-jpa-spring-boot-starter");
 
         assertThat(jpaStarterTree).contains("jfoundry-persistence-jpa-spring-boot-starter");
-        assertThat(jpaStarterTree).doesNotContain("jfoundry-outbox-jpa", "jfoundry-inbox-jpa");
+        assertThat(jpaStarterTree).doesNotContain("jfoundry-outbox-jdbc", "jfoundry-inbox-jdbc");
     }
 
     @Test

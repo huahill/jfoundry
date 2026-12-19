@@ -23,8 +23,7 @@ import java.util.List;
 /// Auto-configuration for the explicit Domain Event to Outbox composition.
 @AutoConfiguration
 @AutoConfigureAfter(name = {
-        "io.huahill.jfoundry.autoconfigure.outbox.persistence.OutboxMybatisPlusAutoConfiguration",
-        "io.huahill.jfoundry.autoconfigure.outbox.persistence.OutboxJpaAutoConfiguration",
+        "io.huahill.jfoundry.autoconfigure.outbox.persistence.OutboxJdbcAutoConfiguration",
         "io.huahill.jfoundry.autoconfigure.outbox.OutboxTemplateAutoConfiguration"
 })
 @AutoConfigureBefore(name = "io.huahill.jfoundry.autoconfigure.event.DomainEventDispatchAutoConfiguration")

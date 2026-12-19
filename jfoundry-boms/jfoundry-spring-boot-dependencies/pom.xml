@@ -134,7 +134,7 @@
 
       <dependency>
         <groupId>io.github.huahill</groupId>
-        <artifactId>jfoundry-jpa-spring-boot-support</artifactId>
+        <artifactId>jfoundry-jdbc-spring-boot-support</artifactId>
         <version>${project.version}</version>
       </dependency>
 

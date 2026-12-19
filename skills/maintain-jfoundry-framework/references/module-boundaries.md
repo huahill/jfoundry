@@ -19,7 +19,8 @@ Stable, low-intrusion libraries such as jMolecules and `slf4j-api` may appear in
 - `jfoundry-architecture`: architecture style facade modules and aggregation.
 - `jfoundry-core/jfoundry-architecture/jfoundry-architecture-test`: reusable ArchUnit and test helpers for framework users.
 - `jfoundry-application`: application-layer contracts, CQRS annotations, event dispatch contracts, messaging SPI, Outbox/Inbox core contracts.
-- `jfoundry-infrastructure`: framework-neutral technical adapters for persistence, messaging, payload serialization, and similar technologies.
+- `jfoundry-infrastructure`: neutral persistence, web, JDBC access and capability-specific stores.
+- `jfoundry-integrations`: directory for optional ORM, Jackson, Redisson and OpenTelemetry integrations. Each module inherits the root POM directly. Keep ORM dependencies out of core, including test scope.
 
 ### Runtime Integration
 
@@ -127,7 +128,7 @@ also exclude it from the default surefire execution so that the `@HelidonTest` c
 
 Keep the immutable plan, task attempts, stage transitions and recovery rules in `jfoundry-workflow-core`.
 Use `jfoundry-workflow-engine` for transaction boundaries, handler registration, dispatch and lifecycle events.
-Share the row protocol inside `jfoundry-workflow-relational`. Runtime adapters supply the transaction-bound
+Keep the row protocol in `jfoundry-workflow-jdbc`. Runtime adapters supply the transaction-bound
 connection, wakeups and shutdown. Keep business permissions, evidence and remote polling in the consumer.
 Exercise rollback, stale workers, stale waits, unknown outcomes and persisted codec values on supported native
-images. Verify both stores guard Outbox settlement by token and dead-letter reactivation by prior state.
+images. Verify both ORM integrations guard Outbox settlement by token and dead-letter reactivation by prior state.

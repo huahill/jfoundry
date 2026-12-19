@@ -25,7 +25,11 @@
         </dependency>
         <dependency>
             <groupId>io.github.huahill</groupId>
-            <artifactId>jfoundry-workflow-mybatis-plus</artifactId>
+            <artifactId>jfoundry-workflow-jdbc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.huahill</groupId>
+            <artifactId>jfoundry-persistence-mybatis-plus</artifactId>
         </dependency>
     </dependencies>
 

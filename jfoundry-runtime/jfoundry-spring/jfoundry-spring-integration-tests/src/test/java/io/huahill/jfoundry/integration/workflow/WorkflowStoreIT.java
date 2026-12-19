@@ -7,7 +7,8 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import io.huahill.jfoundry.domain.workflow.*;
 import io.huahill.jfoundry.infrastructure.transaction.spring.SpringTransactionRunner;
-import io.huahill.jfoundry.infrastructure.workflow.mybatis.MybatisPlusWorkflowStore;
+import io.huahill.jfoundry.infrastructure.persistence.mybatis.MybatisPlusConnectionAccess;
+import io.huahill.jfoundry.infrastructure.workflow.jdbc.JdbcWorkflowStore;
 import io.huahill.jfoundry.integration.support.SqlScripts;
 import org.apache.ibatis.mapping.Environment;
 import org.apache.ibatis.session.SqlSessionFactoryBuilder;
@@ -55,7 +56,7 @@ class WorkflowStoreIT {
         var config = new MybatisConfiguration();
         config.setEnvironment(new Environment("workflow",new SpringManagedTransactionFactory(),db));
         var session = new SqlSessionTemplate(new SqlSessionFactoryBuilder().build(config));
-        var store = new MybatisPlusWorkflowStore(session, "jfoundry_");
+        var store = new JdbcWorkflowStore(new MybatisPlusConnectionAccess(session), "jfoundry_");
         var transactions = new SpringTransactionRunner(new DataSourceTransactionManager(db));
         var handlers = new Handlers();
         var wakeups = new AtomicInteger();

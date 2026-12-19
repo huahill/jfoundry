@@ -32,7 +32,7 @@ mvn test
 | Transaction core | `mvn -pl jfoundry-core/jfoundry-application/jfoundry-transaction-core test` |
 | Outbox core | `mvn -pl jfoundry-core/jfoundry-application/jfoundry-outbox-core test` |
 | Inbox core | `mvn -pl jfoundry-core/jfoundry-application/jfoundry-inbox-core test` |
-| MyBatis-Plus adapter | `mvn -pl jfoundry-core/jfoundry-infrastructure/<module> -am test` |
+| MyBatis-Plus adapter | `mvn -pl jfoundry-integrations/<module> -am test` |
 | Broker sender runtime adapter | `mvn -pl <runtime messaging module> -am test` |
 | Spring runtime adapter | `mvn -pl jfoundry-runtime/jfoundry-spring/runtime/<module> -am test` |
 | Boot auto-configuration | `mvn -pl jfoundry-runtime/jfoundry-spring/autoconfigure/<capability-module> -am test` |

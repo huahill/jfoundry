@@ -17,8 +17,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.UUID;
 
-@AutoConfiguration(after = {TransactionRunnerAutoConfiguration.class, WorkflowMybatisPlusAutoConfiguration.class,
-        WorkflowJpaAutoConfiguration.class})
+@AutoConfiguration(after = {TransactionRunnerAutoConfiguration.class, WorkflowJdbcAutoConfiguration.class})
 @ConditionalOnBean({WorkflowStore.class, TransactionRunner.class})
 public class WorkflowAutoConfiguration {
     private static final System.Logger LOG = System.getLogger(WorkflowAutoConfiguration.class.getName());

@@ -23,11 +23,15 @@ public class PostgreSqlDataSourceProducer {
         dataSource.setUrl(database.getJdbcUrl());
         dataSource.setUser(database.getUsername());
         dataSource.setPassword(database.getPassword());
-        try (var in = getClass().getResourceAsStream("/jfoundry/sql/workflow/postgresql/create_workflow.sql");
-             var connection = dataSource.getConnection();
+        try (var connection = dataSource.getConnection();
              var statement = connection.createStatement()) {
-            for (var sql : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).split(";")) {
-                if (!sql.isBlank()) statement.execute(sql);
+            for (String path : java.util.List.of("workflow/postgresql/create_workflow.sql",
+                    "inbox/common/create_inbox_message.sql", "outbox/postgresql/create_outbox_event.sql")) {
+                try (var in = getClass().getResourceAsStream("/jfoundry/sql/" + path)) {
+                    for (var sql : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).replaceAll("(?m)--.*$", "").split(";")) {
+                        if (!sql.isBlank()) statement.execute(sql);
+                    }
+                }
             }
         } catch (java.io.IOException | java.sql.SQLException failure) {
             throw new IllegalStateException(failure);

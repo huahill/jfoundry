@@ -16,7 +16,8 @@ jfoundry core 模块不得依赖 Spring、Spring Boot、Helidon、Quarkus、Micr
 |------|------|
 | 领域与架构 | `jfoundry-domain-core`、`jfoundry-statemachine-core`、`jfoundry-architecture`、`jfoundry-architecture-test` |
 | 应用契约 | `jfoundry-application-core`、`jfoundry-transaction-core`、`jfoundry-domain-event-core`、`jfoundry-messaging-core`、`jfoundry-outbox-core`、`jfoundry-domain-event-outbox-core`、`jfoundry-inbox-core` |
-| 运行时无关适配器 | `jfoundry-persistence-core`、`jfoundry-persistence-mybatis-plus`、`jfoundry-persistence-jpa`、`jfoundry-domain-event-persistence-bridge`、`jfoundry-messaging-jackson`、Outbox/Inbox MyBatis-Plus 与 JPA 存储 |
+| 核心基础设施 | `jfoundry-persistence-core`、`jfoundry-domain-event-persistence-bridge`、`jfoundry-web`、`jfoundry-jdbc`、`jfoundry-workflow-jdbc`、`jfoundry-inbox-jdbc`、`jfoundry-outbox-jdbc` |
+| 可选技术适配 | `jfoundry-persistence-jpa`、`jfoundry-persistence-mybatis-plus`、`jfoundry-lock-redisson`、`jfoundry-messaging-jackson`、`jfoundry-observability-otel` |
 | 共享 Jakarta 适配器 | `jfoundry-http-jaxrs`、`jfoundry-web-jaxrs`、`jfoundry-restclient-jaxrs`、`jfoundry-transaction-jta`、`jfoundry-domain-event-jta`、`jfoundry-lock-el` |
 | Spring 运行时集成 | `jfoundry-runtime/jfoundry-spring/runtime/*` |
 | Spring Boot 集成 | `jfoundry-runtime/jfoundry-spring/autoconfigure/*`、`jfoundry-runtime/jfoundry-spring/starters/*` |
@@ -60,7 +61,7 @@ Spring Boot 自动配置模块与启动器仍按能力划分。
 - Helidon CDI 生命周期、JTA、JAX-RS、调度和 JPA 集成位于 `jfoundry-runtime/jfoundry-helidon` 下直接按能力划分的模块；当前原生镜像验证位于 `jfoundry-runtime/jfoundry-helidon/jfoundry-helidon-integration-tests`，未来的 Helidon 中间件或 Testcontainers 验证也位于该模块。Helidon 没有中间 `runtime` 目录、JFoundry 部署模块或启动器层。
 - 使用方应直接依赖领域、应用、架构风格和框架无关适配器模块。运行时专属启动器只是依赖入口，
   不得承载运行时行为。
-- 运行时无关的数据库、序列化器和调度适配器位于 `jfoundry-core/jfoundry-infrastructure`。
+- 核心基础设施位于 `jfoundry-core/jfoundry-infrastructure`。可选技术适配器位于 `jfoundry-integrations`。该目录与 `jfoundry-runtime` 一样只做分组，子模块直接继承根 POM。
 - 消息代理客户端 `MessageSender` 适配器位于各自的运行时集成；应用层 `MessageSender` 与 `SendResult` 契约仍保持运行时无关。
 - 运行时特定的中间件集成测试和 Testcontainers 兼容性验证位于相应运行时直接包含的集成测试模块；运行时无关测试紧邻其所验证的 core 或 infrastructure 实现。
 
@@ -112,7 +113,7 @@ CI 在 Maven 测试前运行 `scripts/verify-dependency-boundaries.sh`。该 XML
 `OutboxDispatcherProperties` 及关联属性位于这里，因为属性绑定属于 Boot 职责。可选的领域事件到 Outbox 派发器位于
 `jfoundry-domain-event-outbox-spring`；只有应用同时需要两项能力时才显式组合。
 
-`jfoundry-outbox-jpa` 和 `jfoundry-inbox-jpa` 是运行时无关的 Jakarta Persistence 适配器。它们实现 Outbox 和 Inbox 存储 SPI，不要求 Spring 或 Spring Boot。它们的 Spring Boot 启动器，即 `jfoundry-outbox-jpa-spring-boot-starter` 和 `jfoundry-inbox-jpa-spring-boot-starter`，是显式能力选择；通用 `jfoundry-persistence-jpa-spring-boot-starter` 只提供业务 JPA 运行时装配，不会引入任一存储。
+框架表通过 JDBC 访问。Workflow、Inbox、Outbox 分别使用 `jfoundry-workflow-jdbc`、`jfoundry-inbox-jdbc`、`jfoundry-outbox-jdbc`。运行时通过 `JdbcConnectionAccess` 提供业务事务使用的连接。应用负责迁移建表，框架不会自动建表。生产数据库支持 MySQL 和 PostgreSQL，H2 用于本地测试。首次访问其他数据库产品时会拒绝执行，增加支持需要补齐建表模板、分页、行锁、原子领取和真实数据库事务测试。
 
 实现机制和数据库限制属于 [JPA 实现指南](../persistence/jpa.md)。能力状态模型和 SQL 模板策略属于[可靠消息](../capabilities/reliable-messaging.md)。
 

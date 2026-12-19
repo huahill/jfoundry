@@ -22,6 +22,11 @@ public class TransactionPersistenceVerifier {
     @PersistenceContext
     EntityManager entityManager;
 
+    @jakarta.enterprise.inject.Produces
+    EntityManager currentEntityManager() {
+        return entityManager;
+    }
+
     @Inject
     TransactionPersistenceVerifier(TransactionRunner transactionRunner) {
         this.transactionRunner = transactionRunner;

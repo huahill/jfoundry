@@ -12,7 +12,6 @@ import io.huahill.jfoundry.application.messaging.SendResult;
 import org.awaitility.Awaitility;
 import org.jmolecules.ddd.types.Identifier;
 import org.junit.jupiter.api.Test;
-import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -31,9 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /// JdkOutboxWorker → CollectingMessageSender.
 /// <p>
 /// @EnableAutoConfiguration lets Spring Boot load the capability-specific auto-configuration chain
-/// according to @AutoConfigureAfter ordering. The test
-/// application class is responsible for @MapperScan so mapper beans are registered during
-/// ConfigurationClassParser processing.
+/// according to @AutoConfigureAfter ordering.
 @SpringBootTest(
         classes = DomainEventExternalizationIntegrationTest.TestApp.class,
         properties = {
@@ -75,7 +72,6 @@ class DomainEventExternalizationIntegrationTest {
 
     @SpringBootConfiguration
     @EnableAutoConfiguration
-    @MapperScan(basePackages = "io.huahill.jfoundry.infrastructure.outbox.mybatis")
     static class TestApp {
         @Bean
         ObjectMapper objectMapper() {

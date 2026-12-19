@@ -2,7 +2,7 @@
 
 ## Add A Broker Adapter
 
-1. Add framework-neutral sender adapter under `jfoundry-core/jfoundry-infrastructure/jfoundry-messaging-<broker>`.
+1. Add the sender adapter in the matching runtime integration.
 2. Implement `MessageSender`; do not change Outbox core for broker-specific details.
 3. Add Spring Boot auto-configuration in the matching capability-specific module under `jfoundry-runtime/jfoundry-spring/autoconfigure` if conditional bean wiring is needed.
 4. Add `jfoundry-messaging-<broker>-spring-boot-starter`.
@@ -13,12 +13,12 @@
 ## Add A Persistence Adapter
 
 1. Keep domain/application contracts unchanged unless the abstraction is insufficient.
-2. Place adapter code under `jfoundry-infrastructure`.
+2. Place business repository adapters and transaction-bound JDBC connection access under `jfoundry-integrations`. Reuse the capability JDBC stores. Extend SQL dialects only with real database coverage.
 3. Keep runtime-specific wiring out of the adapter.
 4. Add Spring Boot auto-configuration only in a capability-specific module under `jfoundry-runtime/jfoundry-spring/autoconfigure`.
 5. Add a dedicated starter when users should opt in explicitly.
 6. Add persistence tests and copyable SQL templates or DDL guidance where applicable. Do not introduce auto-run framework migrations.
-7. In the Jakarta Persistence adapters, read and query through `JpaEntityAccess` (or `JpaInboxClaimOperations` inside a claim strategy) instead of calling `find`, `createQuery`, or `createNativeQuery` on `EntityManager`. The infrastructure modules compile against the Foundation-managed Persistence 3.x API while the Quarkus platform provides 4.0, which declares those operations on `EntityHandler`; a direct call passes every JVM test and fails only in the Quarkus Native Image stage.
+7. In the Jakarta Persistence adapters, read and query through `JpaEntityAccess` instead of calling `find`, `createQuery`, or `createNativeQuery` on `EntityManager`. The infrastructure modules compile against the Foundation-managed Persistence 3.x API while the Quarkus platform provides 4.0, which declares those operations on `EntityHandler`; a direct call passes every JVM test and fails only in the Quarkus Native Image stage.
 
 ## Change Outbox Or Inbox State Behavior
 

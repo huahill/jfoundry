@@ -4,8 +4,7 @@
 
 统一使用 2.0 版本的依赖管理。将旧的 `jfoundry-domain` 依赖替换为 `jfoundry-domain-core`。
 直接使用状态机时引入 `jfoundry-statemachine-core`。领域模型位于 `jfoundry-workflow-core`，
-执行编排位于 `jfoundry-workflow-engine`。选择与业务事务绑定的 `jfoundry-workflow-jpa`
-或 `jfoundry-workflow-mybatis-plus`，两者共用内部构件 `jfoundry-workflow-relational`。
+执行编排位于 `jfoundry-workflow-engine`。存储位于 `jfoundry-workflow-jdbc`，复用业务事务连接。
 应用通过自己的迁移工具安装 `jfoundry/sql/workflow/{mysql,postgresql}/create_workflow.sql`
 中的五张表。各应用独占表，默认前缀为 `jfoundry_`。
 

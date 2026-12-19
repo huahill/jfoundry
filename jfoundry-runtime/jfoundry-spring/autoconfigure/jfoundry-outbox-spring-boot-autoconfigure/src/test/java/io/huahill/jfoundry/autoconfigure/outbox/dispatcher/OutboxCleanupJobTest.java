@@ -1,9 +1,6 @@
 package io.huahill.jfoundry.autoconfigure.outbox.dispatcher;
 
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import tools.jackson.databind.ObjectMapper;
-import io.huahill.jfoundry.infrastructure.outbox.mybatis.OutboxData;
-import io.huahill.jfoundry.infrastructure.outbox.mybatis.OutboxMapper;
 import io.huahill.jfoundry.application.messaging.MessageSender;
 import io.huahill.jfoundry.application.messaging.SendResult;
 import io.huahill.jfoundry.application.outbox.DefaultOutboxMaintenance;
@@ -13,7 +10,6 @@ import io.huahill.jfoundry.application.outbox.OutboxMessageStore;
 import io.huahill.jfoundry.application.outbox.OutboxMessageStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -25,21 +21,6 @@ import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/// Cleanup job must delete PUBLISHED records older than the retention threshold and leave recent
-/// PUBLISHED records alone. Same applies to DEAD_LETTERED.
-/// <p>
-/// Test isolation: the dedicated H2 DB name {@code jfoundry-cleanup-test} avoids sharing
-/// state with other autoconfigure tests that use {@code jfoundry-outbox-test} or
-/// {@code jfoundry-starter-test}. The JDK worker is disabled so this test only exercises cleanup behavior.
-/// <p>
-/// Note: {@code OutboxMessageStore.findById(...)} does not exist on the SPI —
-/// we verify deletion through {@link OutboxMapper#selectById(String)} instead (same
-/// pattern as {@code RecoverStuckDispatchingTest}).
-/// <p>
-/// Note: {@code OutboxMessage.newBuilder()} does not exist; the real factory is
-/// {@link OutboxMessage#newPending}. After {@code append}, the row is in PENDING, so we
-/// flip it to the target terminal state via standard {@code lambdaUpdate}. Custom SQL helpers on the
-/// mapper were removed; all UPDATE operations are performed through BaseMapper + Wrapper.
 @SpringBootTest(classes = OutboxCleanupJobTest.TestApp.class)
 @TestPropertySource(properties = {
         "jfoundry.outbox.dispatcher.enabled=false",
@@ -54,7 +35,6 @@ class OutboxCleanupJobTest {
 
     @SpringBootConfiguration
     @EnableAutoConfiguration
-    @MapperScan(basePackages = "io.huahill.jfoundry.infrastructure.outbox.mybatis")
     static class TestApp {
         /// DomainEventOutboxRecorderAutoConfiguration's payloadSerializer bean
         /// pulls in Jackson. Same pattern as OutboxTableNameOverrideTest /
@@ -74,14 +54,14 @@ class OutboxCleanupJobTest {
     private OutboxMessageStore repository;
 
     @Autowired
-    private OutboxMapper mapper;
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @Autowired
     private OutboxDispatcher outboxDispatcher;
 
     @BeforeEach
     void cleanDb() {
-        mapper.delete(null);
+        jdbc.update("DELETE FROM jfoundry_outbox_event");
     }
 
     @Test
@@ -94,8 +74,8 @@ class OutboxCleanupJobTest {
         int deleted = cleanup();
 
         assertThat(deleted).isEqualTo(1);
-        assertThat(mapper.selectById("evt-old")).isNull();
-        assertThat(mapper.selectById("evt-recent")).isNotNull();
+        assertThat(jdbc.queryForList("SELECT event_id FROM jfoundry_outbox_event WHERE event_id = ?", "evt-old")).isEmpty();
+        assertThat(jdbc.queryForList("SELECT event_id FROM jfoundry_outbox_event WHERE event_id = ?", "evt-recent")).isNotEmpty();
     }
 
     @Test
@@ -109,8 +89,8 @@ class OutboxCleanupJobTest {
         int deleted = cleanup();
 
         assertThat(deleted).isEqualTo(1);
-        assertThat(mapper.selectById("evt-dead-old")).isNull();
-        assertThat(mapper.selectById("evt-dead-recent")).isNotNull();
+        assertThat(jdbc.queryForList("SELECT event_id FROM jfoundry_outbox_event WHERE event_id = ?", "evt-dead-old")).isEmpty();
+        assertThat(jdbc.queryForList("SELECT event_id FROM jfoundry_outbox_event WHERE event_id = ?", "evt-dead-recent")).isNotEmpty();
     }
 
     @Test
@@ -123,8 +103,8 @@ class OutboxCleanupJobTest {
         int deleted = cleanup();
 
         assertThat(deleted).isZero();
-        assertThat(mapper.selectById("evt-pending")).isNotNull();
-        assertThat(mapper.selectById("evt-failed")).isNotNull();
+        assertThat(jdbc.queryForList("SELECT event_id FROM jfoundry_outbox_event WHERE event_id = ?", "evt-pending")).isNotEmpty();
+        assertThat(jdbc.queryForList("SELECT event_id FROM jfoundry_outbox_event WHERE event_id = ?", "evt-failed")).isNotEmpty();
     }
 
     @Test
@@ -140,8 +120,8 @@ class OutboxCleanupJobTest {
 
         assertThat(deleted).isEqualTo(250);
         // Spot-check: first and last should be gone.
-        assertThat(mapper.selectById("evt-batch-0")).isNull();
-        assertThat(mapper.selectById("evt-batch-249")).isNull();
+        assertThat(jdbc.queryForList("SELECT event_id FROM jfoundry_outbox_event WHERE event_id = ?", "evt-batch-0")).isEmpty();
+        assertThat(jdbc.queryForList("SELECT event_id FROM jfoundry_outbox_event WHERE event_id = ?", "evt-batch-249")).isEmpty();
     }
 
     @Test
@@ -150,25 +130,18 @@ class OutboxCleanupJobTest {
 
         outboxDispatcher.dispatch(1);
 
-        assertThat(mapper.selectById("evt-dispatch").getStatus()).isEqualTo(OutboxMessageStatus.PUBLISHED.name());
+        assertThat(jdbc.queryForObject("SELECT status FROM jfoundry_outbox_event WHERE event_id = ?", String.class, "evt-dispatch")).isEqualTo(OutboxMessageStatus.PUBLISHED.name());
     }
 
-    /// Helper: append a PENDING entry with the given occurredAt, then flip it to the target status.
-    /// OutboxMessage.newPending is the only factory; status transitions via markPublished /
-    /// markFailed are for the dispatcher path. For the cleanup test we bypass the state machine
-    /// and set status directly via {@code lambdaUpdate}. Custom SQL helpers on the mapper were removed.
     private void seed(String id, OutboxMessageStatus status, Instant occurredAt) {
         OutboxMessage entry = OutboxMessage.newPending(
                 id, "test.event", null, "test.type", "{}", occurredAt);
         repository.append(entry);
-        mapper.update(null,
-                Wrappers.lambdaUpdate(OutboxData.class)
-                        .set(OutboxData::getStatus, status.name())
-                        .eq(OutboxData::getEventId, id));
+        jdbc.update("UPDATE jfoundry_outbox_event SET status = ? WHERE event_id = ?", status.name(), id);
         // Sanity: verify the seed actually landed in the expected terminal state.
-        OutboxData seeded = mapper.selectById(id);
+        var seeded = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_event WHERE event_id = ?", id);
         assertThat(seeded).as("seeded entry must exist with status=%s", status).isNotNull();
-        assertThat(seeded.getStatus()).isEqualTo(status.name());
+        assertThat(seeded.get("status")).isEqualTo(status.name());
     }
 
     @Autowired

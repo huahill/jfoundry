@@ -3,15 +3,12 @@ package io.huahill.jfoundry.autoconfigure.outbox.dispatcher;
 import tools.jackson.databind.ObjectMapper;
 import io.huahill.jfoundry.application.messaging.MessageSender;
 import io.huahill.jfoundry.application.messaging.SendResult;
-import io.huahill.jfoundry.infrastructure.outbox.mybatis.OutboxData;
-import io.huahill.jfoundry.infrastructure.outbox.mybatis.OutboxMapper;
 import io.huahill.jfoundry.application.outbox.BackoffStrategy;
 import io.huahill.jfoundry.application.outbox.DefaultOutboxDispatchService;
 import io.huahill.jfoundry.application.outbox.OutboxMessage;
 import io.huahill.jfoundry.application.outbox.OutboxMessageStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -55,7 +52,6 @@ class DispatcherConcurrencyIntegrationTest {
 
     @SpringBootConfiguration
     @EnableAutoConfiguration
-    @MapperScan(basePackages = "io.huahill.jfoundry.infrastructure.outbox.mybatis")
     static class TestApp {
         @Bean
         ObjectMapper objectMapper() {
@@ -67,11 +63,11 @@ class DispatcherConcurrencyIntegrationTest {
     private OutboxMessageStore repository;
 
     @Autowired
-    private OutboxMapper mapper;
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @BeforeEach
     void cleanDb() {
-        mapper.delete(null);
+        jdbc.update("DELETE FROM jfoundry_outbox_event");
     }
 
     @Test
@@ -144,8 +140,8 @@ class DispatcherConcurrencyIntegrationTest {
         assertThat(sender.seenPayloads).hasSize(20);
 
         // No record left in claimable state.
-        OutboxData check = mapper.selectById("evt-0");
-        assertThat(check.getStatus()).isEqualTo("PUBLISHED");
+        var check = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_event WHERE event_id = ?", "evt-0");
+        assertThat(check.get("status")).isEqualTo("PUBLISHED");
     }
 
     static class CountingSender implements MessageSender {

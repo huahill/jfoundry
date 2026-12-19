@@ -6,7 +6,6 @@ import io.huahill.jfoundry.application.outbox.OutboxMessageStore;
 import io.huahill.jfoundry.application.outbox.OutboxMessageStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -21,23 +20,6 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/// {@code jfoundry.outbox.table-name} must redirect OutboxData persistence to a custom-named
-/// physical table. The {@link OutboxMybatisPlusAutoConfiguration} registers a
-/// {@code DynamicTableNameInnerInterceptor} that rewrites the logical name
-/// {@code jfoundry_outbox_event} to whatever business configures.
-/// <p>
-/// Side assertion: the default {@code jfoundry_outbox_event} table (also created by the test
-/// fixture) must stay empty — proving the rewrite happened, not that we widened the write.
-/// <p>
-/// Coverage includes append and the operational paths claimDispatchable, recoverStuckDispatching,
-/// and deleteByStatusAndOccurredAtBefore. It ensures {@code TableNameHandler} rewriting also
-/// applies to custom mapper SQL ({@code @Update}/{@code @Select}/{@code @Delete}), not only
-/// standard BaseMapper CRUD.
-/// <p>
-/// Isolation: this test brings up the full autoconfig chain, so it disables the JDK worker to
-/// avoid polling interacting with downstream tests and uses a dedicated in-memory H2 name. This test
-/// stays in autoconfigure because it specifically exercises the autoconfig-layer
-/// {@code TableNameHandler} wiring.
 @SpringBootTest(
         classes = OutboxTableNameOverrideTest.TestApp.class,
         properties = {
@@ -58,7 +40,6 @@ class OutboxTableNameOverrideTest {
 
     @SpringBootConfiguration
     @EnableAutoConfiguration
-    @MapperScan(basePackages = "io.huahill.jfoundry.infrastructure.outbox.mybatis")
     static class TestApp {
         /// DomainEventOutboxRecorderAutoConfiguration's payloadSerializer bean
         /// pulls in Jackson. Same pattern as OutboxDispatcherEnabledTest / DomainEventExternalizationIntegrationTest.

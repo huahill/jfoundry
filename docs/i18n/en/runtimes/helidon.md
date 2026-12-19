@@ -85,10 +85,8 @@ replaceable UTC technical-audit default. `jfoundry-persistence-jpa-helidon` adds
 Hibernate connection and query-timeout failure translation to `ExternalAccessException`. Its
 `EntityManager` is supplied by the Helidon application.
 
-The JPA Outbox and Inbox capabilities reuse the framework-neutral JPA stores. They do not create SQL
-tables: copy the published Outbox and Inbox SQL templates into the application's own migration process.
-Inbox claim strategies support PostgreSQL and MySQL; another database requires an application
-`JpaInboxClaimStrategy` bean.
+The JPA adapter resolves the entity manager delegate inside the current JTA transaction.
+Outbox and Inbox use JDBC. Migrate the tables as described in [reliable messaging](../capabilities/reliable-messaging.md).
 
 `jfoundry-outbox-helidon` produces the `OutboxDispatcher` service port and starts `JdkOutboxWorker`
 when the store and broker sender are available. The worker is on by default; set

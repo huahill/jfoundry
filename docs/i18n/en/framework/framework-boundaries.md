@@ -32,7 +32,8 @@ module applies them to the modules on its classpath.
 |------|---------|
 | Domain and architecture | `jfoundry-domain-core`, `jfoundry-statemachine-core`, `jfoundry-architecture`, `jfoundry-architecture-test` |
 | Application contracts | `jfoundry-application-core`, `jfoundry-transaction-core`, `jfoundry-domain-event-core`, `jfoundry-messaging-core`, `jfoundry-outbox-core`, `jfoundry-domain-event-outbox-core`, `jfoundry-inbox-core` |
-| Framework-neutral adapters | `jfoundry-persistence-core`, `jfoundry-persistence-jpa`, `jfoundry-persistence-mybatis-plus`, `jfoundry-domain-event-persistence-bridge`, `jfoundry-messaging-jackson`, Outbox/Inbox JPA and MyBatis-Plus stores |
+| Core infrastructure | `jfoundry-persistence-core`, `jfoundry-domain-event-persistence-bridge`, `jfoundry-web`, `jfoundry-jdbc`, `jfoundry-workflow-jdbc`, `jfoundry-inbox-jdbc`, `jfoundry-outbox-jdbc` |
+| Optional integrations | `jfoundry-persistence-jpa`, `jfoundry-persistence-mybatis-plus`, `jfoundry-lock-redisson`, `jfoundry-messaging-jackson`, `jfoundry-observability-otel` |
 | Shared Jakarta adapters | `jfoundry-http-jaxrs`, `jfoundry-web-jaxrs`, `jfoundry-restclient-jaxrs`, `jfoundry-transaction-jta`, `jfoundry-domain-event-jta`, `jfoundry-lock-el` |
 | Spring runtime integration | `jfoundry-runtime/jfoundry-spring/runtime/*` |
 | Spring Boot integration | `jfoundry-runtime/jfoundry-spring/autoconfigure/*`, `jfoundry-runtime/jfoundry-spring/starters/*` |
@@ -91,8 +92,8 @@ messages and appends them through the generic Outbox contract.
   directory, JFoundry deployment module, or starter layer.
 - Consume Domain, Application, architecture-style, and framework-neutral adapter modules directly.
   Runtime-specific starters are dependency entry points only and must not contain runtime behavior.
-- Framework-neutral database, serializer, and scheduler adapters belong under
-  `jfoundry-core/jfoundry-infrastructure`.
+- Core infrastructure lives under `jfoundry-core/jfoundry-infrastructure`. Optional technology adapters live under
+  `jfoundry-integrations`. Like `jfoundry-runtime`, this is a directory group. Its direct children inherit the root POM.
 - Broker client `MessageSender` adapters belong to their runtime integration. The application-layer
   `MessageSender` and `SendResult` contracts remain runtime-neutral.
 - Runtime-specific middleware integration tests and Testcontainers compatibility checks belong in the affected
@@ -175,12 +176,11 @@ there because property binding is a Boot concern. `jfoundry-domain-event-outbox-
 Domain Event-to-Outbox dispatcher. The explicit combination is selected only when an application needs
 both capabilities.
 
-`jfoundry-outbox-jpa` and `jfoundry-inbox-jpa` are framework-neutral Jakarta Persistence adapters.
-They implement the Outbox and Inbox store SPIs without requiring Spring or Spring Boot. Their
-Spring Boot starters, `jfoundry-outbox-jpa-spring-boot-starter` and
-`jfoundry-inbox-jpa-spring-boot-starter`, are explicit capability choices; the general
-`jfoundry-persistence-jpa-spring-boot-starter` provides business JPA runtime assembly only and adds neither
-store.
+Workflow, Inbox and Outbox use `jfoundry-workflow-jdbc`, `jfoundry-inbox-jdbc` and `jfoundry-outbox-jdbc`.
+The runtime supplies the business transaction's connection through `JdbcConnectionAccess`. Applications own
+schema migrations. The supported production databases are MySQL and PostgreSQL. H2 is for local tests.
+Other products are rejected on first use. Supporting another database requires schema templates, pagination,
+row locking, atomic claims and transaction tests against that database.
 
 Implementation mechanics and database limitations belong in the [JPA implementation guide](../persistence/jpa.md).
 The capability state model and SQL-template policy belong in [Reliable Messaging](../capabilities/reliable-messaging.md).

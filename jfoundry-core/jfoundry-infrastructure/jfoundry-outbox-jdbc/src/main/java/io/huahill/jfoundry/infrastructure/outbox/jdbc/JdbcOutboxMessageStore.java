@@ -1,0 +1,219 @@
+package io.huahill.jfoundry.infrastructure.outbox.jdbc;
+
+import io.huahill.jfoundry.application.messaging.MessagePropagation;
+import io.huahill.jfoundry.application.outbox.BackoffStrategy;
+import io.huahill.jfoundry.application.outbox.OutboxDelivery;
+import io.huahill.jfoundry.application.outbox.OutboxMessage;
+import io.huahill.jfoundry.application.outbox.OutboxMessageStatus;
+import io.huahill.jfoundry.application.outbox.OutboxMessageStore;
+import io.huahill.jfoundry.infrastructure.jdbc.JdbcConnectionAccess;
+import org.jspecify.annotations.Nullable;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.UUID;
+
+import static io.huahill.jfoundry.infrastructure.jdbc.JdbcStatements.timestamp;
+
+public final class JdbcOutboxMessageStore implements OutboxMessageStore {
+    private static final String DUE = " AND (next_retry_at IS NULL OR next_retry_at <= ?)";
+    private final JdbcConnectionAccess access;
+    private final String table;
+
+    public JdbcOutboxMessageStore(JdbcConnectionAccess access) {
+        this(access, "jfoundry_outbox_event");
+    }
+
+    public JdbcOutboxMessageStore(JdbcConnectionAccess access, String table) {
+        if (!table.matches("[a-zA-Z_][a-zA-Z_0-9]*")) throw new IllegalArgumentException("Invalid outbox table name");
+        this.access = access;
+        this.table = table;
+    }
+
+    @Override
+    public void append(OutboxMessage entry) {
+        var propagation = entry.getPropagation().entries();
+        access.execute(sql -> sql.write("""
+                INSERT INTO %s (event_id, topic, payload_key, payload_type, payload_json, traceparent, tracestate,
+                    aggregate_type, aggregate_id, aggregate_version, status, retry_count, error_message, occurred_at,
+                    last_attempt_at, next_retry_at, created_at, updated_at, claimed_at, claimed_by, claim_token)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """.formatted(table), entry.getEventId(), entry.getTopic(), entry.getPayloadKey(), entry.getPayloadType(),
+                entry.getPayloadJson(), propagation.get("traceparent"), propagation.get("tracestate"),
+                entry.getAggregateType(), entry.getAggregateId(), entry.getAggregateVersion(), entry.getStatus(),
+                entry.getRetryCount(), entry.getErrorMessage(), entry.getOccurredAt(), entry.getLastAttemptAt(),
+                entry.getNextRetryAt(), entry.getCreatedAt(), entry.getUpdatedAt(), entry.getClaimedAt(),
+                entry.getClaimedBy(), entry.getClaimToken()));
+    }
+
+    private static OutboxMessage read(ResultSet row) throws SQLException {
+        var entry = new OutboxMessage();
+        entry.setEventId(row.getString("event_id"));
+        entry.setTopic(row.getString("topic"));
+        entry.setPayloadKey(row.getString("payload_key"));
+        entry.setPayloadType(row.getString("payload_type"));
+        entry.setPayloadJson(row.getString("payload_json"));
+        var propagation = new LinkedHashMap<String, String>();
+        for (String key : List.of("traceparent", "tracestate")) {
+            var value = row.getString(key);
+            if (value != null) propagation.put(key, value);
+        }
+        entry.setPropagation(MessagePropagation.from(propagation));
+        entry.setAggregateType(row.getString("aggregate_type"));
+        entry.setAggregateId(row.getString("aggregate_id"));
+        entry.setAggregateVersion(row.getObject("aggregate_version", Long.class));
+        entry.setStatus(OutboxMessageStatus.valueOf(row.getString("status")));
+        entry.setRetryCount(row.getInt("retry_count"));
+        entry.setErrorMessage(row.getString("error_message"));
+        entry.setOccurredAt(timestamp(row, "occurred_at"));
+        entry.setLastAttemptAt(timestamp(row, "last_attempt_at"));
+        entry.setNextRetryAt(timestamp(row, "next_retry_at"));
+        entry.setCreatedAt(timestamp(row, "created_at"));
+        entry.setUpdatedAt(timestamp(row, "updated_at"));
+        entry.setClaimedAt(timestamp(row, "claimed_at"));
+        entry.setClaimedBy(row.getString("claimed_by"));
+        entry.setClaimToken(row.getString("claim_token"));
+        return entry;
+    }
+
+    @Override
+    public List<OutboxDelivery> deliveries(Collection<String> eventIds) {
+        if (eventIds.isEmpty()) return List.of();
+        String params = String.join(",", Collections.nCopies(eventIds.size(), "?"));
+        return access.execute(sql -> sql.query("SELECT event_id, topic, payload_key, status, retry_count FROM "
+                + table + " WHERE event_id IN (" + params + ")", row -> new OutboxDelivery(
+                row.getString(1), row.getString(2), row.getString(3), OutboxMessageStatus.valueOf(row.getString(4)),
+                row.getInt(5)), eventIds.toArray()));
+    }
+
+    @Override
+    public void markAsPublished(String eventId, @Nullable String claimToken) {
+        if (claimToken == null || claimToken.isBlank()) return;
+        Instant now = Instant.now();
+        access.execute(sql -> sql.write("""
+                UPDATE %s SET status = 'PUBLISHED', last_attempt_at = ?, updated_at = ?,
+                    claimed_at = NULL, claimed_by = NULL, claim_token = NULL
+                 WHERE event_id = ? AND status = 'DISPATCHING' AND claim_token = ?
+                """.formatted(table), now, now, eventId, claimToken));
+    }
+
+    @Override
+    public void markAsFailed(String eventId, @Nullable String claimToken, @Nullable String errorMessage,
+                             int maxRetries, BackoffStrategy backoff) {
+        if (claimToken == null || claimToken.isBlank()) return;
+        access.execute(sql -> {
+            var rows = sql.query("SELECT * FROM " + table
+                    + " WHERE event_id = ? AND status = 'DISPATCHING' AND claim_token = ?",
+                    JdbcOutboxMessageStore::read, eventId, claimToken);
+            if (rows.isEmpty()) return 0;
+            var entry = rows.getFirst();
+            entry.markFailed(errorMessage, maxRetries, backoff);
+            return sql.write("""
+                    UPDATE %s SET status = ?, retry_count = ?, error_message = ?, last_attempt_at = ?,
+                        next_retry_at = ?, updated_at = ?, claimed_at = NULL, claimed_by = NULL, claim_token = NULL
+                     WHERE event_id = ? AND status = 'DISPATCHING' AND claim_token = ?
+                    """.formatted(table), entry.getStatus(), entry.getRetryCount(), entry.getErrorMessage(),
+                    entry.getLastAttemptAt(), entry.getNextRetryAt(), entry.getUpdatedAt(), eventId, claimToken);
+        });
+    }
+
+    @Override
+    public void reactivate(String eventId) {
+        access.execute(sql -> {
+            var rows = sql.query("SELECT * FROM " + table + " WHERE event_id = ?", JdbcOutboxMessageStore::read, eventId);
+            if (rows.isEmpty()) return 0;
+            var entry = rows.getFirst();
+            var previous = entry.getUpdatedAt();
+            entry.reactivate();
+            return sql.write("""
+                    UPDATE %s SET status = 'PENDING', retry_count = 0, next_retry_at = ?, error_message = NULL,
+                        updated_at = ?, claimed_at = NULL, claimed_by = NULL, claim_token = NULL
+                     WHERE event_id = ? AND status = 'DEAD_LETTERED' AND updated_at = ?
+                    """.formatted(table), entry.getNextRetryAt(), entry.getUpdatedAt(), eventId, previous);
+        });
+    }
+
+    @Override
+    public List<OutboxMessage> claimDispatchable(int limit, String claimerId) {
+        if (limit <= 0) throw new IllegalArgumentException("limit must be positive: " + limit);
+        if (claimerId == null || claimerId.isBlank()) throw new IllegalArgumentException("claimerId must not be blank");
+        return access.execute(sql -> {
+            var claimed = new ArrayList<OutboxMessage>();
+            String token = UUID.randomUUID().toString();
+            Instant now = Instant.now();
+            String select = "SELECT * FROM " + table + " WHERE status IN ('PENDING', 'FAILED')" + DUE;
+            String order = " ORDER BY occurred_at, event_id" + sql.dialect().limit();
+            OutboxMessage last = null;
+            while (claimed.size() < limit) {
+                int remaining = limit - claimed.size();
+                // Always advance past lost CAS races, even under repeatable-read snapshots.
+                var page = last == null
+                        ? sql.query(select + order, JdbcOutboxMessageStore::read, now, remaining)
+                        : sql.query(select + " AND (occurred_at > ? OR (occurred_at = ? AND event_id > ?))" + order,
+                                JdbcOutboxMessageStore::read, now, last.getOccurredAt(), last.getOccurredAt(),
+                                last.getEventId(), remaining);
+                for (var entry : page) {
+                    int updated = sql.write("UPDATE " + table
+                            + " SET status = 'DISPATCHING', claimed_at = ?, claimed_by = ?, claim_token = ?"
+                            + " WHERE event_id = ? AND status = ?" + DUE,
+                            now, claimerId, token, entry.getEventId(), entry.getStatus(), now);
+                    if (updated == 1) {
+                        entry.setStatus(OutboxMessageStatus.DISPATCHING);
+                        entry.setClaimedAt(now);
+                        entry.setClaimedBy(claimerId);
+                        entry.setClaimToken(token);
+                        claimed.add(entry);
+                    }
+                    last = entry;
+                }
+                if (page.size() < remaining) break;
+            }
+            return claimed;
+        });
+    }
+
+    @Override
+    public int recoverStuckDispatching(Instant cutoff) {
+        if (cutoff == null) throw new IllegalArgumentException("cutoff must not be null");
+        return access.execute(sql -> sql.write("""
+                UPDATE %s SET status = 'PENDING', claimed_at = NULL, claimed_by = NULL, claim_token = NULL
+                 WHERE status = 'DISPATCHING' AND claimed_at < ?
+                """.formatted(table), cutoff));
+    }
+
+    @Override
+    public int deleteByStatusAndOccurredAtBefore(OutboxMessageStatus status, Instant cutoff, int batchSize) {
+        if (status == null) throw new IllegalArgumentException("status must not be null");
+        if (status != OutboxMessageStatus.PUBLISHED && status != OutboxMessageStatus.DEAD_LETTERED) {
+            throw new IllegalArgumentException("status must be terminal: " + status);
+        }
+        if (cutoff == null) throw new IllegalArgumentException("cutoff must not be null");
+        if (batchSize <= 0) throw new IllegalArgumentException("batchSize must be positive: " + batchSize);
+        return access.execute(sql -> {
+            int total = 0;
+            String filter = " WHERE status = ? AND occurred_at < ?";
+            String select = "SELECT event_id FROM " + table + filter;
+            String order = " ORDER BY event_id" + sql.dialect().limit();
+            String after = null;
+            while (true) {
+                var ids = after == null
+                        ? sql.query(select + order, row -> row.getString(1), status, cutoff, batchSize)
+                        : sql.query(select + " AND event_id > ?" + order, row -> row.getString(1),
+                                status, cutoff, after, batchSize);
+                if (ids.isEmpty()) return total;
+                String params = String.join(",", Collections.nCopies(ids.size(), "?"));
+                var args = new ArrayList<Object>(List.of(status, cutoff));
+                args.addAll(ids);
+                total += sql.write("DELETE FROM " + table + filter + " AND event_id IN (" + params + ")", args.toArray());
+                if (ids.size() < batchSize) return total;
+                after = ids.getLast();
+            }
+        });
+    }
+}

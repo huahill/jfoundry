@@ -1,6 +1,5 @@
 package io.huahill.jfoundry.infrastructure.inbox.mybatis;
 
-import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -11,8 +10,7 @@ import javax.sql.DataSource;
 
 @SpringBootConfiguration
 @EnableAutoConfiguration
-@MapperScan(basePackages = "io.huahill.jfoundry.infrastructure.inbox.mybatis")
-class InboxPersistenceTestConfig {
+public class InboxPersistenceTestConfig {
 
     @Bean
     DataSource dataSource() {
@@ -23,8 +21,4 @@ class InboxPersistenceTestConfig {
                 .build();
     }
 
-    @Bean
-    MybatisPlusInboxMessageStore mybatisPlusInboxMessageStore(InboxMessageMapper mapper) {
-        return new MybatisPlusInboxMessageStore(mapper);
-    }
 }

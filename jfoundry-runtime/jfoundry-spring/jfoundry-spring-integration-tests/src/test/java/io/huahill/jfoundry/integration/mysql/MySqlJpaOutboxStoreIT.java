@@ -2,7 +2,7 @@ package io.huahill.jfoundry.integration.mysql;
 
 import io.huahill.jfoundry.application.outbox.OutboxMessage;
 import io.huahill.jfoundry.application.outbox.OutboxMessageStatus;
-import io.huahill.jfoundry.infrastructure.outbox.jpa.JpaOutboxMessageStore;
+import io.huahill.jfoundry.infrastructure.outbox.jdbc.JdbcOutboxMessageStore;
 import io.huahill.jfoundry.integration.support.JpaOutboxInboxDatabaseConfig;
 import io.huahill.jfoundry.integration.support.OutboxMessages;
 import io.huahill.jfoundry.integration.support.SqlScripts;
@@ -50,7 +50,7 @@ class MySqlJpaOutboxStoreIT {
             .withCommand("--max_allowed_packet=16M", "--innodb_lock_wait_timeout=1");
 
     @Autowired
-    private JpaOutboxMessageStore store;
+    private JdbcOutboxMessageStore store;
 
     @Autowired
     private TransactionTemplate transactions;

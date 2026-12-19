@@ -1,10 +1,11 @@
 package io.huahill.jfoundry.infrastructure.workflow.helidon;
 
+import io.huahill.jfoundry.infrastructure.persistence.jpa.JpaConnectionAccess;
+import io.huahill.jfoundry.infrastructure.workflow.jdbc.JdbcWorkflowStore;
 import io.huahill.jfoundry.application.event.DomainEventDispatchCoordinator;
 import io.huahill.jfoundry.application.event.DefaultDomainEventDispatchCoordinator;
 import io.huahill.jfoundry.application.transaction.TransactionRunner;
 import io.huahill.jfoundry.application.workflow.*;
-import io.huahill.jfoundry.infrastructure.workflow.jpa.JpaWorkflowStore;
 import jakarta.enterprise.context.Dependent;
 import jakarta.enterprise.inject.Disposes;
 import jakarta.enterprise.inject.Instance;
@@ -30,7 +31,8 @@ public class HelidonJpaWorkflowProducer {
     @Singleton
     WorkflowStore workflowStore(Config config) {
         // The Helidon JTA wrapper does not implement the JPA 3.2 connection callback.
-        return new JpaWorkflowStore(() -> (EntityManager) manager.getDelegate(), config.getOptionalValue("jfoundry.workflow.table-prefix", String.class)
+        return new JdbcWorkflowStore(new JpaConnectionAccess(() -> (EntityManager) manager.getDelegate()),
+                config.getOptionalValue("jfoundry.workflow.table-prefix", String.class)
                 .orElse("jfoundry_"));
     }
 

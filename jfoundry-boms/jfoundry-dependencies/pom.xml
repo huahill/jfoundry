@@ -65,17 +65,12 @@
       </dependency>
       <dependency>
         <groupId>io.github.huahill</groupId>
-        <artifactId>jfoundry-workflow-mybatis-plus</artifactId>
+        <artifactId>jfoundry-workflow-jdbc</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>
         <groupId>io.github.huahill</groupId>
-        <artifactId>jfoundry-workflow-jpa</artifactId>
-        <version>${project.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>io.github.huahill</groupId>
-        <artifactId>jfoundry-workflow-relational</artifactId>
+        <artifactId>jfoundry-jdbc</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>
@@ -172,12 +167,7 @@
       </dependency>
       <dependency>
         <groupId>io.github.huahill</groupId>
-        <artifactId>jfoundry-inbox-mybatis-plus</artifactId>
-        <version>${project.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>io.github.huahill</groupId>
-        <artifactId>jfoundry-inbox-jpa</artifactId>
+        <artifactId>jfoundry-inbox-jdbc</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>
@@ -187,12 +177,7 @@
       </dependency>
       <dependency>
         <groupId>io.github.huahill</groupId>
-        <artifactId>jfoundry-outbox-mybatis-plus</artifactId>
-        <version>${project.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>io.github.huahill</groupId>
-        <artifactId>jfoundry-outbox-jpa</artifactId>
+        <artifactId>jfoundry-outbox-jdbc</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

@@ -1,5 +1,3 @@
 io.huahill.jfoundry.autoconfigure.outbox.OutboxTemplateAutoConfiguration
-io.huahill.jfoundry.autoconfigure.outbox.persistence.OutboxMybatisPlusAutoConfiguration
-io.huahill.jfoundry.autoconfigure.outbox.persistence.OutboxJpaEntityScanAutoConfiguration
-io.huahill.jfoundry.autoconfigure.outbox.persistence.OutboxJpaAutoConfiguration
+io.huahill.jfoundry.autoconfigure.outbox.persistence.OutboxJdbcAutoConfiguration
 io.huahill.jfoundry.autoconfigure.outbox.dispatcher.OutboxDispatcherAutoConfiguration

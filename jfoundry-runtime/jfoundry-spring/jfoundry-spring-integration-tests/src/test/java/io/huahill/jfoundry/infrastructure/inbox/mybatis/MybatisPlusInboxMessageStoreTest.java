@@ -1,6 +1,6 @@
 package io.huahill.jfoundry.infrastructure.inbox.mybatis;
 
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import io.huahill.jfoundry.infrastructure.inbox.jdbc.JdbcInboxMessageStore;
 import io.huahill.jfoundry.application.inbox.InboxClaim;
 import io.huahill.jfoundry.application.inbox.InboxClaimResult;
 import io.huahill.jfoundry.application.inbox.InboxClaimSource;
@@ -20,10 +20,10 @@ class MybatisPlusInboxMessageStoreTest {
 
     private static final Duration LEASE = Duration.ofMinutes(5);
 
-    @Autowired private MybatisPlusInboxMessageStore store;
-    @Autowired private InboxMessageMapper mapper;
+    @Autowired private JdbcInboxMessageStore store;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
-    @BeforeEach void cleanDb() { mapper.delete(null); }
+    @BeforeEach void cleanDb() { jdbc.update("DELETE FROM jfoundry_inbox_message"); }
 
     @Test
     void freshClaimCanBeCompletedOnlyByItsToken() {
@@ -58,8 +58,7 @@ class MybatisPlusInboxMessageStoreTest {
         InboxClaim retry = store.claim("evt-1", "projection", now.plusSeconds(1), LEASE);
 
         assertThat(retry.source()).isEqualTo(InboxClaimSource.FAILED_RETRY);
-        assertThat(mapper.selectOne(Wrappers.lambdaQuery(InboxMessageData.class)
-                .eq(InboxMessageData::getMessageId, "evt-1")).getStatus())
+        assertThat(jdbc.queryForObject("SELECT status FROM jfoundry_inbox_message WHERE message_id = ?", String.class, "evt-1"))
                 .isEqualTo(InboxMessageStatus.PROCESSING.name());
     }
 }

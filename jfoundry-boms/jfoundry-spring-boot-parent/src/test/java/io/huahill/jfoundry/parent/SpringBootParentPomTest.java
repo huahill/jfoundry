@@ -383,14 +383,25 @@ class SpringBootParentPomTest {
         assertThat(dependency(persistence, "com.baomidou", "mybatis-plus-spring-boot4-starter"))
                 .satisfies(it -> assertThat(childText(it, "scope")).isEqualTo("test"));
 
-        for (Document document : List.of(inbox, outbox)) {
+        Document workflow = document(autoconfigure.resolve("jfoundry-workflow-spring-boot-autoconfigure/pom.xml"));
+        Document jdbc = document(autoconfigure.resolve("jfoundry-jdbc-spring-boot-support/pom.xml"));
+        for (Document document : List.of(inbox, outbox, workflow, jdbc)) {
             assertThat(dependency(document, "org.mybatis", "mybatis-spring")).isNull();
-            assertThat(dependency(document, "com.baomidou", "mybatis-plus-spring-boot4-starter"))
-                    .satisfies(it -> {
-                        assertThat(childText(it, "scope")).isEqualTo("provided");
-                        assertThat(childText(it, "optional")).isEqualTo("true");
-                    });
         }
+        for (Document document : List.of(inbox, outbox, workflow)) {
+            assertThat(dependency(document, "io.github.huahill", "jfoundry-jdbc-spring-boot-support")).isNotNull();
+            assertThat(dependency(document, "org.springframework", "spring-orm")).isNull();
+        }
+        for (Document document : List.of(inbox, workflow)) {
+            assertThat(dependency(document, "com.baomidou", "mybatis-plus-spring-boot4-starter")).isNull();
+        }
+        assertThat(dependency(outbox, "com.baomidou", "mybatis-plus-spring-boot4-starter"))
+                .satisfies(it -> assertThat(childText(it, "scope")).isEqualTo("test"));
+        assertThat(dependency(jdbc, "com.baomidou", "mybatis-plus-spring-boot4-starter"))
+                .isNotNull().satisfies(it -> {
+                    assertThat(childText(it, "scope")).isEqualTo("provided");
+                    assertThat(childText(it, "optional")).isEqualTo("true");
+                });
     }
 
     @Test

@@ -71,7 +71,7 @@ Recovery 将卡住的 `DISPATCHING` 消息恢复为 `PENDING`。Cleanup 只删�
 
 `OutboxTemplate.append(...)` 加入业务事务，不会自行开启独立事务。业务数据与 Outbox 存储通常选择相同的持久化技术，并确保两次写入加入同一个本地事务。
 
-Spring Boot 运行时的派发使用三个独立的短数据库事务：领取记录、在数据库事务外发送每条已领取的消息载荷、再记录发送结果。恢复和每个清理批次也在独立事务中执行。JPA 和 MyBatis-Plus 存储均遵循这一语义。
+Spring Boot 运行时的派发使用三个独立的短数据库事务：领取记录、在数据库事务外发送每条已领取的消息载荷、再记录发送结果。恢复和每个清理批次也在独立事务中执行。JPA 和 MyBatis-Plus 适配器共用遵循上述语义的 JDBC 存储。
 
 `InboxTemplate` 先在新事务中领取消息。处理器与 `PROCESSED` 状态迁移在第二个独立事务中执行。处理器失败时，该事务回滚，新的事务会记录 `FAILED`，然后重新抛出原始异常。只有存在 `TransactionRunner` 时，Boot 才会创建具备该语义的模板。直接使用 `new InboxTemplate(store)` 属于手工运行时 API，调用方必须为存储提供所需的事务边界。
 
@@ -94,7 +94,7 @@ jfoundry/sql/inbox/common/create_inbox_message.sql
 | 需求 | 指南 |
 |------|------|
 | MyBatis-Plus Outbox 和 Inbox 存储 | [MyBatis-Plus](../persistence/mybatis-plus.md) |
-| JPA Outbox 和 Inbox 存储，包括数据库相关的 Inbox 领取策略 | [JPA](../persistence/jpa.md) |
+| 通过 JPA 连接使用 Outbox 和 Inbox 存储 | [JPA](../persistence/jpa.md) |
 | Quarkus Outbox 运行时与 Kafka 投递，以及可选的领域事件 Outbox 组合 | [Quarkus](../runtimes/quarkus.md) |
 | Helidon MP Outbox 运行时与 Kafka 或 RabbitMQ 投递，以及可选的领域事件 Outbox 组合 | [Helidon MP](../runtimes/helidon.md) |
 | Spring Boot 能力装配和派发器配置 | [Spring Boot](../runtimes/spring-boot.md) |
@@ -110,3 +110,9 @@ jfoundry/sql/inbox/common/create_inbox_message.sql
 在事务中调用 `deliveries(eventIds)` 批量读取投递证据，核对事件标识、主题和载荷键。
 结果缺项表示查不到记录，查询抛错表示本次读取失败，两者均不能作为投递失败的依据。
 业务系统负责决定如何处理 `DEAD_LETTERED`，消费端仍需保证幂等。另见[工作流](workflow.md)。
+
+## 框架表与数据库支持
+
+框架表通过 JDBC 访问。Workflow、Inbox、Outbox 分别使用 `jfoundry-workflow-jdbc`、`jfoundry-inbox-jdbc`、`jfoundry-outbox-jdbc`。运行时通过 `JdbcConnectionAccess` 提供业务事务使用的连接。应用负责迁移建表，框架不会自动建表。生产数据库支持 MySQL 和 PostgreSQL，H2 用于本地测试。首次访问其他数据库产品时会拒绝执行，增加支持需要补齐建表模板、分页、行锁、原子领取和真实数据库事务测试。
+
+从旧版升级时保留运行时启动器和表结构。直接使用旧存储构件的应用应切换到对应的 JDBC 构件，移除框架实体扫描、Mapper 注册和自定义 JPA 领取策略。自定义存储通过应用层存储接口提供。业务分页需要自行引入分页插件。

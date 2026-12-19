@@ -211,11 +211,7 @@ Add `jfoundry-outbox-jpa-quarkus-runtime` alongside Quarkus Hibernate ORM:
 </dependency>
 ```
 
-The capability registers `JpaOutboxMessageEntity` with the default persistence unit and provides a
-default CDI `OutboxMessageStore` backed by `JpaOutboxMessageStore`. An application can replace that
-store by declaring its own CDI `OutboxMessageStore` bean. As with every jfoundry SQL template, the
-application remains responsible for managing the `jfoundry_outbox_event` table through its migration
-process.
+The default CDI bean `JdbcOutboxMessageStore` uses the JPA transaction connection. Applications can provide a custom `OutboxMessageStore`.
 
 This capability assembles persistence only. Add the explicit Outbox runtime assembly described
 below for dispatching, payload serialization, or automatic domain-event externalization.
@@ -351,13 +347,8 @@ Quarkus Hibernate ORM:
 </dependency>
 ```
 
-The capability registers `JpaInboxMessageEntity` with the default persistence unit. It provides
-default CDI beans for `JpaInboxClaimStrategy`, `InboxMessageStore`, and `InboxTemplate`; the store
-uses `JpaInboxMessageStore`, and the template uses the runtime's `TransactionRunner` for its claim,
-processing, and failure boundaries. The built-in claim strategy is selected from the datasource
-product and supports PostgreSQL and MySQL only. For another database, declare a CDI
-`JpaInboxClaimStrategy` bean. An application may also replace `InboxMessageStore` or
-`InboxTemplate` with its own CDI bean.
+The default CDI bean `JdbcInboxMessageStore` uses the JPA transaction connection. Applications can provide a custom `InboxMessageStore`.
+The default `InboxTemplate` uses `TransactionRunner` for claim, processing and failure transactions.
 
 The application remains responsible for copying the Inbox SQL template into its migration process
 and maintaining the `jfoundry_inbox_message` table. This capability assembles persistence only. It

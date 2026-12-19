@@ -1,4 +1,2 @@
-io.huahill.jfoundry.autoconfigure.inbox.InboxMybatisPlusAutoConfiguration
-io.huahill.jfoundry.autoconfigure.inbox.InboxJpaEntityScanAutoConfiguration
-io.huahill.jfoundry.autoconfigure.inbox.InboxJpaAutoConfiguration
+io.huahill.jfoundry.autoconfigure.inbox.InboxJdbcAutoConfiguration
 io.huahill.jfoundry.autoconfigure.inbox.InboxAutoConfiguration

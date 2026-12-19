@@ -22,14 +22,14 @@ class InboxJpaStarterDependencyTest {
 
         assertCompileNonOptional(dependencies,
                 "jfoundry-inbox-spring-boot-starter",
-                "jfoundry-inbox-jpa",
+                "jfoundry-inbox-jdbc",
                 "spring-boot-starter-data-jpa");
     }
 
     @Test
     void businessJpaStarterDoesNotIncludeReliableMessagingStores() throws Exception {
         assertThat(dependencyDeclarations(Path.of("..", "jfoundry-persistence-jpa-spring-boot-starter", "pom.xml")))
-                .doesNotContainKeys("jfoundry-outbox-jpa", "jfoundry-inbox-jpa");
+                .doesNotContainKeys("jfoundry-outbox-jdbc", "jfoundry-inbox-jdbc");
     }
 
     private void assertCompileNonOptional(Map<String, DependencyDeclaration> dependencies, String... artifactIds) {

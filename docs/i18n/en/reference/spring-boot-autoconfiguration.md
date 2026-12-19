@@ -20,11 +20,11 @@ technology-specific setup, use the [implementation guides](../runtimes/spring-bo
 | `jfoundry-messaging-rocketmq-spring-boot-starter` | RocketMQ `MessageSender` adapter | Outbox store |
 | `jfoundry-outbox-spring-boot-starter` | Generic Outbox core, `OutboxTemplate`, and the JDK dispatch worker | Domain Event, Outbox table store |
 | `jfoundry-domain-event-outbox-spring-boot-starter` | Domain Event, generic Outbox, persistence bridge, and Domain Event-to-Outbox auto-configuration | — |
-| `jfoundry-outbox-jpa-spring-boot-starter` | Outbox capability plus the JPA `OutboxMessageStore` adapter | Database migration execution |
-| `jfoundry-outbox-mybatis-plus-spring-boot-starter` | Outbox capability plus the MyBatis-Plus `OutboxMessageStore` adapter | Database migration execution |
+| `jfoundry-outbox-jpa-spring-boot-starter` | Outbox capability plus the JDBC store on the JPA connection | Database migration execution |
+| `jfoundry-outbox-mybatis-plus-spring-boot-starter` | Outbox capability plus the JDBC store on the MyBatis-Plus connection | Database migration execution |
 | `jfoundry-inbox-spring-boot-starter` | Inbox core and `InboxTemplate` | Inbox table store |
-| `jfoundry-inbox-jpa-spring-boot-starter` | JPA `InboxMessageStore` adapter and supported-database claim strategy | Database migration execution, claim support for database products other than PostgreSQL and MySQL |
-| `jfoundry-inbox-mybatis-plus-spring-boot-starter` | MyBatis-Plus `InboxMessageStore` adapter | Database migration execution |
+| `jfoundry-inbox-jpa-spring-boot-starter` | JDBC Inbox store on the JPA connection | Database migration execution, claim support for database products other than PostgreSQL and MySQL |
+| `jfoundry-inbox-mybatis-plus-spring-boot-starter` | JDBC Inbox store on the MyBatis-Plus connection | Database migration execution |
 | `jfoundry-persistence-jpa-spring-boot-starter` | jfoundry JPA adapter for one managed entity graph per aggregate, shared Spring transaction persistence context, Spring Boot JPA runtime | Detached aggregate merge, manual multi-table or multi-graph synchronization algorithms, Outbox and Inbox stores |
 | `jfoundry-persistence-mybatis-plus-spring-boot-starter` | Business MyBatis-Plus persistence entry point: base auto-configuration, shared persistence runtime support, the MyBatis-Plus Boot starter, and the default technical audit handler | Outbox/Inbox stores |
 | `jfoundry-webmvc-spring-boot-starter` | Web MVC `ProblemDetail` exception handling and disabled-by-default inbound Servlet HTTP logging | Messaging, Outbox, Inbox, outbound `RestClient` support |
@@ -35,7 +35,7 @@ technology-specific setup, use the [implementation guides](../runtimes/spring-bo
 |----------|---------|--------|
 | `jfoundry.lock.annotation.enabled` | `true` | Enables `@DistributedLock` advisor when a `DistributedLockClient` bean exists. |
 | `jfoundry.domain.event.dispatch.outbox.enabled` | `false` | Enables Outbox-backed domain event dispatch when a `DomainEventOutboxRecorder` bean exists. |
-| `jfoundry.outbox.table-name` | `jfoundry_outbox_event` | Rewrites the MyBatis-Plus Outbox physical table name. Applications must create the table. |
+| `jfoundry.outbox.table-name` | `jfoundry_outbox_event` | Physical JDBC table name. Applications create this table. |
 | `jfoundry.web.rest-client.logging.level` | `NONE` | Selects `NONE`, `BASIC`, `HEADERS`, or `FULL` logging for Spring Boot-managed outbound `RestClient.Builder` instances. |
 | `jfoundry.web.rest-client.logging.format` | `HUMAN` | Selects `HUMAN` Feign-style `-->` / `<--` lines with bodies on one line and `END HTTP` closers, or `INLINE` one-line `key=value` events, for outbound `RestClient` logs. |
 | `jfoundry.web.rest-client.logging.included-headers` | `accept`, `authorization`, `content-type`, `content-length`, `location`, `x-request-id` | Header names included in outbound `RestClient` logs at `HEADERS` or `FULL`. A configured list replaces the default. Use `*` to include every header after redaction. |
@@ -78,11 +78,12 @@ bean into the default recorder. Applications normally provide these mappings wit
 | `KafkaMessageSenderAutoConfiguration` | `SpringKafkaMessageSender` | `KafkaOperations` class and bean exist; no existing `MessageSender`. |
 | `RabbitMessageSenderAutoConfiguration` | `SpringRabbitMessageSender` | `RabbitTemplate` class and `RabbitOperations` bean exist; no existing `MessageSender`. |
 | `RocketMessageSenderAutoConfiguration` | `SpringRocketMessageSender` | RocketMQ producer class and `MQProducer` bean exist; no existing `MessageSender`. |
-| `OutboxMybatisPlusAutoConfiguration` | Outbox table-name customizer, `MybatisPlusInterceptor`, `OutboxMessageStore` | MyBatis-Plus and Outbox store adapter classes are present. SQL templates are not run automatically. |
-| `OutboxJpaAutoConfiguration` | JPA `OutboxMessageStore` | `EntityManagerFactory` and the JPA Outbox adapter are present; no user-defined `OutboxMessageStore` exists. |
+| `MybatisPlusConnectionAutoConfiguration` | `JdbcConnectionAccess` | A single candidate `SqlSessionFactory` and the adapter are present. |
+| `JpaConnectionAutoConfiguration` | `JdbcConnectionAccess` | A single candidate `EntityManagerFactory` and the adapter are present, with no existing connection access. |
+| `OutboxJdbcAutoConfiguration` | `JdbcOutboxMessageStore` | JDBC store artifact and connection access are available, with no user store. |
+| `InboxJdbcAutoConfiguration` | `JdbcInboxMessageStore` | JDBC store artifact and connection access are available, with no user store. |
+| `WorkflowJdbcAutoConfiguration` | `JdbcWorkflowStore` | JDBC store artifact and connection access are available, with no user store. |
 | `OutboxDispatcherAutoConfiguration` | `BackoffStrategy`, `OutboxDispatcher`, `DefaultOutboxMaintenance`, `JdkOutboxWorker` | An Outbox store, message sender, and `TransactionRunner` exist. The worker starts unless `jfoundry.outbox.dispatcher.enabled=false`. |
-| `InboxMybatisPlusAutoConfiguration` | MyBatis-Plus `InboxMessageStore` | `SqlSessionFactory`, mapper scanning, and Inbox store adapter are present; no existing store. |
-| `InboxJpaAutoConfiguration` | `JpaInboxClaimStrategy`, JPA `InboxMessageStore` | `EntityManagerFactory` and the JPA Inbox adapter are present. A user `InboxMessageStore` or `JpaInboxClaimStrategy` takes precedence; built-in claim strategies support only PostgreSQL and MySQL, and an unknown database product fails fast unless the application supplies a strategy. |
 | `InboxAutoConfiguration` | `InboxTemplate` | `InboxTemplate` is on the classpath and `InboxMessageStore` plus `TransactionRunner` beans exist. |
 | `WebMvcProblemDetailAutoConfiguration` | `ProblemDetailsExceptionHandler` | Servlet Web MVC application and handler class are present; no existing JFoundry handler. It runs before Spring Boot Web MVC auto-configuration, causing Boot's generic problem-details handler to back off. |
 | `WebMvcHttpLoggingAutoConfiguration` | `FilterRegistrationBean<HttpLoggingFilter>`, `JfoundryWebMvcProperties` | Servlet application and Filter APIs are present; no application `HttpLoggingFilter` or matching registration exists. `NONE` creates a disabled registration; enabled levels cover request, async, and error dispatches at `HIGHEST_PRECEDENCE + 20`. Health and application-configured paths are skipped before logging state or body capture is created. |
