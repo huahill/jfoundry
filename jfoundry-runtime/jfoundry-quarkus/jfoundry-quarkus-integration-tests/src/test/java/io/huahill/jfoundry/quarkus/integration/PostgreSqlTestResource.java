@@ -13,6 +13,17 @@ public final class PostgreSqlTestResource implements QuarkusTestResourceLifecycl
     @Override
     public Map<String, String> start() {
         database.start();
+        try (var in = getClass().getResourceAsStream("/jfoundry/sql/workflow/postgresql/create_workflow.sql");
+             var connection = java.sql.DriverManager.getConnection(database.getJdbcUrl(),
+                     database.getUsername(), database.getPassword());
+             var command = connection.createStatement()) {
+            for (var sql : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).split(";")) {
+                if (!sql.isBlank()) command.execute(sql);
+            }
+        } catch (java.io.IOException | java.sql.SQLException failure) {
+            database.stop();
+            throw new IllegalStateException(failure);
+        }
         return Map.of(
                 "quarkus.datasource.jdbc.url", database.getJdbcUrl(),
                 "quarkus.datasource.username", database.getUsername(),

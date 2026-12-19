@@ -25,6 +25,17 @@ public final class WorkflowRuntime implements AutoCloseable {
             Thread.ofPlatform().daemon().name("workflow-renew-", 0).factory());
     private volatile boolean closed;
     private boolean started;
+    private boolean queued;
+
+    /// Coalesce notifications. The scheduled scan remains the fallback after missed notifications.
+    public synchronized void wakeUp() {
+        if (!started || closed || queued) return;
+        queued = true;
+        timer.execute(() -> {
+            synchronized (this) { queued = false; }
+            tick();
+        });
+    }
 
     public WorkflowRuntime(WorkflowEngine engine, String worker, int capacity, Consumer<RuntimeException> errors) {
         this(engine, worker, capacity, runnable -> Thread.startVirtualThread(runnable), errors);
@@ -93,10 +104,12 @@ public final class WorkflowRuntime implements AutoCloseable {
     }
 
     @Override
-    public synchronized void close() {
-        if (closed) return;
-        closed = true;
-        timer.shutdown();
+    public void close() {
+        synchronized (this) {
+            if (closed) return;
+            closed = true;
+            timer.shutdown();
+        }
         slots.acquireUninterruptibly(capacity);
         heartbeat.shutdown();
     }

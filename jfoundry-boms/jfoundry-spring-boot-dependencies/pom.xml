@@ -209,6 +209,11 @@
         <artifactId>jfoundry-inbox-spring-boot-autoconfigure</artifactId>
         <version>${project.version}</version>
       </dependency>
+      <dependency>
+        <groupId>io.github.huahill</groupId>
+        <artifactId>jfoundry-workflow-spring-boot-autoconfigure</artifactId>
+        <version>${project.version}</version>
+      </dependency>
 
       <dependency>
         <groupId>io.github.huahill</groupId>
@@ -305,16 +310,31 @@
         <artifactId>jfoundry-inbox-spring-boot-starter</artifactId>
         <version>${project.version}</version>
       </dependency>
+      <dependency>
+        <groupId>io.github.huahill</groupId>
+        <artifactId>jfoundry-workflow-spring-boot-starter</artifactId>
+        <version>${project.version}</version>
+      </dependency>
 
       <dependency>
         <groupId>io.github.huahill</groupId>
         <artifactId>jfoundry-inbox-mybatis-plus-spring-boot-starter</artifactId>
         <version>${project.version}</version>
       </dependency>
+      <dependency>
+        <groupId>io.github.huahill</groupId>
+        <artifactId>jfoundry-workflow-mybatis-plus-spring-boot-starter</artifactId>
+        <version>${project.version}</version>
+      </dependency>
 
       <dependency>
         <groupId>io.github.huahill</groupId>
         <artifactId>jfoundry-inbox-jpa-spring-boot-starter</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.github.huahill</groupId>
+        <artifactId>jfoundry-workflow-jpa-spring-boot-starter</artifactId>
         <version>${project.version}</version>
       </dependency>
 

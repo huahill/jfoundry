@@ -19,6 +19,7 @@
     <dependency><groupId>io.github.huahill</groupId><artifactId>jfoundry-domain-event-outbox-helidon</artifactId><scope>test</scope></dependency>
     <dependency><groupId>io.github.huahill</groupId><artifactId>jfoundry-domain-event-persistence-bridge-helidon</artifactId><scope>test</scope></dependency>
     <dependency><groupId>io.github.huahill</groupId><artifactId>jfoundry-inbox-jpa-helidon</artifactId><scope>test</scope></dependency>
+    <dependency><groupId>io.github.huahill</groupId><artifactId>jfoundry-workflow-jpa-helidon</artifactId><scope>test</scope></dependency>
     <dependency><groupId>io.github.huahill</groupId><artifactId>jfoundry-messaging-kafka-helidon</artifactId><scope>test</scope></dependency>
     <dependency><groupId>io.github.huahill</groupId><artifactId>jfoundry-messaging-rabbitmq-helidon</artifactId><scope>test</scope></dependency>
     <dependency><groupId>io.github.huahill</groupId><artifactId>jfoundry-outbox-helidon</artifactId><scope>test</scope></dependency>

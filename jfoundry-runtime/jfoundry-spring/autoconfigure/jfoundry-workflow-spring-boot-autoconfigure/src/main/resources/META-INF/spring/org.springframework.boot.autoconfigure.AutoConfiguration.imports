@@ -1,0 +1,3 @@
+io.huahill.jfoundry.autoconfigure.workflow.WorkflowMybatisPlusAutoConfiguration
+io.huahill.jfoundry.autoconfigure.workflow.WorkflowJpaAutoConfiguration
+io.huahill.jfoundry.autoconfigure.workflow.WorkflowAutoConfiguration

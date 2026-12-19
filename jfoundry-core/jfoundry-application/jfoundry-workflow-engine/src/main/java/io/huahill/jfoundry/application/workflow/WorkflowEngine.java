@@ -235,7 +235,12 @@ public final class WorkflowEngine {
                     if (!(result instanceof TaskResult.Success)) {
                         throw new BusinessFailure(TaskResult.failure("LOCAL_REQUIRES_SYNCHRONOUS_RESULT"));
                     }
-                    settle(claim, result);
+                    try {
+                        settle(claim, result);
+                    } catch (RuntimeException failure) {
+                        // The callback has not returned, so this is a rollback, not an ambiguous commit.
+                        throw new BusinessFailure(TaskResult.failure("LOCAL_SETTLEMENT_FAILED"), failure);
+                    }
                 });
             } catch (BusinessFailure failure) {
                 transactions.run(SHORT, () -> settle(claim, failure.result));

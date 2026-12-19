@@ -35,6 +35,7 @@ class NativeJpaOutboxIT {
         Process application = new ProcessBuilder(APPLICATION.toString(),
                 "--spring.profiles.active=native-jpa",
                 "--server.port=" + port,
+                "--verify.workflow",
                 "--spring.datasource.url=" + postgresql.getJdbcUrl(),
                 "--spring.datasource.username=" + postgresql.getUsername(),
                 "--spring.datasource.password=" + postgresql.getPassword())
@@ -43,6 +44,15 @@ class NativeJpaOutboxIT {
             awaitReady(consumer.process(), port);
             NativeJpaOutboxAssertions.verify(port, postgresql.getJdbcUrl(),
                     postgresql.getUsername(), postgresql.getPassword());
+            try (var db = java.sql.DriverManager.getConnection(postgresql.getJdbcUrl(),
+                    postgresql.getUsername(), postgresql.getPassword());
+                 var statement = db.createStatement();
+                 var rows = statement.executeQuery("select workflow_status, context_json from jfoundry_workflow")) {
+                assertThat(rows.next()).isTrue();
+                assertThat(rows.getString(1)).isEqualTo("SUCCEEDED");
+                assertThat(rows.getString(2)).contains("tenant", "42");
+                assertThat(rows.next()).isFalse();
+            }
         }
     }
 

@@ -162,6 +162,33 @@ class WorkflowEngineTest {
         assertTrue(store.read(id).tasks().get("b").attempts().isEmpty());
     }
 
+    @Test
+    void vetoDuringLocalSettlementRollsBackBeforeRecordingFailure() {
+        var rollback = new AtomicBoolean();
+        store.rollback = () -> rollback.set(true);
+        var coordinator = new io.huahill.jfoundry.application.event.DefaultDomainEventDispatchCoordinator(List.of()) {
+            @Override
+            public void dispatchBeforeCommit(List<? extends org.jmolecules.event.types.DomainEvent> batch) {
+                for (var event : batch) {
+                    if (event instanceof WorkflowEvent fact && fact.kind() == WorkflowEvent.Kind.SUCCEEDED) {
+                        throw new IllegalStateException("veto");
+                    }
+                }
+            }
+        };
+        handlers.register("save", c -> TaskResult.success());
+        var tested = new WorkflowEngine(store, store, handlers, clock, Duration.ofMinutes(1),
+                new WorkflowEvents(coordinator, callback -> {}, () -> {}));
+        var local = new TaskPolicy(TaskTransactionMode.LOCAL, ReplayPolicy.FORBID_REPLAY,
+                1, Duration.ZERO, false, Duration.ZERO);
+        var id = tested.submit(new WorkflowDefinition("job", sequence("root",
+                task("a", "save").withPolicy(local)), 1));
+        tested.dispatch("pod");
+        assertTrue(rollback.get());
+        assertEquals(FAILED, store.read(id).workflow().status());
+        assertTrue(store.read(id).events().stream().noneMatch(event -> event.kind() == WorkflowEvent.Kind.SUCCEEDED));
+    }
+
     static class Memory implements WorkflowStore, TransactionRunner {
         Map<String, WorkflowSnapshot> data = new HashMap<>();
         boolean active;

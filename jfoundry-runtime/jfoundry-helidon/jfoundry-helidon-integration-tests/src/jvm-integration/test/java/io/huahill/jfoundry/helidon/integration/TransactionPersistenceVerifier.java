@@ -12,6 +12,13 @@ public class TransactionPersistenceVerifier {
 
     private final TransactionRunner transactionRunner;
 
+    @jakarta.enterprise.inject.Produces
+    static io.huahill.jfoundry.application.workflow.Handlers handlers() {
+        var registry = new io.huahill.jfoundry.application.workflow.Handlers();
+        registry.register("save", c -> io.huahill.jfoundry.application.workflow.TaskResult.success());
+        return registry;
+    }
+
     @PersistenceContext
     EntityManager entityManager;
 

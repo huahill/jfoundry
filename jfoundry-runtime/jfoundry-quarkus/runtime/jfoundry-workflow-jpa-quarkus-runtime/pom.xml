@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.1.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.1.0 https://maven.apache.org/xsd/maven-4.1.0.xsd">
+    <modelVersion>4.1.0</modelVersion>
+
+    <parent>
+        <relativePath>../../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>jfoundry-workflow-jpa-quarkus-runtime</artifactId>
+
+    <name>jfoundry-workflow-jpa-quarkus-runtime</name>
+    <description>Quarkus runtime assembly for the jfoundry JPA Workflow store.</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>io.github.huahill</groupId>
+            <artifactId>jfoundry-transaction-quarkus-runtime</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.huahill</groupId>
+            <artifactId>jfoundry-workflow-jpa</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.huahill</groupId>
+            <artifactId>jfoundry-persistence-jpa-quarkus-runtime</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.jmolecules</groupId>
+            <artifactId>jmolecules-onion-architecture</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-arc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-hibernate-orm</artifactId>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>io.quarkus</groupId>
+                <artifactId>quarkus-extension-maven-plugin</artifactId>
+                <version>${quarkus.version}</version>
+                <executions>
+                    <execution>
+                        <phase>compile</phase>
+                        <goals>
+                            <goal>extension-descriptor</goal>
+                        </goals>
+                        <configuration>
+                            <deployment>${project.groupId}:jfoundry-workflow-jpa-quarkus-deployment:${project.version}</deployment>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

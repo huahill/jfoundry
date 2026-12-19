@@ -12,8 +12,11 @@ public record WorkflowEvents(DomainEventDispatchCoordinator coordinator, Consume
         if (events.isEmpty()) return;
         coordinator.dispatchBeforeCommit(events);
         afterCommit.accept(() -> {
-            coordinator.dispatchAfterCommit(events);
-            wakeup.run();
+            try {
+                coordinator.dispatchAfterCommit(events);
+            } finally {
+                wakeup.run();
+            }
         });
     }
 }

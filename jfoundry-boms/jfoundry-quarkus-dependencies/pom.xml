@@ -214,10 +214,20 @@
         <artifactId>jfoundry-inbox-jpa-quarkus-runtime</artifactId>
         <version>${project.version}</version>
       </dependency>
+      <dependency>
+        <groupId>io.github.huahill</groupId>
+        <artifactId>jfoundry-workflow-jpa-quarkus-runtime</artifactId>
+        <version>${project.version}</version>
+      </dependency>
 
       <dependency>
         <groupId>io.github.huahill</groupId>
         <artifactId>jfoundry-inbox-jpa-quarkus-deployment</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.github.huahill</groupId>
+        <artifactId>jfoundry-workflow-jpa-quarkus-deployment</artifactId>
         <version>${project.version}</version>
       </dependency>
 
