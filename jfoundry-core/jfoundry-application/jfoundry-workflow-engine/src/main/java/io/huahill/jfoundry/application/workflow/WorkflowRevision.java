@@ -1,5 +1,7 @@
 package io.huahill.jfoundry.application.workflow;
 
+import org.jmolecules.event.types.DomainEvent;
+
 import io.huahill.jfoundry.domain.workflow.*;
 
 import java.time.Instant;
@@ -20,11 +22,13 @@ final class WorkflowRevision {
     final Map<String, Boolean> conditions;
     private final List<WorkflowEvent> history;
     private final int previousSize;
+    private final Map<String, Task> previousTasks;
 
     WorkflowRevision(WorkflowSnapshot snapshot) {
         workflow = snapshot.workflow();
         version = snapshot.version();
-        tasks = new LinkedHashMap<>(snapshot.tasks());
+        previousTasks = snapshot.tasks();
+        tasks = new LinkedHashMap<>(previousTasks);
         conditions = new LinkedHashMap<>(snapshot.conditions());
         history = new ArrayList<>(snapshot.events());
         previousSize = history.size();
@@ -45,7 +49,17 @@ final class WorkflowRevision {
         history.add(new WorkflowEvent(workflow.id(), history.size() + 1L, kind, now, workflow.round()));
     }
 
-    List<WorkflowEvent> changes() { return List.copyOf(history.subList(previousSize, history.size())); }
+    List<? extends DomainEvent> changes(Instant now) {
+        if (history.size() != previousSize) return List.copyOf(history.subList(previousSize, history.size()));
+        for (var entry : tasks.entrySet()) {
+            var before = previousTasks.get(entry.getKey());
+            var task = entry.getValue();
+            if (task.status() != before.status() || !task.reference().equals(before.reference())) {
+                return List.of(new WorkflowProgress(workflow.id(), now));
+            }
+        }
+        return List.of();
+    }
 
     void start(Instant now) {
         if (workflow.status() == WorkflowStatus.WAITING) {

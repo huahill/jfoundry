@@ -148,6 +148,14 @@ public record Task(String id, Step step, TaskStatus status, int attemptsInRound,
         return result(timeout ? TIMED_OUT : FAILED, now, UNKNOWN, timeout ? "TIMED_OUT" : "LEASE_EXPIRED", true);
     }
 
+    public Task reviseWait(String token, Instant now, String target, Instant until) {
+        if (status != WAITING_ASYNC || !latest().id().equals(token) || due(now) || !until.isAfter(now)) {
+            throw new IllegalStateException("Invalid wait revision");
+        }
+        return new Task(id, step, status, attemptsInRound, attempts, leaseUntil, until, checkpoint,
+                system, requireKey(target), cancellation);
+    }
+
     public Task signal(String token, TaskStatus outcome, Instant now, String detail) {
         if (status != WAITING_ASYNC || !latest().id().equals(token) || due(now)
                 || outcome != SUCCEEDED && outcome != FAILED && outcome != CANCELLED) {

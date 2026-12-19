@@ -38,9 +38,13 @@ public record Workflow(String id, WorkflowDefinition definition, WorkflowStatus 
     }
 
     public static Workflow submit(String id, WorkflowDefinition definition) {
+        return submit(id, definition, WorkflowContext.empty());
+    }
+
+    public static Workflow submit(String id, WorkflowDefinition definition, WorkflowContext initial) {
         var stages = new LinkedHashMap<String, Stage>();
         initialize(definition.root(), stages);
-        return new Workflow(id, definition, WAITING, stages, WorkflowContext.empty(), 1);
+        return new Workflow(id, definition, WAITING, stages, initial, 1);
     }
 
     private static void initialize(Group group, Map<String, Stage> stages) {

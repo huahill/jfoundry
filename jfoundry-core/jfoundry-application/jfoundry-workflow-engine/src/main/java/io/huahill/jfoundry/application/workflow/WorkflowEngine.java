@@ -1,11 +1,14 @@
 package io.huahill.jfoundry.application.workflow;
 
+import org.jmolecules.event.types.DomainEvent;
+
 import io.huahill.jfoundry.application.transaction.TransactionOptions;
 import io.huahill.jfoundry.application.transaction.TransactionRunner;
 import io.huahill.jfoundry.domain.workflow.*;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -28,7 +31,7 @@ public final class WorkflowEngine {
     private final Handlers handlers;
     private final Clock clock;
     private final Duration lease;
-    private final Consumer<List<WorkflowEvent>> publish;
+    private final Consumer<List<? extends DomainEvent>> publish;
 
     public WorkflowEngine(WorkflowStore store, TransactionRunner transactions, Handlers handlers,
                           Clock clock, Duration lease) {
@@ -41,7 +44,7 @@ public final class WorkflowEngine {
     }
 
     private WorkflowEngine(WorkflowStore store, TransactionRunner transactions, Handlers handlers,
-                           Clock clock, Duration lease, Consumer<List<WorkflowEvent>> publish) {
+                           Clock clock, Duration lease, Consumer<List<? extends DomainEvent>> publish) {
         this.store = Objects.requireNonNull(store);
         this.transactions = Objects.requireNonNull(transactions);
         this.handlers = Objects.requireNonNull(handlers);
@@ -52,9 +55,13 @@ public final class WorkflowEngine {
     }
 
     public String submit(WorkflowDefinition definition) {
+        return submit(definition, WorkflowContext.empty());
+    }
+
+    public String submit(WorkflowDefinition definition, WorkflowContext initial) {
         handlers.validate(definition);
         return transactions.call(() -> {
-            var workflow = Workflow.submit(UUID.randomUUID().toString(), definition);
+            var workflow = Workflow.submit(UUID.randomUUID().toString(), definition, initial);
             var snapshot = WorkflowRevision.create(workflow, clock.instant());
             store.insert(snapshot);
             publish.accept(snapshot.events());
@@ -105,10 +112,33 @@ public final class WorkflowEngine {
 
     private void save(WorkflowRevision revision) {
         store.update(revision.snapshot());
-        publish.accept(revision.changes());
+        publish.accept(revision.changes(clock.instant()));
+    }
+
+    /// Arm, disarm (Instant.MAX) or retarget a still-current asynchronous wait.
+    public SignalResult reviseWait(String id, String key, String token, String expectedReference,
+                                   String target, Instant until) {
+        return transactions.call(() -> {
+            var found = store.lock(id);
+            if (found.isEmpty()) return SignalResult.NOT_FOUND;
+            var revision = new WorkflowRevision(found.get());
+            var task = revision.tasks.get(key);
+            if (task == null) return SignalResult.NOT_FOUND;
+            var now = clock.instant();
+            if (task.status() != TaskStatus.WAITING_ASYNC || !task.latest().id().equals(token)
+                    || task.due(now) || !task.reference().equals(expectedReference)) return SignalResult.STALE;
+            revision.tasks.put(key, task.reviseWait(token, now, target, until));
+            save(revision);
+            return SignalResult.ACCEPTED;
+        });
     }
 
     public SignalResult signal(String id, String key, String token, TaskStatus outcome, String detail) {
+        return signal(id, key, token, "", outcome, detail);
+    }
+
+    /// Use the observed reference when a polling integration can retarget its remote job.
+    public SignalResult signal(String id, String key, String token, String reference, TaskStatus outcome, String detail) {
         return transactions.call(() -> {
             var found = store.lock(id);
             if (found.isEmpty()) return SignalResult.NOT_FOUND;
@@ -119,6 +149,7 @@ public final class WorkflowEngine {
                     ? SignalResult.NOT_READY : SignalResult.STALE;
             if (!task.latest().id().equals(token)) return SignalResult.STALE;
             if (task.status() == TaskStatus.RUNNING) return SignalResult.NOT_READY;
+            if (!reference.isEmpty() && !task.reference().equals(reference)) return SignalResult.STALE;
             if (task.status() != TaskStatus.WAITING_ASYNC) {
                 return task.status() == outcome && task.latest().outcome() == outcome
                         && task.latest().detail().equals(detail) && !task.reference().isEmpty()
@@ -204,7 +235,7 @@ public final class WorkflowEngine {
             revision.advance(WorkflowContext.empty(), now);
             save(revision);
             return new Dispatch(true, Optional.of(new Claim(id, path.get(path.size() - 2).key(),
-                    claimed, workflow.context())));
+                    claimed, workflow.context(), workflow.round())));
         }
         return Dispatch.idle();
     }
@@ -212,7 +243,7 @@ public final class WorkflowEngine {
     @FunctionalInterface
     interface Heartbeats { Runnable start(Claim claim); }
 
-    record Claim(String workflowId, String stageId, Task task, WorkflowContext context) {
+    record Claim(String workflowId, String stageId, Task task, WorkflowContext context, int round) {
         String key() { return task.step().key(); }
         String attempt() { return task.latest().id(); }
         String worker() { return task.latest().worker(); }
@@ -329,12 +360,16 @@ public final class WorkflowEngine {
         }
 
         public String workflowId() { return claim.workflowId; }
+        public int round() { return claim.round; }
         public String taskId() { return claim.task.id(); }
         public String stageId() { return claim.stageId; }
         public String attemptId() { return claim.attempt(); }
         public WorkflowContext context() { return claim.context; }
         public <T> T input(ContextCodec<T> codec) { return codec.decode(claim.task.step().input()); }
         public Optional<String> checkpoint() { return Optional.of(checkpoint).filter(s -> !s.isEmpty()); }
+        public Optional<String> externalSystem() {
+            return Optional.of(claim.task.system()).filter(s -> !s.isEmpty());
+        }
         public Optional<String> externalReference() {
             return Optional.of(claim.task.reference()).filter(s -> !s.isEmpty());
         }

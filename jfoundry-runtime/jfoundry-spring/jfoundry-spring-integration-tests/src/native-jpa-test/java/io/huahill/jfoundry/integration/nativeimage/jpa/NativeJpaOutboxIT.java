@@ -32,27 +32,38 @@ class NativeJpaOutboxIT {
         try (var socket = new ServerSocket(0)) {
             port = socket.getLocalPort();
         }
-        Process application = new ProcessBuilder(APPLICATION.toString(),
+        String id;
+        var builder = new ProcessBuilder(APPLICATION.toString(),
                 "--spring.profiles.active=native-jpa",
                 "--server.port=" + port,
                 "--verify.workflow",
                 "--spring.datasource.url=" + postgresql.getJdbcUrl(),
                 "--spring.datasource.username=" + postgresql.getUsername(),
                 "--spring.datasource.password=" + postgresql.getPassword())
-                .redirectErrorStream(true).redirectOutput(LOG.toFile()).start();
-        try (var consumer = new NativeConsumer(application)) {
+                .redirectErrorStream(true).redirectOutput(LOG.toFile());
+        try (var consumer = new NativeConsumer(builder.start())) {
             awaitReady(consumer.process(), port);
             NativeJpaOutboxAssertions.verify(port, postgresql.getJdbcUrl(),
                     postgresql.getUsername(), postgresql.getPassword());
             try (var db = java.sql.DriverManager.getConnection(postgresql.getJdbcUrl(),
                     postgresql.getUsername(), postgresql.getPassword());
                  var statement = db.createStatement();
-                 var rows = statement.executeQuery("select workflow_status, context_json from jfoundry_workflow")) {
+                 var rows = statement.executeQuery("select workflow_status, context_json, id from jfoundry_workflow")) {
                 assertThat(rows.next()).isTrue();
                 assertThat(rows.getString(1)).isEqualTo("SUCCEEDED");
                 assertThat(rows.getString(2)).contains("tenant", "42");
+                id = rows.getString(3);
                 assertThat(rows.next()).isFalse();
             }
+        }
+        builder.command().set(builder.command().indexOf("--verify.workflow"), "--verify.workflow=" + id);
+        try (var restarted = new NativeConsumer(builder.start())) {
+            awaitReady(restarted.process(), port);
+            var deadline = java.time.Instant.now().plusSeconds(15);
+            while (!Files.readString(LOG).contains("Verified workflow " + id) && java.time.Instant.now().isBefore(deadline)) {
+                Thread.sleep(100);
+            }
+            assertThat(Files.readString(LOG)).contains("Verified workflow " + id);
         }
     }
 

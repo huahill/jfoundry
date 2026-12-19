@@ -189,6 +189,69 @@ class WorkflowEngineTest {
         assertTrue(store.read(id).events().stream().noneMatch(event -> event.kind() == WorkflowEvent.Kind.SUCCEEDED));
     }
 
+    @Test
+    void waitRevisionRejectsStaleTargetsAndPreservesTheAttempt() {
+        var account = ContextKey.longKey("account");
+        handlers.register("observe", c -> {
+            assertEquals(1, c.round());
+            assertEquals(42L, c.context().require(account));
+            return TaskResult.await("remote", "draft", Duration.ZERO);
+        });
+        var id = engine.submit(new WorkflowDefinition("watch", sequence("root", task("one", "observe")), 1),
+                WorkflowContext.empty().with(account, 42L));
+        engine.dispatch("node");
+        var token = store.read(id).tasks().get("one").latest().id();
+        var until = clock.instant().plusSeconds(60);
+        assertEquals(SignalResult.ACCEPTED, engine.reviseWait(id, "one", token, "draft", "job", until));
+        assertEquals(SignalResult.STALE, engine.reviseWait(id, "one", token, "draft", "other", until));
+        assertEquals(SignalResult.STALE, engine.signal(id, "one", token, "draft", TaskStatus.SUCCEEDED, "done"));
+        assertEquals(until, store.read(id).tasks().get("one").deadline());
+        assertEquals(SignalResult.ACCEPTED, engine.signal(id, "one", token, "job", TaskStatus.SUCCEEDED, "done"));
+        assertEquals(SUCCEEDED, store.read(id).workflow().status());
+    }
+
+    @Test
+    void expiredRemoteWaitCanBeReattachedWithoutReplayingTheCommand() {
+        var calls = new AtomicInteger();
+        handlers.register("remote", c -> {
+            calls.incrementAndGet();
+            return TaskResult.await("service", "job", Duration.ofSeconds(1));
+        });
+        var id = engine.submit(new WorkflowDefinition("job", sequence("root", task("a", "remote")), 1));
+        engine.dispatch("old");
+        var previous = store.read(id).tasks().get("a").latest().id();
+        var later = new WorkflowEngine(store, store, handlers, Clock.offset(clock, Duration.ofSeconds(2)),
+                Duration.ofMinutes(1));
+        assertTrue(later.recoverExpired());
+        assertThrows(IllegalStateException.class, () -> later.resume(id, Map.of()));
+        later.resume(id, Map.of("a", Recovery.STILL_RUNNING));
+        assertFalse(later.dispatch("new"));
+        var next = store.read(id).tasks().get("a").latest().id();
+        assertNotEquals(previous, next);
+        assertEquals(SignalResult.STALE, later.signal(id, "a", previous, TaskStatus.SUCCEEDED, "ok"));
+        assertEquals(SignalResult.ACCEPTED, later.signal(id, "a", next, TaskStatus.SUCCEEDED, "ok"));
+        assertEquals(1, calls.get());
+        assertEquals(2, store.read(id).tasks().get("a").attempts().size());
+    }
+
+    @Test
+    void publishesIntermediateProgressWithoutRecordingHeartbeatsInHistory() {
+        var progress = new AtomicInteger();
+        io.huahill.jfoundry.application.event.BeforeCommitDomainEventDispatcher listener =
+                events -> events.stream().filter(WorkflowProgress.class::isInstance).forEach(event -> progress.incrementAndGet());
+        var coordinator = new io.huahill.jfoundry.application.event.DefaultDomainEventDispatchCoordinator(List.of(listener));
+        var tested = new WorkflowEngine(store, store, handlers, clock, Duration.ofSeconds(5),
+                new WorkflowEvents(coordinator, callback -> {}, () -> {}));
+        handlers.register("pause", c -> {
+            c.saveCheckpoint("one");
+            return TaskResult.await("remote", "job", Duration.ZERO);
+        });
+        var id = tested.submit(new WorkflowDefinition("job", sequence("root", task("a", "pause")), 1));
+        tested.dispatch("worker");
+        assertEquals(1, progress.get());
+        assertEquals(2, store.read(id).events().size());
+    }
+
     static class Memory implements WorkflowStore, TransactionRunner {
         Map<String, WorkflowSnapshot> data = new HashMap<>();
         boolean active;

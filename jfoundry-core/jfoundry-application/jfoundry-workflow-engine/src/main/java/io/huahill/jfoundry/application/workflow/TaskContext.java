@@ -8,12 +8,14 @@ import java.util.Optional;
 /// Access is scoped to the attempt. Business code cannot change the lease or task state.
 public interface TaskContext {
     String workflowId();
+    int round();
     String taskId();
     String stageId();
     String attemptId();
     WorkflowContext context();
     <T> T input(ContextCodec<T> codec);
     Optional<String> checkpoint();
+    Optional<String> externalSystem();
     Optional<String> externalReference();
     void saveCheckpoint(String encoded);
     void requireCurrent();

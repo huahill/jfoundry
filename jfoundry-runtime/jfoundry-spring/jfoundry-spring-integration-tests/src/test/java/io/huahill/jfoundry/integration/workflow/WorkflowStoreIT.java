@@ -2,6 +2,9 @@ package io.huahill.jfoundry.integration.workflow;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import io.huahill.jfoundry.application.workflow.*;
+import io.huahill.jfoundry.application.event.DefaultDomainEventDispatchCoordinator;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import io.huahill.jfoundry.domain.workflow.*;
 import io.huahill.jfoundry.infrastructure.transaction.spring.SpringTransactionRunner;
 import io.huahill.jfoundry.infrastructure.workflow.mybatis.MybatisPlusWorkflowStore;
@@ -55,7 +58,15 @@ class WorkflowStoreIT {
         var store = new MybatisPlusWorkflowStore(session, "jfoundry_");
         var transactions = new SpringTransactionRunner(new DataSourceTransactionManager(db));
         var handlers = new Handlers();
-        var engine = new WorkflowEngine(store, transactions, handlers, Clock.systemUTC(), Duration.ofSeconds(30));
+        var wakeups = new AtomicInteger();
+        var events = new WorkflowEvents(new DefaultDomainEventDispatchCoordinator(java.util.List.of()),
+                callback -> TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        callback.run();
+                    }
+                }), wakeups::incrementAndGet);
+        var engine = new WorkflowEngine(store, transactions, handlers, Clock.systemUTC(), Duration.ofSeconds(30), events);
         var failOnce = new AtomicInteger();
         handlers.register("local", c -> {
             jdbc.update("INSERT INTO local_effect(id) VALUES (1)");
@@ -66,12 +77,15 @@ class WorkflowStoreIT {
         var plan = new WorkflowDefinition("local", sequence("root",task("save","local").withPolicy(local)),1);
         assertThrows(IllegalStateException.class, () -> transactions.run(() -> {
             engine.submit(plan);
+            assertEquals(0, wakeups.get());
             throw new IllegalStateException("rollback");
         }));
+        assertEquals(0, wakeups.get());
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM jfoundry_workflow",Integer.class));
         try (var first = new WorkflowRuntime(engine,"first",1,Runnable::run, error -> { throw error; });
              var second = new WorkflowRuntime(engine,"second",1,Runnable::run, error -> { throw error; })) {
             var id = engine.submit(plan);
+            assertEquals(1, wakeups.get());
             first.dispatch();
             assertEquals(WorkflowStatus.FAILED, engine.find(id).orElseThrow().workflow().status());
             assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM local_effect",Integer.class));

@@ -123,16 +123,23 @@ public class NativeJpaOutboxApplication {
     ApplicationRunner verifyWorkflow(WorkflowEngine engine) {
         return arguments -> {
             if (!arguments.containsOption("verify.workflow")) return;
-            var id = engine.submit(new WorkflowDefinition("native",
-                    WorkflowDefinition.sequence("root", WorkflowDefinition.task("one", "record")), 1));
-            try (var runtime = new WorkflowRuntime(engine, "native", 1, Runnable::run, error -> { throw error; })) {
-                runtime.dispatch();
+            var requested = arguments.getOptionValues("verify.workflow");
+            String id;
+            if (requested.isEmpty()) {
+                id = engine.submit(new WorkflowDefinition("native",
+                        WorkflowDefinition.sequence("root", WorkflowDefinition.task("one", "record")), 1));
+                try (var runtime = new WorkflowRuntime(engine, "native", 1, Runnable::run, error -> { throw error; })) {
+                    runtime.dispatch();
+                }
+            } else {
+                id = requested.getFirst();
             }
             var result = engine.find(id).orElseThrow().workflow();
             if (result.status() != WorkflowStatus.SUCCEEDED
                     || result.context().require(ContextKey.longKey("tenant")) != 42L) {
                 throw new IllegalStateException("Native workflow could not reload persisted output");
             }
+            System.out.println("Verified workflow " + id);
         };
     }
 }
