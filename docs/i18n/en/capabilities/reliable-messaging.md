@@ -160,3 +160,15 @@ jfoundry/sql/inbox/common/create_inbox_message.sql
 
 Use [Spring Boot Auto-configuration](../reference/spring-boot-autoconfiguration.md) as the lookup
 for starters, properties, and registration conditions.
+
+## Delivery ownership in 2.0
+
+Implementations of `OutboxMessageStore` must accept the claim token in both settlement methods.
+The tokenless overloads have been removed. Missing, blank or replaced tokens cannot settle a row.
+Reactivation compares the dead-letter status and the observed update time before clearing the error
+and resetting the retry budget. A stale request cannot replace a new worker's claim.
+
+Use `deliveries(eventIds)` to look up delivery evidence in a transaction. Match the event identifier,
+topic and payload key. An absent identifier means no record was found. A store exception means the lookup
+failed. Neither proves that delivery failed. The application owns its response to `DEAD_LETTERED`.
+Consumers must remain idempotent. For the separate workflow capability see [Workflow](workflow.md).

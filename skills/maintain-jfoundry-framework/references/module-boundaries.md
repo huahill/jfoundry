@@ -122,3 +122,12 @@ also exclude it from the default surefire execution so that the `@HelidonTest` c
 - Outbox/Inbox persistence data starts extending aggregate persistence abstractions.
 - Boot auto-configuration is marked as an Onion ring package.
 - A runtime, HTTP, or web adapter package declares no Onion ring, or a Quarkus deployment package is marked as one.
+
+## Embedded workflow ownership
+
+Keep the immutable plan, task attempts, stage transitions and recovery rules in `jfoundry-workflow-core`.
+Use `jfoundry-workflow-engine` for transaction boundaries, handler registration, dispatch and lifecycle events.
+Share the row protocol inside `jfoundry-workflow-relational`. Runtime adapters supply the transaction-bound
+connection, wakeups and shutdown. Keep business permissions, evidence and remote polling in the consumer.
+Exercise rollback, stale workers, stale waits, unknown outcomes and persisted codec values on supported native
+images. Verify both stores guard Outbox settlement by token and dead-letter reactivation by prior state.

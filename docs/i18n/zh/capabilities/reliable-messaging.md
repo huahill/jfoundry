@@ -100,3 +100,13 @@ jfoundry/sql/inbox/common/create_inbox_message.sql
 | Spring Boot 能力装配和派发器配置 | [Spring Boot](../runtimes/spring-boot.md) |
 
 启动器、配置项和注册条件查询请使用 [Spring Boot 自动配置](../reference/spring-boot-autoconfiguration.md)。
+
+## 2.0 投递所有权
+
+实现 `OutboxMessageStore` 时，成功和失败回写都要携带当前领取令牌。已移除无令牌重载。
+缺失、空白或已被替换的令牌不能结算记录。重新激活会同时核对死信状态和读取时的更新时间，
+匹配后才清除错误、重置重试预算。迟到的请求不能覆盖新执行者的领取。
+
+在事务中调用 `deliveries(eventIds)` 批量读取投递证据，核对事件标识、主题和载荷键。
+结果缺项表示查不到记录，查询抛错表示本次读取失败，两者均不能作为投递失败的依据。
+业务系统负责决定如何处理 `DEAD_LETTERED`，消费端仍需保证幂等。另见[工作流](workflow.md)。
