@@ -8,7 +8,7 @@ Use this file before adding modules, classes, annotations, rules, adapters, star
 |---|---|
 | Domain building block, entity/value object/event abstraction | `jfoundry-domain-core` |
 | Architecture or CQRS annotation | Native `org.jmolecules.architecture.*` annotation; do not introduce aliases or wrap architectural units |
-| Reusable ArchUnit rule or test helper | `jfoundry-core/jfoundry-architecture/jfoundry-architecture-test` |
+| Reusable ArchUnit rule or test helper | `jfoundry-testing/jfoundry-test-support` |
 | Application service marker or application-layer contract | `jfoundry-core/jfoundry-application/jfoundry-application-core` |
 | Application transaction abstraction or `TransactionRunner` contract | `jfoundry-core/jfoundry-application/jfoundry-transaction-core` |
 | Domain event dispatch contract | `jfoundry-core/jfoundry-application/jfoundry-domain-event-core` |

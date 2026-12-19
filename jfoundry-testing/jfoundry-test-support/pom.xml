@@ -2,12 +2,12 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.1.0 https://maven.apache.org/xsd/maven-4.1.0.xsd">
     <modelVersion>4.1.0</modelVersion>
     <parent>
-        <relativePath>../../../pom.xml</relativePath>
+        <relativePath>../../pom.xml</relativePath>
     </parent>
 
-    <artifactId>jfoundry-architecture-test</artifactId>
-    <name>jfoundry-architecture-test</name>
-    <description>Reusable architecture test rules and fixtures for JFoundry-based applications.</description>
+    <artifactId>jfoundry-test-support</artifactId>
+    <name>jfoundry-test-support</name>
+    <description>ArchUnit rules, test doubles, and state machine diagrams for jFoundry applications.</description>
 
     <dependencies>
         <dependency>

@@ -69,7 +69,7 @@
         </dependency>
         <dependency>
             <groupId>io.github.huahill</groupId>
-            <artifactId>jfoundry-architecture-test</artifactId>
+            <artifactId>jfoundry-test-support</artifactId>
             <version>${project.version}</version>
             <scope>test</scope>
         </dependency>

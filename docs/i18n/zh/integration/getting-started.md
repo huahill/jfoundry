@@ -4,7 +4,7 @@ JFoundry 将领域、应用和架构决策与应用运行时分开。先确定�
 
 ## 1. 选择架构风格
 
-按业务需要选择 Hexagonal、Onion Simple、Onion Classical，或暂不采用完整风格。不要在同一个分析范围内混用 Hexagonal 与 Onion；CQRS 只是可选模式。使用 `jfoundry-architecture-test` 固化所选风格，详见[架构风格指南](../framework/architecture-styles.md)。
+按业务需要选择 Hexagonal、Onion Simple、Onion Classical，或暂不采用完整风格。不要在同一个分析范围内混用 Hexagonal 与 Onion；CQRS 只是可选模式。使用 `jfoundry-test-support` 固化所选风格，详见[架构风格指南](../framework/architecture-styles.md)。
 
 需要 AI 辅助时，可选使用 [`domain-architecture-skills`](https://github.com/huahill/domain-architecture-skills) 工作流，从需求和项目证据完成同一决策。
 
@@ -26,7 +26,7 @@ JFoundry 将领域、应用和架构决策与应用运行时分开。先确定�
 </dependencyManagement>
 ```
 
-按需选择 `jfoundry-domain-core`、`jfoundry-application-core`、一个架构风格模块和测试范围的 `jfoundry-architecture-test`。持久化、消息、Outbox、Inbox 和锁都应显式选择。
+按需选择 `jfoundry-domain-core`、`jfoundry-application-core` 和 jMolecules 原生架构注解。测试工具 `jfoundry-test-support` 仅使用 `test` 作用域。持久化、消息、Outbox、Inbox 和锁都应显式选择。
 
 从 2.0 起，`jfoundry-domain` 为聚合 POM。将原 JAR 依赖迁移到 `jfoundry-domain-core`，直接使用状态机的项目再声明 `jfoundry-statemachine-core`。排除传递引入的 1.x 旧包以免类重复，Java 包名保持不变。
 

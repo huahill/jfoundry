@@ -6,7 +6,7 @@ JFoundry 使用 jMolecules 原生注解表达 Hexagonal 和 Onion 两类主架�
 
 架构注解由 jMolecules 提供，JFoundry 不定义别名，也不包装架构单元注解。Onion 注解已通过 JFoundry 核心模块传递引入。使用 Hexagonal 时声明 `org.jmolecules:jmolecules-hexagonal-architecture`，使用 CQRS 时声明 `org.jmolecules:jmolecules-cqrs-architecture`；版本由 JFoundry 的 BOM 依赖链管理。
 
-`jfoundry-architecture` 仅聚合提供可复用架构规则的 `jfoundry-architecture-test`，不是业务代码的注解依赖。若项目选择分层架构，请直接使用 `org.jmolecules:jmolecules-layered-architecture` 和 jMolecules 原生规则。
+测试时以 `test` 作用域引入 `jfoundry-test-support` 提供的 ArchUnit 规则。若项目选择分层架构，请直接使用 `org.jmolecules:jmolecules-layered-architecture` 和 jMolecules 原生规则。
 
 ## 选择原则
 

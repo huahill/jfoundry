@@ -16,11 +16,14 @@ Stable, low-intrusion libraries such as jMolecules and `slf4j-api` may appear in
 
 - `jfoundry-domain` aggregates the domain artifacts. Keep state transitions in `jfoundry-statemachine-core` and the dependency on primitives one-way.
 - `jfoundry-domain-core`: domain building blocks, entity/value object/event/repository abstractions.
-- `jfoundry-architecture`: architecture style facade modules and aggregation.
-- `jfoundry-core/jfoundry-architecture/jfoundry-architecture-test`: reusable ArchUnit and test helpers for framework users.
 - `jfoundry-application`: application-layer contracts, CQRS annotations, event dispatch contracts, messaging SPI, Outbox/Inbox core contracts.
 - `jfoundry-infrastructure`: neutral persistence, web, JDBC access and capability-specific stores.
 - `jfoundry-integrations`: directory for optional ORM, Jackson, Redisson and OpenTelemetry integrations. Each module inherits the root POM directly. Keep ORM dependencies out of core, including test scope.
+
+### Test Support
+
+- `jfoundry-testing/jfoundry-test-support` provides reusable ArchUnit rules, test doubles, and state machine diagrams. Consumers use `test` scope. The module inherits the root POM directly.
+- Use native jMolecules annotations for architecture styles.
 
 ### Runtime Integration
 

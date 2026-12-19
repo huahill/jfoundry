@@ -44,12 +44,6 @@
     <dependencies>
       <dependency>
         <groupId>io.github.huahill</groupId>
-        <artifactId>jfoundry-architecture</artifactId>
-        <version>${project.version}</version>
-        <type>pom</type>
-      </dependency>
-      <dependency>
-        <groupId>io.github.huahill</groupId>
         <artifactId>jfoundry-domain-core</artifactId>
         <version>${project.version}</version>
       </dependency>
@@ -182,7 +176,7 @@
       </dependency>
       <dependency>
         <groupId>io.github.huahill</groupId>
-        <artifactId>jfoundry-architecture-test</artifactId>
+        <artifactId>jfoundry-test-support</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

@@ -83,7 +83,6 @@
         <subproject>jfoundry-boms/jfoundry-helidon-dependencies</subproject>
         <subproject>jfoundry-boms/jfoundry-dependencies</subproject>
         <subproject>jfoundry-boms/jfoundry-spring-boot-parent</subproject>
-        <subproject>jfoundry-core/jfoundry-architecture</subproject>
         <subproject>jfoundry-core/jfoundry-domain</subproject>
         <subproject>jfoundry-core/jfoundry-application</subproject>
         <subproject>jfoundry-core/jfoundry-infrastructure</subproject>
@@ -92,6 +91,7 @@
         <subproject>jfoundry-integrations/jfoundry-messaging-jackson</subproject>
         <subproject>jfoundry-integrations/jfoundry-observability-otel</subproject>
         <subproject>jfoundry-integrations/jfoundry-lock-redisson</subproject>
+        <subproject>jfoundry-testing/jfoundry-test-support</subproject>
         <subproject>jfoundry-runtime/jfoundry-jakarta</subproject>
         <subproject>jfoundry-runtime/jfoundry-spring</subproject>
         <subproject>jfoundry-runtime/jfoundry-quarkus</subproject>

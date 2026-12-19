@@ -9,7 +9,7 @@
 | 领域建模 | 业务模型需要聚合、值对象、领域事件与显式不变量。 | `jfoundry-domain-core` | `jfoundry-domain-core` | `jfoundry-domain-core` | [建模](../modeling/index.md) |
 | 应用服务 | 用例需要清晰的应用边界；仅在需要时添加 CQRS、事务或领域事件模块。 | `jfoundry-application-core` | `jfoundry-application-core` | `jfoundry-application-core` | [接入指南](../integration/getting-started.md) |
 | 工作流 | 使用内嵌引擎编排持久化任务和外部等待。 | `jfoundry-workflow-jpa-spring-boot-starter` 或 `jfoundry-workflow-mybatis-plus-spring-boot-starter` | `jfoundry-workflow-jpa-quarkus-runtime` | `jfoundry-workflow-jpa-helidon` | [工作流](workflow.md) |
-| 可执行架构规则 | 项目需要可复用的 ArchUnit 检查来约束 Hexagonal 或 Onion 边界。 | `jfoundry-architecture-test`（测试范围） | `jfoundry-architecture-test`（测试范围） | `jfoundry-architecture-test`（测试范围） | [ArchUnit 架构规则](../framework/archunit-rules.md) |
+| 可执行架构规则 | 项目需要可复用的 ArchUnit 检查来约束 Hexagonal 或 Onion 边界。 | `jfoundry-test-support`（测试范围） | `jfoundry-test-support`（测试范围） | `jfoundry-test-support`（测试范围） | [ArchUnit 架构规则](../framework/archunit-rules.md) |
 | 应用事务 | 用例需要运行时事务边界。 | `jfoundry-transaction-spring-boot-starter` | `jfoundry-transaction-quarkus-runtime` | `jfoundry-transaction-helidon` | [应用事务](application-transactions.md) |
 | 领域事件派发 | 模型需要记录显式业务事实，并在进程内处理。 | `jfoundry-domain-event-spring-boot-starter` | `jfoundry-domain-event-quarkus-runtime` | `jfoundry-domain-event-helidon` | [领域事件](../modeling/domain-event.md) |
 | 聚合持久化 | 聚合需要 JPA 或 MyBatis-Plus 持久化，同时不把 Repository 变为通用查询接口。 | `jfoundry-persistence-jpa-spring-boot-starter` 或 `jfoundry-persistence-mybatis-plus-spring-boot-starter` | `jfoundry-persistence-jpa-quarkus-runtime` | `jfoundry-persistence-jpa-helidon` | [聚合持久化](aggregate-persistence.md) |

@@ -53,7 +53,7 @@ is a business fact worth publishing.
 the initial state and follows edges without evaluating conditions. Compare it with the expected
 set for each valid entry point, including any legacy restoration paths. Exercise guard combinations
 separately. For enum keys, `io.huahill.jfoundry.test.StateMachineDiagram.mermaid(ORDERS)` from
-`jfoundry-architecture-test` renders the structural graph using enum names in tests.
+`jfoundry-test-support` renders the structural graph using enum names in tests.
 
 ## Explaining a decision without a transition
 

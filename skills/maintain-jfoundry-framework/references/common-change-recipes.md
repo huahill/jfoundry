@@ -38,7 +38,7 @@
 
 ## Add An ArchUnit Rule
 
-1. Put reusable rules in `jfoundry-core/jfoundry-architecture/jfoundry-architecture-test`.
+1. Put reusable rules in `jfoundry-testing/jfoundry-test-support`.
 2. Decide whether the rule belongs in a primary entrypoint such as `JFoundryRules.hexagonalStrict()` or should remain opt-in.
 3. Route option-dependent architectural-unit checks through the matching `JFoundryRules` options overload and guards. Caller scope applies only to unit boundaries; role rules retain fresh defaults over the whole analysis scope. Cross-unit calls must satisfy both checks.
 4. Add positive and negative fixtures.

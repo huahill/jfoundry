@@ -25,8 +25,8 @@ mvn test
 | Change | Verification |
 |---|---|
 | Domain model API | `mvn -pl :jfoundry-domain-core,:jfoundry-statemachine-core -am test` |
-| Architecture rules and native annotation recognition | `mvn -pl jfoundry-core/jfoundry-architecture/jfoundry-architecture-test -am test` |
-| ArchUnit rules | `mvn -pl jfoundry-core/jfoundry-architecture/jfoundry-architecture-test test` |
+| Architecture rules and native annotation recognition | `mvn -pl jfoundry-testing/jfoundry-test-support -am test` |
+| ArchUnit rules | `mvn -pl jfoundry-testing/jfoundry-test-support test` |
 | Runtime adapter ring declaration or module boundary | `mvn -pl jfoundry-runtime/<runtime>/jfoundry-<runtime>-integration-tests -am test -Dtest=FrameworkModuleArchitectureTest -Dsurefire.failIfNoSpecifiedTests=false` (add `-Pit` for Spring) |
 | Application SPI/core | `mvn -pl jfoundry-core/jfoundry-application/<module> test` |
 | Transaction core | `mvn -pl jfoundry-core/jfoundry-application/jfoundry-transaction-core test` |

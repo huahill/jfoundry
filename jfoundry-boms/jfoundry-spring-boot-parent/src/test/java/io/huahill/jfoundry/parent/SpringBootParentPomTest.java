@@ -204,8 +204,9 @@ class SpringBootParentPomTest {
         Document boot = document(Path.of("..", "jfoundry-spring-boot-dependencies", "pom.xml"));
         Document aggregate = document(Path.of("..", "jfoundry-dependencies", "pom.xml"));
         Document foundation = document(Path.of("..", "jfoundry-foundation-dependencies", "pom.xml"));
-        Document architecture = document(Path.of("..", "..", "jfoundry-core", "jfoundry-architecture",
-                "jfoundry-architecture-test", "pom.xml"));
+        Document testSupport = document(Path.of("..", "..", "jfoundry-testing", "jfoundry-test-support", "pom.xml"));
+
+        assertThat(managesDependency(aggregate, "io.github.huahill", "jfoundry-test-support")).isTrue();
 
         assertThat(importedBoms(boot)).contains(
                 new Coordinate("io.github.huahill", "jfoundry-dependencies", "${project.version}"));
@@ -213,7 +214,7 @@ class SpringBootParentPomTest {
                 new Coordinate("io.github.huahill", "jfoundry-foundation-dependencies", "${project.version}"));
         assertThat(importedBoms(foundation)).contains(
                 new Coordinate("org.jmolecules", "jmolecules-bom", "${jmolecules.version}"));
-        Element dependencies = child(architecture.getDocumentElement(), "dependencies");
+        Element dependencies = child(testSupport.getDocumentElement(), "dependencies");
         for (String artifact : List.of("jmolecules-hexagonal-architecture", "jmolecules-onion-architecture",
                 "jmolecules-cqrs-architecture")) {
             assertThat(children(dependencies, "dependency").stream()
