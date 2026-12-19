@@ -35,11 +35,11 @@ class ClaimDispatchableConcurrencyTest {
     private OutboxMessageStore repository;
 
     @Autowired
-    private OutboxMapper mapper;
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @BeforeEach
     void cleanDb() {
-        mapper.delete(null);
+        jdbc.update("DELETE FROM jfoundry_outbox_event");
     }
 
     @Test

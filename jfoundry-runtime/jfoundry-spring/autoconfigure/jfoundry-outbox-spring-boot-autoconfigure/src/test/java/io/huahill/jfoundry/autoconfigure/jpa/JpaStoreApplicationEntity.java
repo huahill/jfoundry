@@ -8,4 +8,10 @@ class JpaStoreApplicationEntity {
 
     @Id
     private String id;
+
+    JpaStoreApplicationEntity() {}
+
+    JpaStoreApplicationEntity(String id) {
+        this.id = id;
+    }
 }

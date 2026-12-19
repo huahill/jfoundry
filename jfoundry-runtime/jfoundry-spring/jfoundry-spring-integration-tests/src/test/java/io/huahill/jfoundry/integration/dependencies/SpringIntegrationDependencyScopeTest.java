@@ -23,7 +23,7 @@ class SpringIntegrationDependencyScopeTest {
                 .parse(modulePom().toFile());
         NodeList dependencies = document.getElementsByTagNameNS(MAVEN_POM_NAMESPACE, "dependency");
 
-        assertThat(hasDirectDependency(dependencies, "jfoundry-jpa-spring-boot-support")).isFalse();
+        assertThat(hasDirectDependency(dependencies, "jfoundry-jdbc-spring-boot-support")).isFalse();
     }
 
     @Test

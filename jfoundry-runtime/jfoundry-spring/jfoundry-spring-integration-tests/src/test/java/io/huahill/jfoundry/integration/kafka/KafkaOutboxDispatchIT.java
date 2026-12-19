@@ -12,9 +12,7 @@ import org.apache.kafka.common.serialization.StringSerializer;
 import io.huahill.jfoundry.application.messaging.SendResult;
 import io.huahill.jfoundry.application.messaging.MessageSender;
 import io.huahill.jfoundry.application.outbox.DefaultOutboxDispatchService;
-import io.huahill.jfoundry.infrastructure.outbox.mybatis.MybatisPlusOutboxMessageStore;
-import io.huahill.jfoundry.infrastructure.outbox.mybatis.OutboxData;
-import io.huahill.jfoundry.infrastructure.outbox.mybatis.OutboxMapper;
+import io.huahill.jfoundry.infrastructure.outbox.jdbc.JdbcOutboxMessageStore;
 import io.huahill.jfoundry.integration.support.OutboxInboxDatabaseConfig;
 import io.huahill.jfoundry.integration.support.OutboxMessages;
 import io.huahill.jfoundry.integration.support.SqlScripts;
@@ -57,10 +55,10 @@ class KafkaOutboxDispatchIT {
             DockerImageName.parse("apache/kafka:3.8.0"));
 
     @Autowired
-    private MybatisPlusOutboxMessageStore store;
+    private JdbcOutboxMessageStore store;
 
     @Autowired
-    private OutboxMapper mapper;
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @DynamicPropertySource
     static void registerProperties(DynamicPropertyRegistry registry) {
@@ -77,7 +75,7 @@ class KafkaOutboxDispatchIT {
 
     @BeforeEach
     void cleanDb() {
-        mapper.delete(null);
+        jdbc.update("DELETE FROM jfoundry_outbox_event");
     }
 
     @Test
@@ -104,11 +102,11 @@ class KafkaOutboxDispatchIT {
             }
         }
 
-        OutboxData data = mapper.selectById("evt-kafka-1");
-        assertThat(data.getStatus()).isEqualTo("PUBLISHED");
-        assertThat(data.getClaimToken()).isNull();
-        assertThat(data.getClaimedAt()).isNull();
-        assertThat(data.getClaimedBy()).isNull();
+        var data = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_event WHERE event_id = ?", "evt-kafka-1");
+        assertThat(data.get("status")).isEqualTo("PUBLISHED");
+        assertThat(data.get("claim_token")).isNull();
+        assertThat(data.get("claimed_at")).isNull();
+        assertThat(data.get("claimed_by")).isNull();
     }
 
     @Test
@@ -126,14 +124,14 @@ class KafkaOutboxDispatchIT {
                 retry -> Duration.ofMillis(10),
                 "it-pod").dispatch(10);
 
-        OutboxData data = mapper.selectById("evt-kafka-fail");
-        assertThat(data.getStatus()).isEqualTo("FAILED");
-        assertThat(data.getRetryCount()).isEqualTo(1);
-        assertThat(data.getErrorMessage()).contains("broker down");
-        assertThat(data.getNextRetryAt()).isNotNull();
-        assertThat(data.getClaimToken()).isNull();
-        assertThat(data.getClaimedAt()).isNull();
-        assertThat(data.getClaimedBy()).isNull();
+        var data = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_event WHERE event_id = ?", "evt-kafka-fail");
+        assertThat(data.get("status")).isEqualTo("FAILED");
+        assertThat(data.get("retry_count")).isEqualTo(1);
+        assertThat(((String) data.get("error_message"))).contains("broker down");
+        assertThat(data.get("next_retry_at")).isNotNull();
+        assertThat(data.get("claim_token")).isNull();
+        assertThat(data.get("claimed_at")).isNull();
+        assertThat(data.get("claimed_by")).isNull();
     }
 
     private Producer<String, String> producer() {

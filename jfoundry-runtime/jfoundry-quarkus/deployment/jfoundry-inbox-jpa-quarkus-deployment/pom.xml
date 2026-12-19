@@ -11,7 +11,7 @@
     <artifactId>jfoundry-inbox-jpa-quarkus-deployment</artifactId>
 
     <name>jfoundry-inbox-jpa-quarkus-deployment</name>
-    <description>Quarkus build-time registration for the jfoundry JPA Inbox store.</description>
+    <description>Quarkus build-time registration for the JDBC Inbox store on the JPA transaction connection.</description>
 
     <dependencies>
         <dependency>

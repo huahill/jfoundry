@@ -1,7 +1,6 @@
 package io.huahill.jfoundry.infrastructure.outbox.mybatis;
 
-import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
-import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
+import io.huahill.jfoundry.infrastructure.outbox.jdbc.JdbcOutboxMessageStore;
 import io.huahill.jfoundry.application.messaging.MessagePropagation;
 import io.huahill.jfoundry.application.outbox.BackoffStrategy;
 import io.huahill.jfoundry.application.outbox.OutboxMessage;
@@ -23,13 +22,27 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class MybatisPlusOutboxMessageStoreTest {
 
     @Autowired
-    private MybatisPlusOutboxMessageStore repository;
+    private JdbcOutboxMessageStore repository;
 
     private final BackoffStrategy fixedBackoff = failedAttempts -> Duration.ofSeconds(10);
 
     @BeforeEach
-    void cleanDb(@Autowired OutboxMapper mapper) {
-        mapper.delete(null);
+    void cleanDb(@Autowired org.springframework.jdbc.core.JdbcTemplate jdbc) {
+        jdbc.update("DELETE FROM jfoundry_outbox_event");
+    }
+
+    @Test
+    void batchDeliveryLookupDistinguishesMissingFromDeadLetters() {
+        var dead = OutboxMessage.newPending("dead", "control", "key", "command", "{}", Instant.now());
+        dead.setStatus(OutboxMessageStatus.DEAD_LETTERED);
+        repository.append(dead);
+        var result = repository.deliveries(List.of("dead", "absent"));
+        assertThat(result).singleElement().satisfies(row -> {
+            assertThat(row.eventId()).isEqualTo("dead");
+            assertThat(row.payloadKey()).isEqualTo("key");
+            assertThat(row.topic()).isEqualTo("control");
+            assertThat(row.status()).isEqualTo(OutboxMessageStatus.DEAD_LETTERED);
+        });
     }
 
     @Test
@@ -37,7 +50,7 @@ class MybatisPlusOutboxMessageStoreTest {
         OutboxMessage entry = pendingMessage("evt-1");
         repository.append(entry);
 
-        OutboxMessage loaded = OutboxData.toMessage(mapper().selectById("evt-1"));
+        OutboxMessage loaded = repository.claimDispatchable(1, "reader").getFirst();
         assertThat(loaded.getEventId()).isEqualTo("evt-1");
     }
 
@@ -49,7 +62,7 @@ class MybatisPlusOutboxMessageStoreTest {
 
         repository.append(entry);
 
-        OutboxMessage loaded = OutboxData.toMessage(mapper().selectById("evt-aggregate"));
+        OutboxMessage loaded = repository.claimDispatchable(1, "reader").getFirst();
         assertThat(loaded.getAggregateType()).isEqualTo("Order");
         assertThat(loaded.getAggregateId()).isEqualTo("order-1");
         assertThat(loaded.getAggregateVersion()).isEqualTo(7L);
@@ -64,7 +77,7 @@ class MybatisPlusOutboxMessageStoreTest {
 
         repository.append(entry);
 
-        OutboxMessage loaded = OutboxData.toMessage(mapper().selectById("evt-trace-context"));
+        OutboxMessage loaded = repository.claimDispatchable(1, "reader").getFirst();
         assertThat(loaded.getPropagation()).isEqualTo(entry.getPropagation());
     }
 
@@ -94,10 +107,21 @@ class MybatisPlusOutboxMessageStoreTest {
     }
 
     @Test
+    void missingTokensCannotPublishOrFailAnActiveClaim() {
+        repository.append(pendingMessage("evt-1"));
+        var claim = repository.claimDispatchable(1, "pod-a").getFirst();
+        repository.markAsPublished("evt-1", null);
+        repository.markAsFailed("evt-1", null, "failure", 1, fixedBackoff);
+        assertThat(jdbc.queryForObject("SELECT status FROM jfoundry_outbox_event WHERE event_id = ?", String.class, "evt-1")).isEqualTo("DISPATCHING");
+        assertThat(jdbc.queryForObject("SELECT claim_token FROM jfoundry_outbox_event WHERE event_id = ?", String.class, "evt-1")).isEqualTo(claim.getClaimToken());
+    }
+
+
+    @Test
     void markAsPublishedTransitionsToPublished() {
         repository.append(pendingMessage("evt-1"));
-        repository.claimDispatchable(1, "pod-a");
-        repository.markAsPublished("evt-1");
+        var owned = repository.claimDispatchable(1, "pod-a").getFirst();
+        repository.markAsPublished("evt-1", owned.getClaimToken());
 
         List<OutboxMessage> ready = repository.claimDispatchable(100, "test");
         assertThat(ready).isEmpty();
@@ -107,7 +131,7 @@ class MybatisPlusOutboxMessageStoreTest {
     void markAsPublishedIgnoresUnclaimedMessage() {
         repository.append(pendingMessage("evt-1"));
 
-        repository.markAsPublished("evt-1");
+        repository.markAsPublished("evt-1", "wrong");
 
         List<OutboxMessage> ready = repository.claimDispatchable(100, "test");
         assertThat(ready).extracting(OutboxMessage::getEventId).containsExactly("evt-1");
@@ -122,9 +146,9 @@ class MybatisPlusOutboxMessageStoreTest {
 
         repository.markAsPublished("evt-1", firstClaim.getClaimToken());
 
-        OutboxData data = mapper().selectById("evt-1");
-        assertThat(data.getStatus()).isEqualTo("DISPATCHING");
-        assertThat(data.getClaimToken()).isEqualTo(secondClaim.getClaimToken());
+        var data = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_event WHERE event_id = ?", "evt-1");
+        assertThat(data.get("status")).isEqualTo("DISPATCHING");
+        assertThat(data.get("claim_token")).isEqualTo(secondClaim.getClaimToken());
     }
 
     @Test
@@ -132,7 +156,7 @@ class MybatisPlusOutboxMessageStoreTest {
         repository.append(pendingMessage("evt-1"));
         repository.claimDispatchable(1, "pod-a");
 
-        repository.markAsFailed("evt-1", "boom", 5, fixedBackoff);
+        repository.markAsFailed("evt-1", "wrong", "boom", 5, fixedBackoff);
 
         // Should not be dispatchable immediately (nextRetryAt = now + 10s)
         List<OutboxMessage> ready = repository.claimDispatchable(100, "test");
@@ -143,7 +167,7 @@ class MybatisPlusOutboxMessageStoreTest {
     void markAsFailedIgnoresUnclaimedMessage() {
         repository.append(pendingMessage("evt-1"));
 
-        repository.markAsFailed("evt-1", "boom", 5, fixedBackoff);
+        repository.markAsFailed("evt-1", "wrong", "boom", 5, fixedBackoff);
 
         List<OutboxMessage> ready = repository.claimDispatchable(100, "test");
         assertThat(ready).extracting(OutboxMessage::getEventId).containsExactly("evt-1");
@@ -158,10 +182,10 @@ class MybatisPlusOutboxMessageStoreTest {
 
         repository.markAsFailed("evt-1", firstClaim.getClaimToken(), "boom", 5, fixedBackoff);
 
-        OutboxData data = mapper().selectById("evt-1");
-        assertThat(data.getStatus()).isEqualTo("DISPATCHING");
-        assertThat(data.getClaimToken()).isEqualTo(secondClaim.getClaimToken());
-        assertThat(data.getErrorMessage()).isNull();
+        var data = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_event WHERE event_id = ?", "evt-1");
+        assertThat(data.get("status")).isEqualTo("DISPATCHING");
+        assertThat(data.get("claim_token")).isEqualTo(secondClaim.getClaimToken());
+        assertThat(((String) data.get("error_message"))).isNull();
     }
 
     @Test
@@ -169,7 +193,7 @@ class MybatisPlusOutboxMessageStoreTest {
         repository.append(pendingMessage("evt-1"));
         repository.claimDispatchable(1, "pod-a");
 
-        repository.markAsFailed("evt-1", "boom", 1, fixedBackoff);
+        repository.markAsFailed("evt-1", "wrong", "boom", 1, fixedBackoff);
 
         // DEAD_LETTERED should not be dispatchable
         assertThat(repository.claimDispatchable(100, "test")).isEmpty();
@@ -178,8 +202,8 @@ class MybatisPlusOutboxMessageStoreTest {
     @Test
     void reactivateResetsDeadLetteredToPending() {
         repository.append(pendingMessage("evt-1"));
-        repository.claimDispatchable(1, "pod-a");
-        repository.markAsFailed("evt-1", "boom", 1, fixedBackoff);
+        var owned = repository.claimDispatchable(1, "pod-a").getFirst();
+        repository.markAsFailed("evt-1", owned.getClaimToken(), "boom", 1, fixedBackoff);
 
         repository.reactivate("evt-1");
 
@@ -199,7 +223,7 @@ class MybatisPlusOutboxMessageStoreTest {
     @Test
     void markAsPublishedMissingEntryIsSilent() {
         // No exception thrown
-        repository.markAsPublished("does-not-exist");
+        repository.markAsPublished("does-not-exist", "wrong");
     }
 
     private OutboxMessage pendingMessage(String eventId) {
@@ -208,9 +232,5 @@ class MybatisPlusOutboxMessageStoreTest {
     }
 
     @Autowired
-    private OutboxMapper mapper;
-
-    private OutboxMapper mapper() {
-        return mapper;
-    }
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
 }

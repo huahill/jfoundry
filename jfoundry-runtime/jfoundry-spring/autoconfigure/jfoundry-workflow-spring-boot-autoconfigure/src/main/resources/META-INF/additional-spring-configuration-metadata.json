@@ -1,0 +1,34 @@
+{
+  "properties": [
+    {
+      "name": "jfoundry.workflow.table-prefix",
+      "type": "java.lang.String",
+      "defaultValue": "jfoundry_",
+      "description": "SQL table prefix for the five workflow tables."
+    },
+    {
+      "name": "jfoundry.workflow.lease",
+      "type": "java.time.Duration",
+      "defaultValue": "60s",
+      "description": "Lease duration for an executing attempt."
+    },
+    {
+      "name": "jfoundry.workflow.worker.enabled",
+      "type": "java.lang.Boolean",
+      "defaultValue": false,
+      "description": "Start a local worker after handler registration."
+    },
+    {
+      "name": "jfoundry.workflow.worker.capacity",
+      "type": "java.lang.Integer",
+      "defaultValue": 4,
+      "description": "Maximum number of concurrent local executions."
+    },
+    {
+      "name": "jfoundry.workflow.worker.interval",
+      "type": "java.time.Duration",
+      "defaultValue": "1s",
+      "description": "Delay between dispatch scans."
+    }
+  ]
+}

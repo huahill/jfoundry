@@ -34,6 +34,7 @@ class FrameworkModuleArchitectureTest {
                 "io.huahill.jfoundry.infrastructure.outbox.quarkus.externalization.OutboxDomainEventDispatcher",
                 "io.huahill.jfoundry.infrastructure.outbox.quarkus.QuarkusOutboxDispatchProducer",
                 "io.huahill.jfoundry.infrastructure.outbox.quarkus.jpa.QuarkusJpaOutboxMessageStoreProducer",
+                "io.huahill.jfoundry.infrastructure.workflow.quarkus.QuarkusJpaWorkflowProducer",
                 "io.huahill.jfoundry.infrastructure.inbox.quarkus.QuarkusJpaInboxProducer",
                 "io.huahill.jfoundry.infrastructure.messaging.kafka.quarkus.QuarkusKafkaMessageSender",
                 "io.huahill.jfoundry.infrastructure.messaging.rabbitmq.quarkus.QuarkusRabbitMessageSender",

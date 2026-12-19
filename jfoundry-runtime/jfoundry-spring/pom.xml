@@ -47,7 +47,7 @@
         <subproject>runtime/jfoundry-http-spring</subproject>
         <subproject>runtime/jfoundry-restclient-spring</subproject>
         <subproject>runtime/jfoundry-webmvc-spring</subproject>
-        <subproject>autoconfigure/jfoundry-jpa-spring-boot-support</subproject>
+        <subproject>autoconfigure/jfoundry-jdbc-spring-boot-support</subproject>
         <subproject>autoconfigure/jfoundry-transaction-spring-boot-autoconfigure</subproject>
         <subproject>autoconfigure/jfoundry-domain-event-spring-boot-autoconfigure</subproject>
         <subproject>autoconfigure/jfoundry-domain-event-outbox-spring-boot-autoconfigure</subproject>
@@ -56,6 +56,7 @@
         <subproject>autoconfigure/jfoundry-observability-spring-boot-autoconfigure</subproject>
         <subproject>autoconfigure/jfoundry-outbox-spring-boot-autoconfigure</subproject>
         <subproject>autoconfigure/jfoundry-inbox-spring-boot-autoconfigure</subproject>
+        <subproject>autoconfigure/jfoundry-workflow-spring-boot-autoconfigure</subproject>
         <subproject>autoconfigure/jfoundry-persistence-spring-boot-autoconfigure</subproject>
         <subproject>autoconfigure/jfoundry-persistence-mybatis-plus-spring-boot-autoconfigure</subproject>
         <subproject>autoconfigure/jfoundry-webmvc-spring-boot-autoconfigure</subproject>
@@ -76,8 +77,11 @@
         <subproject>starters/jfoundry-outbox-mybatis-plus-spring-boot-starter</subproject>
         <subproject>starters/jfoundry-outbox-jpa-spring-boot-starter</subproject>
         <subproject>starters/jfoundry-inbox-spring-boot-starter</subproject>
+        <subproject>starters/jfoundry-workflow-spring-boot-starter</subproject>
         <subproject>starters/jfoundry-inbox-mybatis-plus-spring-boot-starter</subproject>
+        <subproject>starters/jfoundry-workflow-mybatis-plus-spring-boot-starter</subproject>
         <subproject>starters/jfoundry-inbox-jpa-spring-boot-starter</subproject>
+        <subproject>starters/jfoundry-workflow-jpa-spring-boot-starter</subproject>
         <subproject>starters/jfoundry-persistence-mybatis-plus-spring-boot-starter</subproject>
         <subproject>starters/jfoundry-persistence-jpa-spring-boot-starter</subproject>
         <subproject>starters/jfoundry-restclient-spring-boot-starter</subproject>

@@ -3,9 +3,7 @@ package io.huahill.jfoundry.integration.postgresql;
 import io.huahill.jfoundry.application.inbox.InboxClaim;
 import io.huahill.jfoundry.application.inbox.InboxClaimResult;
 import io.huahill.jfoundry.application.inbox.InboxClaimSource;
-import io.huahill.jfoundry.infrastructure.inbox.jpa.JpaInboxClaimStrategy;
-import io.huahill.jfoundry.infrastructure.inbox.jpa.JpaInboxMessageStore;
-import io.huahill.jfoundry.infrastructure.inbox.jpa.PostgreSqlJpaInboxClaimStrategy;
+import io.huahill.jfoundry.infrastructure.inbox.jdbc.JdbcInboxMessageStore;
 import io.huahill.jfoundry.integration.support.JpaOutboxInboxDatabaseConfig;
 import io.huahill.jfoundry.integration.support.SqlScripts;
 import org.junit.jupiter.api.BeforeAll;
@@ -45,8 +43,7 @@ class PostgreSqlJpaInboxStoreIT {
     static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16-alpine")
             .withDatabaseName("jfoundry").withUsername("jfoundry").withPassword("jfoundry");
 
-    @Autowired private JpaInboxMessageStore store;
-    @Autowired private JpaInboxClaimStrategy claimStrategy;
+    @Autowired private JdbcInboxMessageStore store;
     @Autowired private TransactionTemplate transactions;
     @Autowired private JdbcTemplate jdbcTemplate;
 
@@ -68,7 +65,6 @@ class PostgreSqlJpaInboxStoreIT {
 
     @Test
     void claimsOnceAndCompletesOnlyWithTheOwningToken() {
-        assertThat(claimStrategy).isInstanceOf(PostgreSqlJpaInboxClaimStrategy.class);
         InboxClaim first = inTransactionResult(() -> claim("evt-1", "projection"));
 
         inTransaction(() -> {

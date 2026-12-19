@@ -1,0 +1,2 @@
+io.huahill.jfoundry.autoconfigure.workflow.WorkflowJdbcAutoConfiguration
+io.huahill.jfoundry.autoconfigure.workflow.WorkflowAutoConfiguration

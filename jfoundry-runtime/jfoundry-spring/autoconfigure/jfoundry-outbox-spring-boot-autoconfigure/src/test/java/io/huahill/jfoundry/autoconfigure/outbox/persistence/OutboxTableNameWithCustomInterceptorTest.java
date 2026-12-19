@@ -1,14 +1,12 @@
 package io.huahill.jfoundry.autoconfigure.outbox.persistence;
 
-import com.baomidou.mybatisplus.annotation.DbType;
 import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
-import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
+import com.baomidou.mybatisplus.extension.plugins.inner.OptimisticLockerInnerInterceptor;
 import tools.jackson.databind.ObjectMapper;
 import io.huahill.jfoundry.application.outbox.OutboxMessage;
 import io.huahill.jfoundry.application.outbox.OutboxMessageStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -36,7 +34,6 @@ class OutboxTableNameWithCustomInterceptorTest {
 
     @SpringBootConfiguration
     @EnableAutoConfiguration
-    @MapperScan(basePackages = "io.huahill.jfoundry.infrastructure.outbox.mybatis")
     static class TestApp {
         @Bean
         ObjectMapper objectMapper() {
@@ -46,7 +43,7 @@ class OutboxTableNameWithCustomInterceptorTest {
         @Bean
         MybatisPlusInterceptor mybatisPlusInterceptor() {
             MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
-            interceptor.addInnerInterceptor(new PaginationInnerInterceptor(DbType.H2));
+            interceptor.addInnerInterceptor(new OptimisticLockerInnerInterceptor());
             return interceptor;
         }
     }
@@ -64,7 +61,8 @@ class OutboxTableNameWithCustomInterceptorTest {
     }
 
     @Test
-    void customInterceptorStillReceivesOutboxTableRewrite() {
+    void customTableDoesNotModifyApplicationInterceptors(@Autowired MybatisPlusInterceptor interceptor) {
+        assertThat(interceptor.getInterceptors()).singleElement().isInstanceOf(OptimisticLockerInnerInterceptor.class);
         OutboxMessage entry = OutboxMessage.newPending(
                 "evt-custom-interceptor", "test.event", null, "test.type", "{}", Instant.now());
 

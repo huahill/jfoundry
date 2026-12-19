@@ -5,7 +5,7 @@
 
 ## 声明转换规则
 
-以下示例使用 `jfoundry-domain` 的 `io.huahill.jfoundry.domain.statemachine` 包和
+以下示例使用 `jfoundry-statemachine-core` 的 `io.huahill.jfoundry.domain.statemachine` 包和 `jfoundry-domain-core` 的
 `io.huahill.jfoundry.domain.specification.Specification` 规约。
 
 ```java
@@ -46,7 +46,7 @@ static final StateMachine<State, Event, Facts> ORDERS =
 
 `transitions()` 按声明顺序提供不可变的转换表。`reachableFrom(initial)` 包含起始状态，沿转换路径遍历时不会执行规约。
 按合法入口分别对照预期可达状态，考虑历史数据恢复路径，再单独测试条件组合。
-当状态和事件都用枚举表示时，测试中可使用 `jfoundry-architecture-test` 提供的
+当状态和事件都用枚举表示时，测试中可使用 `jfoundry-test-support` 提供的
 `io.huahill.jfoundry.test.StateMachineDiagram.mermaid(ORDERS)`，按枚举名称生成结构图。
 
 ## 解释不涉及状态转换的决策

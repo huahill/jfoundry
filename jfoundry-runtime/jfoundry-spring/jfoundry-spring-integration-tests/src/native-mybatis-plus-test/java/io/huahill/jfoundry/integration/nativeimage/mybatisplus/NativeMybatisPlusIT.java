@@ -38,6 +38,7 @@ class NativeMybatisPlusIT {
         Process application = new ProcessBuilder(
                 APPLICATION.toString(),
                 "--server.port=" + port,
+                "--verify.workflow",
                 "--spring.datasource.url=" + postgresql.getJdbcUrl(),
                 "--spring.datasource.username=" + postgresql.getUsername(),
                 "--spring.datasource.password=" + postgresql.getPassword())
@@ -57,6 +58,15 @@ class NativeMybatisPlusIT {
                     "\"outboxClaimed\":true",
                     "\"outboxCleaned\":true",
                     "\"inboxCompleted\":true");
+            try (var db = java.sql.DriverManager.getConnection(postgresql.getJdbcUrl(),
+                    postgresql.getUsername(), postgresql.getPassword());
+                 var statement = db.createStatement();
+                 var rows = statement.executeQuery("select workflow_status, context_json from jfoundry_workflow")) {
+                assertThat(rows.next()).isTrue();
+                assertThat(rows.getString(1)).isEqualTo("SUCCEEDED");
+                assertThat(rows.getString(2)).contains("tenant", "42");
+                assertThat(rows.next()).isFalse();
+            }
         } finally {
             stop(application);
         }
@@ -65,7 +75,13 @@ class NativeMybatisPlusIT {
     private static void createTables() throws Exception {
         try (var connection = DriverManager.getConnection(
                 postgresql.getJdbcUrl(), postgresql.getUsername(), postgresql.getPassword());
-             var statement = connection.createStatement()) {
+             var statement = connection.createStatement();
+             var ddl = NativeMybatisPlusIT.class.getResourceAsStream(
+                     "/jfoundry/sql/workflow/postgresql/create_workflow.sql")) {
+            assertThat(ddl).isNotNull();
+            for (var sql : new String(ddl.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).split(";")) {
+                if (!sql.isBlank()) statement.execute(sql);
+            }
             statement.execute("""
                     create table native_audit_record (
                         id varchar(64) primary key,

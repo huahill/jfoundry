@@ -12,7 +12,7 @@
     <dependencies>
         <dependency>
             <groupId>io.github.huahill</groupId>
-            <artifactId>jfoundry-domain</artifactId>
+            <artifactId>jfoundry-domain-core</artifactId>
         </dependency>
         <dependency>
             <groupId>org.jmolecules</groupId>

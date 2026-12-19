@@ -29,6 +29,7 @@ write_fixture() {
     cat > "${directory}/pom.xml" <<XML
 <project>
   <version>${version}</version>
+  <properties><jfoundry.previous-major-tag>v1.8.0</jfoundry.previous-major-tag></properties>
   <scm><tag>${root_tag}</tag></scm>
 </project>
 XML
@@ -68,6 +69,14 @@ assert_rejects "${missing_tag_fixture}"
 snapshot_fixture="${temp_dir}/snapshot"
 write_fixture "${snapshot_fixture}" "1.4.0-SNAPSHOT" 'v${project.version}' "v1.3.0"
 assert_accepts "${snapshot_fixture}"
+
+major_fixture="${temp_dir}/major"
+write_fixture "${major_fixture}" "2.0.0-SNAPSHOT" 'v${project.version}' "v1.8.0"
+assert_accepts "${major_fixture}"
+
+stale_major_fixture="${temp_dir}/stale-major"
+write_fixture "${stale_major_fixture}" "2.0.0-SNAPSHOT" 'v${project.version}' 'v1.0.0'
+assert_rejects "${stale_major_fixture}"
 
 stale_snapshot_tag_fixture="${temp_dir}/stale-snapshot-tag"
 write_fixture "${stale_snapshot_tag_fixture}" "1.4.0-SNAPSHOT" 'v${project.version}' "v1.2.0"

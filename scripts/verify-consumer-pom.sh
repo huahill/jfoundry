@@ -147,7 +147,13 @@ verify_spring_parent() {
     require_exact_imported_boms "${pom}" "${runtime_bom}"
 }
 
-verify_flattened_module "jfoundry-domain"
+require_text "$(pom_path jfoundry-domain)" "<artifactId>jfoundry-domain</artifactId>"
+require_text "$(pom_path jfoundry-domain)" "<packaging>pom</packaging>"
+for artifact in jfoundry-domain-core jfoundry-statemachine-core jfoundry-workflow-core jfoundry-workflow-engine \
+        jfoundry-jdbc jfoundry-workflow-jdbc jfoundry-inbox-jdbc jfoundry-outbox-jdbc jfoundry-test-support; do
+    verify_flattened_module "$artifact"
+    forbid_text "$(pom_path "$artifact")" "<packaging>pom</packaging>"
+done
 verify_flattened_module "jfoundry-webmvc-spring-boot-starter"
 verify_independent_bom "jfoundry-dependencies"
 verify_independent_bom "jfoundry-jakarta-dependencies"
@@ -199,6 +205,10 @@ if [[ -n "${maven4_bin}" ]]; then
     <dependencies>
         <dependency>
             <groupId>io.github.huahill</groupId>
+            <artifactId>jfoundry-workflow-mybatis-plus-spring-boot-starter</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.huahill</groupId>
             <artifactId>jfoundry-webmvc-spring-boot-starter</artifactId>
         </dependency>
         <dependency>
@@ -226,14 +236,29 @@ XML
     <dependencies>
         <dependency>
             <groupId>io.github.huahill</groupId>
+            <artifactId>jfoundry-workflow-mybatis-plus-spring-boot-starter</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.huahill</groupId>
             <artifactId>jfoundry-webmvc-spring-boot-starter</artifactId>
         </dependency>
     </dependencies>
 </project>
 XML
 
-    "${maven4_bin}" -B -f "${boot_consumer_pom}" -Dmaven.repo.local="${repository}" compile
-    "${maven4_bin}" -B -f "${spring_boot_parent_consumer_pom}" -Dmaven.repo.local="${repository}" compile
+    mkdir -p "${temp_dir}/src/main/java"
+    cat > "${temp_dir}/src/main/java/WorkflowConsumer.java" <<'JAVA'
+import io.huahill.jfoundry.application.workflow.WorkflowEngine;
+import io.huahill.jfoundry.domain.workflow.WorkflowDefinition;
+
+final class WorkflowConsumer {
+    String start(WorkflowEngine engine, WorkflowDefinition plan) {
+        return engine.submit(plan);
+    }
+}
+JAVA
+    "${maven4_bin}" -B -Dmaven.compiler.release=25 -f "${boot_consumer_pom}" -Dmaven.repo.local="${repository}" compile
+    "${maven4_bin}" -B -Dmaven.compiler.release=25 -f "${spring_boot_parent_consumer_pom}" -Dmaven.repo.local="${repository}" compile
 fi
 
 echo "Consumer POM verification passed: ${repository} (${version})"

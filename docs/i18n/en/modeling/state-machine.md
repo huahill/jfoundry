@@ -6,8 +6,8 @@ or scheduling dependencies. The aggregate owns the current state and applies eac
 
 ## Declare the rules
 
-The example uses `io.huahill.jfoundry.domain.statemachine` and
-`io.huahill.jfoundry.domain.specification.Specification` from `jfoundry-domain`.
+The example uses `io.huahill.jfoundry.domain.statemachine` from `jfoundry-statemachine-core` and
+`io.huahill.jfoundry.domain.specification.Specification` from `jfoundry-domain-core`.
 
 ```java
 enum State { OPEN, SHIPPED, CANCELLED }
@@ -53,7 +53,7 @@ is a business fact worth publishing.
 the initial state and follows edges without evaluating conditions. Compare it with the expected
 set for each valid entry point, including any legacy restoration paths. Exercise guard combinations
 separately. For enum keys, `io.huahill.jfoundry.test.StateMachineDiagram.mermaid(ORDERS)` from
-`jfoundry-architecture-test` renders the structural graph using enum names in tests.
+`jfoundry-test-support` renders the structural graph using enum names in tests.
 
 ## Explaining a decision without a transition
 

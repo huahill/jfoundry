@@ -85,17 +85,17 @@ Expected use-case and domain failures use the closed catalogs. Programmer and co
 
 For every module-placement decision, apply Onion Simple as defined in `references/module-boundaries.md`.
 
-- Keep `jfoundry-domain`, `jfoundry-architecture`, and `jfoundry-application` modules independent of Spring, Spring Boot, web frameworks, broker clients, persistence framework details, CDI, and Jakarta runtime APIs.
+- Keep `jfoundry-domain`, `jfoundry-test-support`, and `jfoundry-application` modules independent of Spring, Spring Boot, web frameworks, broker clients, persistence framework details, CDI, and Jakarta runtime APIs.
 - Keep Spring Framework runtime adapters under `jfoundry-runtime/jfoundry-spring/runtime`.
 - Keep portable JAX-RS and JTA implementations shared by Jakarta-based runtimes under
   `jfoundry-runtime/jfoundry-jakarta`; keep registration and lifecycle behavior in each concrete runtime.
 - Keep Spring Boot auto-configuration only in capability-specific modules under `jfoundry-runtime/jfoundry-spring/autoconfigure`.
 - Keep Spring Boot starters as dependency entry points. Do not put Java runtime logic in starter modules.
-- Keep framework-neutral technical adapters under `jfoundry-core/jfoundry-infrastructure`.
+- Keep neutral JDBC stores under `jfoundry-core/jfoundry-infrastructure` and optional technology adapters under `jfoundry-integrations`.
 - A framework-neutral infrastructure adapter may use a narrowly scoped portable Jakarta specification API
   when it expresses the adapter's technical contract. Keep providers, CDI/JAX-RS/JTA container integration,
   and runtime exception classification in runtime modules; Domain and Application modules remain Jakarta-free.
-- Keep reusable architecture tests under `jfoundry-core/jfoundry-architecture/jfoundry-architecture-test`.
+- Keep reusable test helpers and architecture rules under `jfoundry-testing/jfoundry-test-support`.
 - Keep runtime-specific integration verification in the direct `jfoundry-runtime/<runtime>/jfoundry-<runtime>-integration-tests` module; keep framework-neutral tests beside their core or infrastructure implementation.
 - Do not make default starters heavy. Outbox, Inbox, broker adapters, and MyBatis-Plus store adapters must remain explicit capability choices. A runtime's built-in local domain-event transport is not one of those optional capabilities.
 

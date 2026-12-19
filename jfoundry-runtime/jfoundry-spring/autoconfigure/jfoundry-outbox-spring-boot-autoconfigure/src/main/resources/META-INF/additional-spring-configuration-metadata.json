@@ -24,7 +24,7 @@
       "name": "jfoundry.outbox.table-name",
       "type": "java.lang.String",
       "defaultValue": "jfoundry_outbox_event",
-      "description": "Physical MyBatis-Plus Outbox table name. Applications must create the table themselves."
+      "description": "Physical JDBC Outbox table name. Applications must create the table themselves."
     },
     {
       "name": "jfoundry.outbox.dispatcher.enabled",

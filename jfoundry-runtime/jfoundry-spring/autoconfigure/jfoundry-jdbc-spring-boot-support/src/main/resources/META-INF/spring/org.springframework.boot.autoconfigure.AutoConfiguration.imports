@@ -1,0 +1,2 @@
+io.huahill.jfoundry.autoconfigure.jdbc.MybatisPlusConnectionAutoConfiguration
+io.huahill.jfoundry.autoconfigure.jdbc.JpaConnectionAutoConfiguration

@@ -14,11 +14,16 @@ Stable, low-intrusion libraries such as jMolecules and `slf4j-api` may appear in
 
 ### Framework-Neutral Core
 
-- `jfoundry-domain`: domain building blocks, entity/value object/event/repository abstractions.
-- `jfoundry-architecture`: architecture style facade modules and aggregation.
-- `jfoundry-core/jfoundry-architecture/jfoundry-architecture-test`: reusable ArchUnit and test helpers for framework users.
+- `jfoundry-domain` aggregates the domain artifacts. Keep state transitions in `jfoundry-statemachine-core` and the dependency on primitives one-way.
+- `jfoundry-domain-core`: domain building blocks, entity/value object/event/repository abstractions.
 - `jfoundry-application`: application-layer contracts, CQRS annotations, event dispatch contracts, messaging SPI, Outbox/Inbox core contracts.
-- `jfoundry-infrastructure`: framework-neutral technical adapters for persistence, messaging, payload serialization, and similar technologies.
+- `jfoundry-infrastructure`: neutral persistence, web, JDBC access and capability-specific stores.
+- `jfoundry-integrations`: directory for optional ORM, Jackson, Redisson and OpenTelemetry integrations. Each module inherits the root POM directly. Keep ORM dependencies out of core, including test scope.
+
+### Test Support
+
+- `jfoundry-testing/jfoundry-test-support` provides reusable ArchUnit rules, test doubles, and state machine diagrams. Consumers use `test` scope. The module inherits the root POM directly.
+- Use native jMolecules annotations for architecture styles.
 
 ### Runtime Integration
 
@@ -121,3 +126,12 @@ also exclude it from the default surefire execution so that the `@HelidonTest` c
 - Outbox/Inbox persistence data starts extending aggregate persistence abstractions.
 - Boot auto-configuration is marked as an Onion ring package.
 - A runtime, HTTP, or web adapter package declares no Onion ring, or a Quarkus deployment package is marked as one.
+
+## Embedded workflow ownership
+
+Keep the immutable plan, task attempts, stage transitions and recovery rules in `jfoundry-workflow-core`.
+Use `jfoundry-workflow-engine` for transaction boundaries, handler registration, dispatch and lifecycle events.
+Keep the row protocol in `jfoundry-workflow-jdbc`. Runtime adapters supply the transaction-bound
+connection, wakeups and shutdown. Keep business permissions, evidence and remote polling in the consumer.
+Exercise rollback, stale workers, stale waits, unknown outcomes and persisted codec values on supported native
+images. Verify both ORM integrations guard Outbox settlement by token and dead-letter reactivation by prior state.

@@ -26,5 +26,6 @@
         <subproject>jfoundry-messaging-core</subproject>
         <subproject>jfoundry-outbox-core</subproject>
         <subproject>jfoundry-inbox-core</subproject>
+        <subproject>jfoundry-workflow-engine</subproject>
     </subprojects>
 </project>

@@ -75,6 +75,7 @@ requirements -> domain modeling -> architecture decision -> optional jfoundry la
 | Domain modeling | Aggregates, value objects, domain events, repository contracts, and domain exceptions |
 | Architecture | Hexagonal and Onion semantics with ArchUnit rules |
 | Application | Application services, transaction boundaries, CQRS, and domain-event orchestration |
+| [Workflow](docs/i18n/en/capabilities/workflow.md) | Embedded workflow execution, leased tasks, asynchronous waits and evidence-based recovery |
 | Persistence | Aggregate persistence contracts with JPA and MyBatis-Plus implementations |
 | Web | RFC 9457 Problem Details and safe HTTP diagnostic logging for Spring MVC, Quarkus REST, and Helidon MP JAX-RS, plus Spring and MicroProfile REST Client logging |
 | Message delivery | Runtime-neutral outbound transport contracts with explicit Kafka, RabbitMQ, and RocketMQ adapters |

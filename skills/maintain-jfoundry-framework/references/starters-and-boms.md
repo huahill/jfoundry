@@ -164,9 +164,9 @@ Capability starters:
 - `jfoundry-messaging-rabbitmq-spring-boot-starter`: RabbitMQ sender adapter.
 - `jfoundry-messaging-rocketmq-spring-boot-starter`: RocketMQ sender adapter.
 - `jfoundry-outbox-spring-boot-starter`: Outbox core with the JDK dispatch worker.
-- `jfoundry-outbox-mybatis-plus-spring-boot-starter`: MyBatis-Plus Outbox store.
+- `jfoundry-outbox-mybatis-plus-spring-boot-starter`: JDBC Outbox store using the MyBatis-Plus transaction connection.
 - `jfoundry-inbox-spring-boot-starter`: Inbox core and `InboxTemplate`.
-- `jfoundry-inbox-mybatis-plus-spring-boot-starter`: MyBatis-Plus Inbox store.
+- `jfoundry-inbox-mybatis-plus-spring-boot-starter`: JDBC Inbox store using the MyBatis-Plus transaction connection.
 - `jfoundry-persistence-mybatis-plus-spring-boot-starter`: Spring Boot runtime assembly for business MyBatis-Plus persistence, not Outbox/Inbox stores.
 - These three MyBatis-Plus starters also depend, without a version, on `mybatis-plus-spring-boot-native-image`. `jfoundry-spring-boot-dependencies` manages that Spring-specific coordinate; Foundation and the Cloud BOM do not. Consumers must not declare it. Its auto-configuration is inactive unless Spring AOT processing is enabled.
 - `jfoundry-persistence-jpa-spring-boot-starter`: explicit Spring Boot runtime assembly for business Jakarta Persistence adapters.

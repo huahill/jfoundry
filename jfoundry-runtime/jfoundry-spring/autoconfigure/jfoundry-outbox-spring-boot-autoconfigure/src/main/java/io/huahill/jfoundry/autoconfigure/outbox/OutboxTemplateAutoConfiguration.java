@@ -16,8 +16,7 @@ import tools.jackson.databind.ObjectMapper;
 @AutoConfiguration
 @AutoConfigureAfter(name = {
         "org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration",
-        "io.huahill.jfoundry.autoconfigure.outbox.persistence.OutboxMybatisPlusAutoConfiguration",
-        "io.huahill.jfoundry.autoconfigure.outbox.persistence.OutboxJpaAutoConfiguration"
+        "io.huahill.jfoundry.autoconfigure.outbox.persistence.OutboxJdbcAutoConfiguration"
 })
 @ConditionalOnClass({OutboxTemplate.class, OutboxMessageStore.class, PayloadSerializer.class,
         JacksonPayloadSerializer.class})

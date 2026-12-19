@@ -74,9 +74,7 @@ Transactions 没有可移植的事务名称和只读语义，因此会拒绝这�
 `jfoundry-persistence-jpa-helidon` 还会将已识别的 Hibernate 连接和查询超时失败转换为
 `ExternalAccessException`。`EntityManager` 由 Helidon 应用提供。
 
-JPA Outbox 与 Inbox 能力复用运行时无关的 JPA 存储，不会创建 SQL 表。应用必须将发布的 Outbox 和
-Inbox SQL 模板复制到自己的迁移流程。Inbox 领取策略支持 PostgreSQL 与 MySQL；其它数据库需要
-由应用提供 `JpaInboxClaimStrategy` Bean。
+JPA 适配器在 JTA 事务内解析当前实体管理器的委托。Outbox 与 Inbox 通过 JDBC 操作框架表。请按[可靠消息](../capabilities/reliable-messaging.md)中的模板迁移表结构。
 
 `jfoundry-outbox-helidon` 会生产 `OutboxDispatcher` 服务端口，并在存储和消息代理发送器可用时启动
 `JdkOutboxWorker`。worker 默认开启；仅记录进程才设置 `jfoundry.outbox.dispatcher.enabled=false`。

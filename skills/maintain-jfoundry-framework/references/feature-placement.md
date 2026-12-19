@@ -6,9 +6,9 @@ Use this file before adding modules, classes, annotations, rules, adapters, star
 
 | Change | Location |
 |---|---|
-| Domain building block, entity/value object/event abstraction | `jfoundry-domain` |
+| Domain building block, entity/value object/event abstraction | `jfoundry-domain-core` |
 | Architecture or CQRS annotation | Native `org.jmolecules.architecture.*` annotation; do not introduce aliases or wrap architectural units |
-| Reusable ArchUnit rule or test helper | `jfoundry-core/jfoundry-architecture/jfoundry-architecture-test` |
+| Reusable ArchUnit rule or test helper | `jfoundry-testing/jfoundry-test-support` |
 | Application service marker or application-layer contract | `jfoundry-core/jfoundry-application/jfoundry-application-core` |
 | Application transaction abstraction or `TransactionRunner` contract | `jfoundry-core/jfoundry-application/jfoundry-transaction-core` |
 | Domain event dispatch contract | `jfoundry-core/jfoundry-application/jfoundry-domain-event-core` |
@@ -17,11 +17,12 @@ Use this file before adding modules, classes, annotations, rules, adapters, star
 | Outbox state, store contract, dispatcher service, retry/backoff core | `jfoundry-core/jfoundry-application/jfoundry-outbox-core` |
 | Inbox state, store contract, `InboxTemplate` | `jfoundry-core/jfoundry-application/jfoundry-inbox-core` |
 | Runtime-neutral HTTP problem semantics and exception-to-response policy | `jfoundry-core/jfoundry-infrastructure/jfoundry-web` |
-| MyBatis-Plus business persistence adapter | `jfoundry-core/jfoundry-infrastructure/jfoundry-persistence-mybatis-plus` |
-| Jakarta Persistence business persistence adapter | `jfoundry-core/jfoundry-infrastructure/jfoundry-persistence-jpa` |
-| MyBatis-Plus Outbox/Inbox store adapter | `jfoundry-core/jfoundry-infrastructure/jfoundry-outbox-mybatis-plus` or `jfoundry-core/jfoundry-infrastructure/jfoundry-inbox-mybatis-plus` |
+| MyBatis-Plus business persistence adapter | `jfoundry-integrations/jfoundry-persistence-mybatis-plus` |
+| Jakarta Persistence business persistence adapter | `jfoundry-integrations/jfoundry-persistence-jpa` |
+| Framework table storage | `jfoundry-jdbc` and the capability-specific `jfoundry-{inbox,outbox,workflow}-jdbc` under `jfoundry-core/jfoundry-infrastructure` |
+| Optional database connection access and business repositories | `jfoundry-integrations/jfoundry-persistence-{jpa,mybatis-plus}` |
 | Broker `MessageSender` adapter | Matching runtime integration module, such as `jfoundry-runtime/jfoundry-spring/runtime/jfoundry-messaging-spring`, `jfoundry-runtime/jfoundry-quarkus/runtime/jfoundry-messaging-<broker>-quarkus-runtime`, or `jfoundry-runtime/jfoundry-helidon/jfoundry-messaging-<broker>-helidon` |
-| Payload serializer adapter | `jfoundry-core/jfoundry-infrastructure/jfoundry-messaging-jackson` |
+| Payload serializer adapter | `jfoundry-integrations/jfoundry-messaging-jackson` |
 | Outbox dispatch timer | `jfoundry-core/jfoundry-application/jfoundry-outbox-core` (`JdkOutboxWorker`) |
 | Spring Framework local domain-event adapter | `jfoundry-runtime/jfoundry-spring/runtime/jfoundry-domain-event-spring` |
 | Spring Boot registration of that default dispatcher | `jfoundry-runtime/jfoundry-spring/autoconfigure/jfoundry-domain-event-spring-boot-autoconfigure` |

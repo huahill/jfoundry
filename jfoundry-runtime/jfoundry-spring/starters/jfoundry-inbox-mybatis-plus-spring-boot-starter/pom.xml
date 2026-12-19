@@ -7,7 +7,7 @@
 
     <artifactId>jfoundry-inbox-mybatis-plus-spring-boot-starter</artifactId>
     <name>jfoundry-inbox-mybatis-plus-spring-boot-starter</name>
-    <description>Spring Boot starter for the MyBatis-Plus InboxMessageStore adapter.</description>
+    <description>Spring Boot starter for the JDBC Inbox store on the MyBatis-Plus transaction connection.</description>
 
     <dependencies>
         <dependency>
@@ -25,7 +25,11 @@
         </dependency>
         <dependency>
             <groupId>io.github.huahill</groupId>
-            <artifactId>jfoundry-inbox-mybatis-plus</artifactId>
+            <artifactId>jfoundry-inbox-jdbc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.huahill</groupId>
+            <artifactId>jfoundry-persistence-mybatis-plus</artifactId>
         </dependency>
     </dependencies>
 

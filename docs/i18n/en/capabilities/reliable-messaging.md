@@ -116,7 +116,7 @@ store, and ensure both writes participate in the same local transaction.
 In the Spring Boot runtime, dispatch uses three independent short database
 transactions: claim records, send each claimed payload outside a database transaction, then mark
 the result. Recovery and each cleanup batch also run in independent transactions. This applies to
-both JPA and MyBatis-Plus stores.
+the JDBC stores via either JPA or MyBatis-Plus.
 
 `InboxTemplate` first claims a delivery in a new transaction. The handler and its `PROCESSED`
 transition run in a second independent transaction. When the handler fails, that transaction rolls
@@ -152,7 +152,7 @@ jfoundry/sql/inbox/common/create_inbox_message.sql
 
 | Need | Guide |
 |------|-------|
-| JPA Outbox and Inbox stores, including database-specific Inbox claiming | [JPA](../persistence/jpa.md) |
+| Outbox and Inbox stores through JPA connections | [JPA](../persistence/jpa.md) |
 | MyBatis-Plus Outbox and Inbox stores | [MyBatis-Plus](../persistence/mybatis-plus.md) |
 | Quarkus Outbox runtime and Kafka delivery, with optional Domain Event Outbox composition | [Quarkus](../runtimes/quarkus.md) |
 | Helidon MP Outbox runtime and Kafka or RabbitMQ delivery, with optional Domain Event Outbox composition | [Helidon MP](../runtimes/helidon.md) |
@@ -160,3 +160,28 @@ jfoundry/sql/inbox/common/create_inbox_message.sql
 
 Use [Spring Boot Auto-configuration](../reference/spring-boot-autoconfiguration.md) as the lookup
 for starters, properties, and registration conditions.
+
+## Delivery ownership in 2.0
+
+Implementations of `OutboxMessageStore` must accept the claim token in both settlement methods.
+The tokenless overloads have been removed. Missing, blank or replaced tokens cannot settle a row.
+Reactivation compares the dead-letter status and the observed update time before clearing the error
+and resetting the retry budget. A stale request cannot replace a new worker's claim.
+
+Use `deliveries(eventIds)` to look up delivery evidence in a transaction. Match the event identifier,
+topic and payload key. An absent identifier means no record was found. A store exception means the lookup
+failed. Neither proves that delivery failed. The application owns its response to `DEAD_LETTERED`.
+Consumers must remain idempotent. For the separate workflow capability see [Workflow](workflow.md).
+
+## Framework tables and database support
+
+Workflow, Inbox and Outbox use `jfoundry-workflow-jdbc`, `jfoundry-inbox-jdbc` and `jfoundry-outbox-jdbc`.
+The runtime supplies the business transaction's connection through `JdbcConnectionAccess`. Applications own
+schema migrations. The supported production databases are MySQL and PostgreSQL. H2 is for local tests.
+Other products are rejected on first use. Supporting another database requires schema templates, pagination,
+row locking, atomic claims and transaction tests against that database.
+
+Keep the runtime starters and existing tables during upgrades. Direct users of the old store artifacts
+should switch to the corresponding JDBC artifact. Remove framework entity scans, mapper registrations and
+custom JPA claim strategies. Implement the application store SPI for custom storage. Add the pagination
+plugin explicitly if required by business queries.

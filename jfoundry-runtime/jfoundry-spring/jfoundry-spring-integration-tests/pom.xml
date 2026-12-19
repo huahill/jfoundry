@@ -16,7 +16,7 @@
     <dependencies>
         <dependency>
             <groupId>io.github.huahill</groupId>
-            <artifactId>jfoundry-architecture-test</artifactId>
+            <artifactId>jfoundry-test-support</artifactId>
             <scope>test</scope>
         </dependency>
         <!-- Observability adapters have no middleware test; FrameworkModuleArchitectureTest verifies their module boundaries. -->
@@ -32,7 +32,7 @@
         </dependency>
         <dependency>
             <groupId>io.github.huahill</groupId>
-            <artifactId>jfoundry-domain</artifactId>
+            <artifactId>jfoundry-domain-core</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
@@ -89,21 +89,15 @@
         </dependency>
         <dependency>
             <groupId>io.github.huahill</groupId>
-            <artifactId>jfoundry-outbox-mybatis-plus</artifactId>
+            <artifactId>jfoundry-outbox-jdbc</artifactId>
         </dependency>
         <dependency>
             <groupId>io.github.huahill</groupId>
-            <artifactId>jfoundry-inbox-mybatis-plus</artifactId>
+            <artifactId>jfoundry-inbox-jdbc</artifactId>
         </dependency>
         <dependency>
             <groupId>io.github.huahill</groupId>
-            <artifactId>jfoundry-outbox-jpa</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>io.github.huahill</groupId>
-            <artifactId>jfoundry-inbox-jpa</artifactId>
-            <scope>test</scope>
+            <artifactId>jfoundry-workflow-jdbc</artifactId>
         </dependency>
         <dependency>
             <groupId>io.github.huahill</groupId>
@@ -418,7 +412,7 @@
             <dependencies>
                 <dependency>
                     <groupId>io.github.huahill</groupId>
-                    <artifactId>jfoundry-domain</artifactId>
+                    <artifactId>jfoundry-domain-core</artifactId>
                 </dependency>
                 <dependency>
                     <groupId>io.github.huahill</groupId>
@@ -483,6 +477,10 @@
                 <dependency>
                     <groupId>io.github.huahill</groupId>
                     <artifactId>jfoundry-inbox-mybatis-plus-spring-boot-starter</artifactId>
+                </dependency>
+                <dependency>
+                    <groupId>io.github.huahill</groupId>
+                    <artifactId>jfoundry-workflow-mybatis-plus-spring-boot-starter</artifactId>
                 </dependency>
                 <dependency>
                     <groupId>com.baomidou</groupId>
@@ -687,7 +685,7 @@
                 <!-- Promote required runtime adapters shadowed by the shared test dependencies. -->
                 <dependency>
                     <groupId>io.github.huahill</groupId>
-                    <artifactId>jfoundry-domain</artifactId>
+                    <artifactId>jfoundry-domain-core</artifactId>
                 </dependency>
                 <dependency>
                     <groupId>io.github.huahill</groupId>
@@ -723,7 +721,7 @@
                 </dependency>
                 <dependency>
                     <groupId>io.github.huahill</groupId>
-                    <artifactId>jfoundry-outbox-jpa</artifactId>
+                    <artifactId>jfoundry-workflow-jpa-spring-boot-starter</artifactId>
                     <scope>compile</scope>
                 </dependency>
                 <dependency>

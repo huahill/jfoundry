@@ -7,7 +7,7 @@
 
     <groupId>io.github.huahill</groupId>
     <artifactId>jfoundry-parent</artifactId>
-    <version>1.9.0-SNAPSHOT</version>
+    <version>2.0.0-SNAPSHOT</version>
     <packaging>pom</packaging>
 
     <name>jfoundry-parent</name>
@@ -39,6 +39,7 @@
     </scm>
 
     <properties>
+        <jfoundry.previous-major-tag>v1.8.0</jfoundry.previous-major-tag>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.build.outputTimestamp>2026-08-28T08:08:36Z</project.build.outputTimestamp>
         <maven.compiler.release>25</maven.compiler.release>
@@ -82,10 +83,15 @@
         <subproject>jfoundry-boms/jfoundry-helidon-dependencies</subproject>
         <subproject>jfoundry-boms/jfoundry-dependencies</subproject>
         <subproject>jfoundry-boms/jfoundry-spring-boot-parent</subproject>
-        <subproject>jfoundry-core/jfoundry-architecture</subproject>
         <subproject>jfoundry-core/jfoundry-domain</subproject>
         <subproject>jfoundry-core/jfoundry-application</subproject>
         <subproject>jfoundry-core/jfoundry-infrastructure</subproject>
+        <subproject>jfoundry-integrations/jfoundry-persistence-jpa</subproject>
+        <subproject>jfoundry-integrations/jfoundry-persistence-mybatis-plus</subproject>
+        <subproject>jfoundry-integrations/jfoundry-messaging-jackson</subproject>
+        <subproject>jfoundry-integrations/jfoundry-observability-otel</subproject>
+        <subproject>jfoundry-integrations/jfoundry-lock-redisson</subproject>
+        <subproject>jfoundry-testing/jfoundry-test-support</subproject>
         <subproject>jfoundry-runtime/jfoundry-jakarta</subproject>
         <subproject>jfoundry-runtime/jfoundry-spring</subproject>
         <subproject>jfoundry-runtime/jfoundry-quarkus</subproject>

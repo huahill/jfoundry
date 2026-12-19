@@ -70,6 +70,10 @@
         </dependency>
         <dependency>
             <groupId>io.github.huahill</groupId>
+            <artifactId>jfoundry-workflow-jpa-quarkus-runtime</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.huahill</groupId>
             <artifactId>jfoundry-persistence-jpa-quarkus-runtime</artifactId>
         </dependency>
         <dependency>
@@ -164,6 +168,13 @@
         </dependency>
         <dependency>
             <groupId>io.github.huahill</groupId>
+            <artifactId>jfoundry-workflow-jpa-quarkus-deployment</artifactId>
+            <version>${project.version}</version>
+            <type>pom</type>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.github.huahill</groupId>
             <artifactId>jfoundry-persistence-jpa-quarkus-deployment</artifactId>
             <version>${project.version}</version>
             <type>pom</type>
@@ -186,7 +197,7 @@
         <!-- Runs the framework module architecture self-check over the packaged Quarkus runtime modules. -->
         <dependency>
             <groupId>io.github.huahill</groupId>
-            <artifactId>jfoundry-architecture-test</artifactId>
+            <artifactId>jfoundry-test-support</artifactId>
             <scope>test</scope>
         </dependency>
 

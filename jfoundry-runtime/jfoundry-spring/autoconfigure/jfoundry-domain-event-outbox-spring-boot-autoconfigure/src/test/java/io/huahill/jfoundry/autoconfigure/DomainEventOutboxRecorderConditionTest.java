@@ -62,12 +62,18 @@ class DomainEventOutboxRecorderConditionTest {
         }
 
         @Override
-        public void markAsPublished(String eventId) {
+        public java.util.List<io.huahill.jfoundry.application.outbox.OutboxDelivery> deliveries(
+                java.util.Collection<String> eventIds) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void markAsPublished(String eventId, String claimToken) {
             // no-op
         }
 
         @Override
-        public void markAsFailed(String eventId, String errorMessage, int maxRetries, BackoffStrategy backoff) {
+        public void markAsFailed(String eventId, String claimToken, String errorMessage, int maxRetries, BackoffStrategy backoff) {
             // no-op
         }
 

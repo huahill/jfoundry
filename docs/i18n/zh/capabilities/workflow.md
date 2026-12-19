@@ -1,0 +1,50 @@
+# 内嵌工作流引擎
+
+## 引入和装配
+
+统一使用 2.0 版本的依赖管理。将旧的 `jfoundry-domain` 依赖替换为 `jfoundry-domain-core`。
+直接使用状态机时引入 `jfoundry-statemachine-core`。领域模型位于 `jfoundry-workflow-core`，
+执行编排位于 `jfoundry-workflow-engine`。存储位于 `jfoundry-workflow-jdbc`，复用业务事务连接。
+应用通过自己的迁移工具安装 `jfoundry/sql/workflow/{mysql,postgresql}/create_workflow.sql`
+中的五张表。各应用独占表，默认前缀为 `jfoundry_`。
+
+Spring Boot 应用可选 `jfoundry-workflow-jpa-spring-boot-starter` 或
+`jfoundry-workflow-mybatis-plus-spring-boot-starter`。Quarkus 使用 `jfoundry-workflow-jpa-quarkus-runtime`，
+Helidon MP 使用 `jfoundry-workflow-jpa-helidon`。事务执行器与存储须使用同一事务资源。
+Helidon 的 JPA 与 JTA 组合只在 JVM 上验证，原生镜像限制见上游问题 #8863。
+
+将稳定的处理器编码集中注册成一个 `Handlers` 实例，通过 `engine.submit(definition)` 提交计划。
+
+```java
+var tenant = ContextKey.longKey("tenant");
+var handlers = new Handlers();
+handlers.register("prepare", execution -> TaskResult.success().output(tenant, 42L));
+handlers.register("send", execution -> {
+    long id = execution.context().require(tenant);
+    return TaskResult.await("service", Long.toString(id), Duration.ofMinutes(5));
+});
+var definition = new WorkflowDefinition("example", WorkflowDefinition.sequence("root",
+        WorkflowDefinition.task("first", "prepare"),
+        WorkflowDefinition.task("second", "send")), 1);
+```
+
+设置 `jfoundry.workflow.worker.enabled=true` 开启调度。默认本地容量为 4，轮询间隔为 `PT1S`，
+租约为 `PT1M`。可调整 `jfoundry.workflow.worker.capacity`、`jfoundry.workflow.worker.interval`、
+`jfoundry.workflow.lease` 和 `jfoundry.workflow.table-prefix`。表前缀与迁移脚本须一致。
+滚动升级时保留在途计划的处理器与编解码器。节点跳过不认识的编码，可通过 `unavailableHandlers` 诊断。
+
+## 事务和恢复
+
+业务权限、目标选择、操作人、远端核实和展示由业务应用负责。适配器将冻结的计划转换为串并行定义。
+通过显式编解码器和命名上下文键避免反射推断。使用当前任务上下文保存检查点，在不可逆操作前调用
+`requireCurrent()`。仅凭检查点无法证明远端已提交。
+
+共享数据库事务的短同步任务可使用 `LOCAL`，业务写、成功结算和事务内事件一起回滚。
+默认的 `INDEPENDENT` 任务在领取事务之外运行。结果未知时须先核实，重放需要明确的安全依据。
+可选的 Outbox 负责可靠投递，无法保证任意远端操作与本地提交的原子性。
+
+首次领取前可以撤回，流程失败后可以放弃或恢复。异步等待期间流程保持运行并释放容量。
+调用方轮询或接收回调，根据尝试标识和观察到的外部引用发送信号。早到信号需要重投，
+相同结果可忽略，过期信号须拒绝。等待时长为零表示无限期。核实远端仍在执行后使用
+`STILL_RUNNING` 接续观察，确认完成用 `CONFIRMED_COMPLETED` 补记，确认回滚用
+`CONFIRMED_NOT_EXECUTED` 重试。已成功项和历史尝试保留。

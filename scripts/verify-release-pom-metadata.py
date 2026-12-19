@@ -44,6 +44,8 @@ def main() -> None:
             project = ET.parse(path).getroot()
         except ET.ParseError as error:
             fail(f"{path.relative_to(root)} is not valid XML: {error}")
+        if path == pom_paths[0]:
+            previous_major = child_text(child(project, "properties"), "jfoundry.previous-major-tag")
         relative_path = str(path.relative_to(root))
         parent_relative_path = child_text(child(project, "parent"), "relativePath")
         if path != pom_paths[0] and parent_relative_path in {"../../pom.xml", "../pom.xml"}:
@@ -66,9 +68,10 @@ def main() -> None:
         if not match:
             fail(f"unsupported SNAPSHOT development version {reactor_version}")
         major, minor = int(match.group(1)), int(match.group(2))
-        if minor == 0:
-            fail(f"SNAPSHOT development version must follow a stable minor release: {reactor_version}")
-        expected_literal_tag = f"v{major}.{minor - 1}.0"
+        # The preceding major's final minor cannot be inferred from X.0.0-SNAPSHOT.
+        if minor == 0 and not re.fullmatch(rf"v{major - 1}\.\d+\.\d+", previous_major):
+            fail(f"declare jfoundry.previous-major-tag for {reactor_version}")
+        expected_literal_tag = previous_major if minor == 0 else f"v{major}.{minor - 1}.0"
     else:
         expected_literal_tag = f"v{reactor_version}"
 

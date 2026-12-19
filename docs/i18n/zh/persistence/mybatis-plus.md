@@ -26,6 +26,8 @@ jfoundry MyBatis-Plus 运行时集成；不要从运行时无关适配器推导�
 
 ## Outbox 与 Inbox 存储
 
+通过 `MybatisPlusConnectionAccess` 复用当前 `SqlSession` 的连接。框架表使用 JDBC，存储不会注册业务拦截器、分页插件或映射器。
+
 内置 `OutboxMessageStore` 选择 `jfoundry-outbox-mybatis-plus-spring-boot-starter`，内置 `InboxMessageStore` 选择 `jfoundry-inbox-mybatis-plus-spring-boot-starter`。两者均为显式选择；`jfoundry-persistence-mybatis-plus-spring-boot-starter` 只装配业务持久化，不会引入任一存储。SQL 模板仍由业务应用迁移流程拥有。
 
 这三个启动器还会引入 `mybatis-plus-spring-boot-native-image`，版本由 `jfoundry-spring-boot-dependencies` 管理，而不是由应用声明。该构件的自动配置只在 Spring AOT 处理期间生效，因此不会改变普通 JVM 启动。不要直接声明这个 Baomidou 坐标。

@@ -186,10 +186,7 @@ transactionRunner.run(() -> {
 </dependency>
 ```
 
-该能力会把 `JpaOutboxMessageEntity` 注册到默认 persistence unit，并提供由
-`JpaOutboxMessageStore` 支撑的默认 CDI `OutboxMessageStore`。应用声明自己的 CDI
-`OutboxMessageStore` Bean 即可覆盖它。和所有 jfoundry SQL 模板一样，应用仍负责通过自己的迁移流程维护
-`jfoundry_outbox_event` 表。
+默认 CDI 实现 `JdbcOutboxMessageStore` 复用 JPA 事务连接，应用可提供自己的 `OutboxMessageStore`。
 
 该能力只装配持久化。需要派发、载荷序列化或自动领域事件外部化时，请额外加入下文所述的显式 Outbox 运行时装配。
 
@@ -306,11 +303,7 @@ jfoundry.domain.event.dispatch.outbox.enabled=true
 </dependency>
 ```
 
-该能力会把 `JpaInboxMessageEntity` 注册到默认 persistence unit，并提供默认 CDI
-`JpaInboxClaimStrategy`、`InboxMessageStore` 和 `InboxTemplate` Bean。存储使用
-`JpaInboxMessageStore`，模板使用运行时的 `TransactionRunner` 建立领取、处理和失败状态的事务边界。
-内置领取策略会根据数据源产品选择，且只支持 PostgreSQL 与 MySQL。其他数据库应声明 CDI
-`JpaInboxClaimStrategy` Bean；应用也可以声明自己的 CDI `InboxMessageStore` 或 `InboxTemplate` Bean 覆盖默认实现。
+默认 CDI 实现 `JdbcInboxMessageStore` 复用 JPA 事务连接，应用可提供自己的 `InboxMessageStore`。默认的 `InboxTemplate` 使用 `TransactionRunner` 管理领取、处理和失败事务。
 
 应用仍负责把 Inbox SQL 模板复制到自己的迁移流程中，并维护 `jfoundry_inbox_message` 表。该能力只装配持久化，
 不提供派发器、调度器、序列化器、自动事件外部化或启动器。

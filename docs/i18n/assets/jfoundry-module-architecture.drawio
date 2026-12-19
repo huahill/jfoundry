@@ -1,6 +1,6 @@
 <mxfile host="Electron" agent="Codex">
   <diagram id="jfoundry-module-architecture" name="JFoundry repository architecture">
-    <mxGraphModel dx="1600" dy="1120" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="1120" math="0" shadow="0">
+    <mxGraphModel dx="1600" dy="1120" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="1330" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -8,53 +8,62 @@
         <mxCell id="title" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=24;fontStyle=1;fontColor=#1F2937;" value="jfoundry repository modules and dependency direction" vertex="1">
           <mxGeometry height="40" width="900" x="60" y="25" as="geometry" />
         </mxCell>
-        <mxCell id="subtitle" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=12;fontColor=#4B5563;" value="Dashed containers are source directory groupings. Solid arrows point to depended-on modules; dashed arrows show runtime composition. BOMs manage versions only." vertex="1">
+        <mxCell id="subtitle" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=12;fontColor=#4B5563;" value="Dashed outlines group source directories without aggregator POMs. Solid arrows show dependencies. Dashed arrows show runtime composition. BOMs manage versions." vertex="1">
           <mxGeometry height="30" width="1300" x="60" y="67" as="geometry" />
         </mxCell>
 
-        <mxCell id="runtime-group" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 6;strokeWidth=2;fillColor=#F8FAFC;strokeColor=#94A3B8;fontColor=#334155;fontSize=17;fontStyle=1;align=left;verticalAlign=top;spacingTop=14;spacingLeft=24;container=0;pointerEvents=0;" value="jfoundry-runtime/   source grouping (no aggregator POM)" vertex="1">
+        <mxCell id="runtime-group" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 6;strokeWidth=2;fillColor=#F8FAFC;strokeColor=#94A3B8;fontColor=#334155;fontSize=17;fontStyle=1;align=left;verticalAlign=top;spacingTop=14;spacingLeft=24;container=0;pointerEvents=0;" value="jfoundry-runtime/" vertex="1">
           <mxGeometry height="275" width="1480" x="60" y="115" as="geometry" />
         </mxCell>
-        <mxCell id="quarkus-runtime" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#E0F2FE;strokeColor=#0284C7;strokeWidth=2;fontColor=#0C4A6E;fontSize=14;align=center;verticalAlign=middle;spacing=10;" value="&lt;b&gt;jfoundry-quarkus&lt;/b&gt;&lt;br&gt;&lt;br&gt;capability runtime/deployment pairs&lt;br&gt;transactions, events, persistence&lt;br&gt;messaging, locks, HTTP&lt;br&gt;integration tests" vertex="1">
+        <mxCell id="quarkus-runtime" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#E0F2FE;strokeColor=#0284C7;strokeWidth=2;fontColor=#0C4A6E;fontSize=14;align=center;verticalAlign=middle;spacing=10;" value="&lt;b&gt;jfoundry-quarkus&lt;/b&gt;&lt;br&gt;&lt;br&gt;capability runtime/deployment pairs&lt;br&gt;transactions, events, persistence, workflow&lt;br&gt;messaging, locks, HTTP&lt;br&gt;integration tests" vertex="1">
           <mxGeometry height="145" width="300" x="90" y="190" as="geometry" />
         </mxCell>
         <mxCell id="jakarta-runtime" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;strokeWidth=2;fontColor=#78350F;fontSize=14;align=center;verticalAlign=middle;spacing=10;" value="&lt;b&gt;jfoundry-jakarta&lt;/b&gt;&lt;br&gt;&lt;br&gt;shared JAX-RS mechanics&lt;br&gt;separate Web and REST Client adapters&lt;br&gt;shared JTA coordination; no registration" vertex="1">
           <mxGeometry height="145" width="300" x="450" y="190" as="geometry" />
         </mxCell>
-        <mxCell id="helidon-runtime" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;strokeWidth=2;fontColor=#065F46;fontSize=14;align=center;verticalAlign=middle;spacing=10;" value="&lt;b&gt;jfoundry-helidon&lt;/b&gt;&lt;br&gt;&lt;br&gt;direct modules without -runtime&lt;br&gt;transaction / events / persistence / messaging / locks / HTTP&lt;br&gt;integration tests" vertex="1">
+        <mxCell id="helidon-runtime" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;strokeWidth=2;fontColor=#065F46;fontSize=14;align=center;verticalAlign=middle;spacing=10;" value="&lt;b&gt;jfoundry-helidon&lt;/b&gt;&lt;br&gt;&lt;br&gt;direct modules without -runtime&lt;br&gt;transactions, events, persistence&lt;br&gt;workflow, messaging, locks, HTTP&lt;br&gt;integration tests" vertex="1">
           <mxGeometry height="145" width="300" x="810" y="190" as="geometry" />
         </mxCell>
-        <mxCell id="spring-runtime" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FFE4E6;strokeColor=#E11D48;strokeWidth=2;fontColor=#881337;fontSize=14;align=center;verticalAlign=middle;spacing=10;" value="&lt;b&gt;jfoundry-spring&lt;/b&gt;&lt;br&gt;&lt;br&gt;Spring Framework adapters&lt;br&gt;separate Web MVC and REST Client Boot entry points&lt;br&gt;integration tests" vertex="1">
+        <mxCell id="spring-runtime" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FFE4E6;strokeColor=#E11D48;strokeWidth=2;fontColor=#881337;fontSize=14;align=center;verticalAlign=middle;spacing=10;" value="&lt;b&gt;jfoundry-spring&lt;/b&gt;&lt;br&gt;&lt;br&gt;Spring Framework adapters&lt;br&gt;workflow starters&lt;br&gt;separate Web MVC and REST Client Boot entry points&lt;br&gt;integration tests" vertex="1">
           <mxGeometry height="145" width="340" x="1170" y="190" as="geometry" />
         </mxCell>
 
-        <mxCell id="core-group" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 6;strokeWidth=2;fillColor=#F8FAFC;strokeColor=#94A3B8;fontColor=#334155;fontSize=17;fontStyle=1;align=left;verticalAlign=top;spacingTop=14;spacingLeft=24;container=0;pointerEvents=0;" value="jfoundry-core/   source grouping (no aggregator POM)" vertex="1">
+        <mxCell id="core-group" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 6;strokeWidth=2;fillColor=#F8FAFC;strokeColor=#94A3B8;fontColor=#334155;fontSize=17;fontStyle=1;align=left;verticalAlign=top;spacingTop=14;spacingLeft=24;container=0;pointerEvents=0;" value="jfoundry-core/" vertex="1">
           <mxGeometry height="390" width="1480" x="60" y="430" as="geometry" />
         </mxCell>
-        <mxCell id="architecture" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#F3E8FF;strokeColor=#9333EA;strokeWidth=2;fontColor=#581C87;fontSize=14;align=center;verticalAlign=middle;spacing=10;" value="&lt;b&gt;jfoundry-architecture&lt;/b&gt;&lt;br&gt;&lt;br&gt;jfoundry-architecture-test&lt;br&gt;ArchUnit rules" vertex="1">
-          <mxGeometry height="175" width="300" x="90" y="515" as="geometry" />
+        <mxCell id="domain" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;strokeWidth=2;fontColor=#172554;fontSize=14;align=center;verticalAlign=middle;spacing=10;" value="&lt;b&gt;jfoundry-domain&lt;/b&gt;&lt;br&gt;&lt;br&gt;jfoundry-domain-core&lt;br&gt;jfoundry-statemachine-core&lt;br&gt;jfoundry-workflow-core" vertex="1">
+          <mxGeometry height="175" width="360" x="90" y="515" as="geometry" />
         </mxCell>
-        <mxCell id="domain" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;strokeWidth=2;fontColor=#172554;fontSize=14;align=center;verticalAlign=middle;spacing=10;" value="&lt;b&gt;jfoundry-domain&lt;/b&gt;&lt;br&gt;&lt;br&gt;aggregates, value objects&lt;br&gt;domain events, repositories" vertex="1">
-          <mxGeometry height="175" width="300" x="450" y="515" as="geometry" />
+        <mxCell id="application" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;strokeWidth=2;fontColor=#14532D;fontSize=14;align=center;verticalAlign=middle;spacing=10;" value="&lt;b&gt;jfoundry-application&lt;/b&gt;&lt;br&gt;&lt;br&gt;services, transactions, Domain Event&lt;br&gt;messaging and serialization SPI&lt;br&gt;Outbox / Domain Event Outbox / Inbox&lt;br&gt;jfoundry-workflow-engine" vertex="1">
+          <mxGeometry height="175" width="360" x="620" y="515" as="geometry" />
         </mxCell>
-        <mxCell id="application" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;strokeWidth=2;fontColor=#14532D;fontSize=14;align=center;verticalAlign=middle;spacing=10;" value="&lt;b&gt;jfoundry-application&lt;/b&gt;&lt;br&gt;&lt;br&gt;services, transactions, Domain Event&lt;br&gt;messaging and serialization SPI&lt;br&gt;generic Outbox / Domain Event Outbox / Inbox" vertex="1">
-          <mxGeometry height="175" width="300" x="810" y="515" as="geometry" />
-        </mxCell>
-        <mxCell id="infrastructure" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;strokeWidth=2;fontColor=#78350F;fontSize=14;align=center;verticalAlign=middle;spacing=10;" value="&lt;b&gt;jfoundry-infrastructure&lt;/b&gt;&lt;br&gt;&lt;br&gt;persistence and message stores&lt;br&gt;event-neutral observer + persistence bridge&lt;br&gt;serialization, locks, observability&lt;br&gt;job execution and Web semantics" vertex="1">
-          <mxGeometry height="175" width="300" x="1170" y="515" as="geometry" />
+        <mxCell id="infrastructure" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;strokeWidth=2;fontColor=#78350F;fontSize=14;align=center;verticalAlign=middle;spacing=10;" value="&lt;b&gt;jfoundry-infrastructure&lt;/b&gt;&lt;br&gt;&lt;br&gt;JDBC access and persistence contracts&lt;br&gt;Workflow, Inbox and Outbox JDBC stores&lt;br&gt;Domain Event persistence bridge&lt;br&gt;Web and job execution support" vertex="1">
+          <mxGeometry height="175" width="360" x="1150" y="515" as="geometry" />
         </mxCell>
         <mxCell id="consumer-note" parent="1" style="text;html=1;align=center;verticalAlign=middle;fontSize=13;fontColor=#475569;" value="Consumers select jfoundry-dependencies plus one runtime BOM; runtime BOMs manage runtime-specific JFoundry modules." vertex="1">
-          <mxGeometry height="40" width="1200" x="200" y="745" as="geometry" />
+          <mxGeometry height="40" width="1200" x="200" y="755" as="geometry" />
         </mxCell>
 
-        <mxCell id="bom-group" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 6;strokeWidth=2;fillColor=#F8FAFC;strokeColor=#94A3B8;fontColor=#334155;fontSize=17;fontStyle=1;align=left;verticalAlign=top;spacingTop=14;spacingLeft=24;container=0;pointerEvents=0;" value="jfoundry-boms/   source grouping (no aggregator POM)" vertex="1">
-          <mxGeometry height="230" width="1480" x="60" y="850" as="geometry" />
+        <mxCell id="integrations-group" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 6;strokeWidth=2;fillColor=#F8FAFC;strokeColor=#94A3B8;fontColor=#334155;fontSize=17;fontStyle=1;align=left;verticalAlign=top;spacingTop=14;spacingLeft=24;container=0;pointerEvents=0;" value="jfoundry-integrations/" vertex="1">
+          <mxGeometry height="185" width="720" x="60" y="850" as="geometry" />
+        </mxCell>
+        <mxCell id="integrations-card" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#CCFBF1;strokeColor=#0D9488;strokeWidth=2;fontColor=#134E4A;fontSize=14;align=center;verticalAlign=middle;spacing=10;" value="&lt;b&gt;Optional technology adapters&lt;/b&gt;&lt;br&gt;&lt;br&gt;JPA and MyBatis-Plus persistence&lt;br&gt;Jackson, Redisson and OpenTelemetry" vertex="1">
+          <mxGeometry height="105" width="660" x="90" y="905" as="geometry" />
+        </mxCell>
+        <mxCell id="testing-group" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 6;strokeWidth=2;fillColor=#F8FAFC;strokeColor=#94A3B8;fontColor=#334155;fontSize=17;fontStyle=1;align=left;verticalAlign=top;spacingTop=14;spacingLeft=24;container=0;pointerEvents=0;" value="jfoundry-testing/" vertex="1">
+          <mxGeometry height="185" width="720" x="820" y="850" as="geometry" />
+        </mxCell>
+        <mxCell id="testing-card" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#F3E8FF;strokeColor=#9333EA;strokeWidth=2;fontColor=#581C87;fontSize=14;align=center;verticalAlign=middle;spacing=10;" value="&lt;b&gt;jfoundry-test-support&lt;/b&gt; (test scope)&lt;br&gt;&lt;br&gt;ArchUnit rules, in-memory repositories and event test doubles&lt;br&gt;State machine diagrams" vertex="1">
+          <mxGeometry height="105" width="660" x="850" y="905" as="geometry" />
+        </mxCell>
+        <mxCell id="bom-group" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 6;strokeWidth=2;fillColor=#F8FAFC;strokeColor=#94A3B8;fontColor=#334155;fontSize=17;fontStyle=1;align=left;verticalAlign=top;spacingTop=14;spacingLeft=24;container=0;pointerEvents=0;" value="jfoundry-boms/" vertex="1">
+          <mxGeometry height="230" width="1480" x="60" y="1060" as="geometry" />
         </mxCell>
         <mxCell id="core-boms" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#F3F4F6;strokeColor=#6B7280;strokeWidth=2;fontColor=#374151;fontSize=14;align=center;verticalAlign=middle;spacing=10;" value="&lt;b&gt;Core dependency management&lt;/b&gt;&lt;br&gt;&lt;br&gt;jfoundry-dependencies&lt;br&gt;foundation and modules BOMs" vertex="1">
-          <mxGeometry height="125" width="650" x="90" y="925" as="geometry" />
+          <mxGeometry height="125" width="650" x="90" y="1135" as="geometry" />
         </mxCell>
         <mxCell id="runtime-boms" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#F3F4F6;strokeColor=#6B7280;strokeWidth=2;fontColor=#374151;fontSize=14;align=center;verticalAlign=middle;spacing=10;" value="&lt;b&gt;Runtime dependency management&lt;/b&gt;&lt;br&gt;&lt;br&gt;Spring Boot / Spring Cloud / Jakarta / Quarkus / Helidon BOMs&lt;br&gt;runtime-specific JFoundry modules&lt;br&gt;jfoundry-spring-boot-parent&lt;br&gt;jfoundry-quarkus-build (internal)" vertex="1">
-          <mxGeometry height="125" width="650" x="860" y="925" as="geometry" />
+          <mxGeometry height="125" width="650" x="860" y="1135" as="geometry" />
         </mxCell>
 
         <mxCell id="e-application-domain" edge="1" parent="1" source="application" target="domain" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;strokeColor=#16A34A;fontColor=#166534;fontSize=11;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.42;exitDx=0;exitDy=0;entryX=1;entryY=0.42;entryDx=0;entryDy=0;endArrow=block;endFill=1;" value="depends on">
@@ -66,8 +75,8 @@
         <mxCell id="e-infrastructure-domain" edge="1" parent="1" source="infrastructure" target="domain" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=2;strokeColor=#D97706;fontColor=#92400E;fontSize=11;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;endArrow=block;endFill=1;" value="uses">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1320" y="720" />
-              <mxPoint x="600" y="720" />
+              <mxPoint x="1330" y="720" />
+              <mxPoint x="270" y="720" />
             </Array>
           </mxGeometry>
         </mxCell>

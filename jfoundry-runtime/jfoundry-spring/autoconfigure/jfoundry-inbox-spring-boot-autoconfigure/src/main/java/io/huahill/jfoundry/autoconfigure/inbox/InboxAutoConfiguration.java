@@ -12,7 +12,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.context.annotation.Bean;
 
 @AutoConfiguration
-@AutoConfigureAfter({InboxMybatisPlusAutoConfiguration.class, TransactionRunnerAutoConfiguration.class})
+@AutoConfigureAfter({InboxJdbcAutoConfiguration.class, TransactionRunnerAutoConfiguration.class})
 @ConditionalOnClass(InboxTemplate.class)
 public class InboxAutoConfiguration {
 

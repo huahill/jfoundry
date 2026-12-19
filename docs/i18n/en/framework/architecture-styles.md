@@ -14,8 +14,7 @@ annotations. Onion annotations are already available through jfoundry core modul
 users declare `org.jmolecules:jmolecules-hexagonal-architecture`; CQRS users declare
 `org.jmolecules:jmolecules-cqrs-architecture`. The jfoundry BOM chain manages their versions.
 
-`jfoundry-architecture` aggregates `jfoundry-architecture-test`, which supplies reusable ArchUnit
-rules. It is not an annotation dependency for business code.
+Use `jfoundry-test-support` in `test` scope for reusable ArchUnit rules.
 
 ## Hexagonal
 

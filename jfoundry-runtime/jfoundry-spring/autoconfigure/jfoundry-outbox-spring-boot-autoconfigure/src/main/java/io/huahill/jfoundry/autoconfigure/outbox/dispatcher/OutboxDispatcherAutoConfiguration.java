@@ -28,7 +28,7 @@ import java.util.Optional;
 @AutoConfiguration
 @AutoConfigureAfter(
         value = TransactionRunnerAutoConfiguration.class,
-        name = "io.huahill.jfoundry.autoconfigure.outbox.persistence.OutboxMybatisPlusAutoConfiguration"
+        name = "io.huahill.jfoundry.autoconfigure.outbox.persistence.OutboxJdbcAutoConfiguration"
 )
 @ConditionalOnClass({OutboxMessageStore.class, MessageSender.class, JdkOutboxWorker.class})
 @EnableConfigurationProperties(OutboxDispatcherProperties.class)

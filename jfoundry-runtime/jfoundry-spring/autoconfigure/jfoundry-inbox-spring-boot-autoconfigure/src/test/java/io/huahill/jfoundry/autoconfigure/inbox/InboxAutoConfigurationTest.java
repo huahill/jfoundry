@@ -7,11 +7,9 @@ import io.huahill.jfoundry.application.inbox.InboxTemplate;
 import io.huahill.jfoundry.application.transaction.TransactionCallback;
 import io.huahill.jfoundry.application.transaction.TransactionOptions;
 import io.huahill.jfoundry.application.transaction.TransactionRunner;
-import io.huahill.jfoundry.infrastructure.inbox.mybatis.InboxMessageMapper;
-import io.huahill.jfoundry.infrastructure.inbox.mybatis.MybatisPlusInboxMessageStore;
+import io.huahill.jfoundry.infrastructure.jdbc.JdbcConnectionAccess;
+import io.huahill.jfoundry.infrastructure.inbox.jdbc.JdbcInboxMessageStore;
 import org.junit.jupiter.api.Test;
-import org.apache.ibatis.session.SqlSessionFactory;
-import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
@@ -23,7 +21,7 @@ class InboxAutoConfigurationTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(
                     InboxAutoConfiguration.class,
-                    InboxMybatisPlusAutoConfiguration.class))
+                    InboxJdbcAutoConfiguration.class))
             .withBean(CountingTransactionRunner.class, CountingTransactionRunner::new);
 
     @Test
@@ -43,20 +41,18 @@ class InboxAutoConfigurationTest {
     }
 
     @Test
-    void createsMybatisPlusInboxMessageStoreWhenMapperExists() {
-        runner.withBean(InboxMessageMapper.class, () -> mock(InboxMessageMapper.class))
-                .withBean(SqlSessionFactory.class, () -> mock(SqlSessionFactory.class))
+    void createsJdbcInboxMessageStoreWhenConnectionAccessExists() {
+        runner.withBean(JdbcConnectionAccess.class, () -> mock(JdbcConnectionAccess.class))
                 .run(context -> {
                     assertThat(context).hasSingleBean(InboxMessageStore.class);
                     assertThat(context.getBean(InboxMessageStore.class))
-                            .isInstanceOf(MybatisPlusInboxMessageStore.class);
+                            .isInstanceOf(JdbcInboxMessageStore.class);
                 });
     }
 
     @Test
-    void createsTemplateFromAutoConfiguredMybatisPlusStore() {
-        runner.withBean(InboxMessageMapper.class, () -> mock(InboxMessageMapper.class))
-                .withBean(SqlSessionFactory.class, () -> mock(SqlSessionFactory.class))
+    void createsTemplateFromAutoConfiguredJdbcStore() {
+        runner.withBean(JdbcConnectionAccess.class, () -> mock(JdbcConnectionAccess.class))
                 .run(context -> {
                     assertThat(context).hasSingleBean(InboxMessageStore.class);
                     assertThat(context).hasSingleBean(InboxTemplate.class);
@@ -74,13 +70,6 @@ class InboxAutoConfigurationTest {
                 });
     }
 
-    @Test
-    void bindsMapperScanToTheDefaultSqlSessionFactoryForAot() {
-        MapperScan mapperScan = InboxMybatisPlusAutoConfiguration.class
-                .getAnnotation(MapperScan.class);
-
-        assertThat(mapperScan.sqlSessionFactoryRef()).isEqualTo("sqlSessionFactory");
-    }
 
     static class StubInboxMessageStore implements InboxMessageStore {
 

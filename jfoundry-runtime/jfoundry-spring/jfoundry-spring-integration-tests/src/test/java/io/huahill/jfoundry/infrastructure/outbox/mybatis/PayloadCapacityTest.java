@@ -1,5 +1,6 @@
 package io.huahill.jfoundry.infrastructure.outbox.mybatis;
 
+import io.huahill.jfoundry.infrastructure.outbox.jdbc.JdbcOutboxMessageStore;
 import io.huahill.jfoundry.application.outbox.OutboxMessage;
 import io.huahill.jfoundry.application.outbox.OutboxMessageStatus;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,11 +30,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PayloadCapacityTest {
 
     @Autowired
-    private MybatisPlusOutboxMessageStore repository;
+    private JdbcOutboxMessageStore repository;
 
     @BeforeEach
-    void cleanDb(@Autowired OutboxMapper mapper) {
-        mapper.delete(null);
+    void cleanDb(@Autowired org.springframework.jdbc.core.JdbcTemplate jdbc) {
+        jdbc.update("DELETE FROM jfoundry_outbox_event");
     }
 
     @Test

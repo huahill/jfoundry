@@ -7,9 +7,7 @@ import com.rabbitmq.client.GetResponse;
 import io.huahill.jfoundry.application.messaging.SendResult;
 import io.huahill.jfoundry.application.messaging.MessageSender;
 import io.huahill.jfoundry.application.outbox.DefaultOutboxDispatchService;
-import io.huahill.jfoundry.infrastructure.outbox.mybatis.MybatisPlusOutboxMessageStore;
-import io.huahill.jfoundry.infrastructure.outbox.mybatis.OutboxData;
-import io.huahill.jfoundry.infrastructure.outbox.mybatis.OutboxMapper;
+import io.huahill.jfoundry.infrastructure.outbox.jdbc.JdbcOutboxMessageStore;
 import io.huahill.jfoundry.integration.support.OutboxInboxDatabaseConfig;
 import io.huahill.jfoundry.integration.support.OutboxMessages;
 import io.huahill.jfoundry.integration.support.SqlScripts;
@@ -52,10 +50,10 @@ class RabbitOutboxDispatchIT {
     static final RabbitMQContainer rabbitmq = new RabbitMQContainer("rabbitmq:3.13-management-alpine");
 
     @Autowired
-    private MybatisPlusOutboxMessageStore store;
+    private JdbcOutboxMessageStore store;
 
     @Autowired
-    private OutboxMapper mapper;
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @DynamicPropertySource
     static void registerProperties(DynamicPropertyRegistry registry) {
@@ -72,7 +70,7 @@ class RabbitOutboxDispatchIT {
 
     @BeforeEach
     void cleanDb() throws Exception {
-        mapper.delete(null);
+        jdbc.update("DELETE FROM jfoundry_outbox_event");
         try (Connection connection = connectionFactory().newConnection();
              Channel channel = connection.createChannel()) {
             channel.exchangeDeclare(EXCHANGE, "direct", true, false, null);
@@ -103,11 +101,11 @@ class RabbitOutboxDispatchIT {
         String payload = singleMessage();
 
         assertThat(payload).isEqualTo("{\"event\":\"created\"}");
-        OutboxData data = mapper.selectById("evt-rabbit-1");
-        assertThat(data.getStatus()).isEqualTo("PUBLISHED");
-        assertThat(data.getClaimToken()).isNull();
-        assertThat(data.getClaimedAt()).isNull();
-        assertThat(data.getClaimedBy()).isNull();
+        var data = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_event WHERE event_id = ?", "evt-rabbit-1");
+        assertThat(data.get("status")).isEqualTo("PUBLISHED");
+        assertThat(data.get("claim_token")).isNull();
+        assertThat(data.get("claimed_at")).isNull();
+        assertThat(data.get("claimed_by")).isNull();
     }
 
     @Test
@@ -125,14 +123,14 @@ class RabbitOutboxDispatchIT {
                 retry -> Duration.ofMillis(10),
                 "it-pod").dispatch(10);
 
-        OutboxData data = mapper.selectById("evt-rabbit-fail");
-        assertThat(data.getStatus()).isEqualTo("FAILED");
-        assertThat(data.getRetryCount()).isEqualTo(1);
-        assertThat(data.getErrorMessage()).contains("broker down");
-        assertThat(data.getNextRetryAt()).isNotNull();
-        assertThat(data.getClaimToken()).isNull();
-        assertThat(data.getClaimedAt()).isNull();
-        assertThat(data.getClaimedBy()).isNull();
+        var data = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_event WHERE event_id = ?", "evt-rabbit-fail");
+        assertThat(data.get("status")).isEqualTo("FAILED");
+        assertThat(data.get("retry_count")).isEqualTo(1);
+        assertThat(((String) data.get("error_message"))).contains("broker down");
+        assertThat(data.get("next_retry_at")).isNotNull();
+        assertThat(data.get("claim_token")).isNull();
+        assertThat(data.get("claimed_at")).isNull();
+        assertThat(data.get("claimed_by")).isNull();
     }
 
     private static ConnectionFactory connectionFactory() {

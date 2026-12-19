@@ -1,7 +1,7 @@
 package io.huahill.jfoundry.integration.nativeimage.jpa;
 
 import io.huahill.jfoundry.application.outbox.OutboxMessageStore;
-import io.huahill.jfoundry.infrastructure.outbox.jpa.JpaOutboxMessageStore;
+import io.huahill.jfoundry.infrastructure.outbox.jdbc.JdbcOutboxMessageStore;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -18,9 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Testcontainers
 @ActiveProfiles("native-jpa")
 @SpringBootTest(classes = NativeJpaOutboxApplication.class,
-        properties = "spring.autoconfigure.exclude="
-                + "io.huahill.jfoundry.autoconfigure.inbox.InboxJpaEntityScanAutoConfiguration,"
-                + "io.huahill.jfoundry.autoconfigure.outbox.persistence.OutboxMybatisPlusAutoConfiguration",
+        properties = "spring.autoconfigure.exclude=io.huahill.jfoundry.autoconfigure.jdbc.MybatisPlusConnectionAutoConfiguration",
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class NativeJpaOutboxApplicationTest {
     @Container
@@ -41,7 +39,7 @@ class NativeJpaOutboxApplicationTest {
 
     @Test
     void applicationServiceCommitsAndRollsBackWithItsJpaOutbox() throws Exception {
-        assertThat(outboxStore).isInstanceOf(JpaOutboxMessageStore.class);
+        assertThat(outboxStore).isInstanceOf(JdbcOutboxMessageStore.class);
         NativeJpaOutboxAssertions.verify(port, postgresql.getJdbcUrl(),
                 postgresql.getUsername(), postgresql.getPassword());
     }

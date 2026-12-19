@@ -11,7 +11,7 @@
     <artifactId>jfoundry-outbox-jpa-quarkus-deployment</artifactId>
 
     <name>jfoundry-outbox-jpa-quarkus-deployment</name>
-    <description>Quarkus build-time registration for the jfoundry JPA Outbox store.</description>
+    <description>Quarkus build-time registration for the JDBC Outbox store on the JPA transaction connection.</description>
 
     <dependencies>
         <dependency>

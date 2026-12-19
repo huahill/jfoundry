@@ -132,7 +132,7 @@ class SpringBootParentPomTest {
         }
     }
 
-    private String expectedLiteralScmTag(String reactorVersion) {
+    private String expectedLiteralScmTag(String reactorVersion) throws Exception {
         if (!reactorVersion.endsWith("-SNAPSHOT")) {
             return "v" + reactorVersion;
         }
@@ -143,7 +143,12 @@ class SpringBootParentPomTest {
         assertThat(parts).as("SNAPSHOT version segments").hasSize(3);
         assertThat(parts[2]).as("SNAPSHOT patch version").isEqualTo("0");
         int minor = Integer.parseInt(parts[1]);
-        assertThat(minor).as("SNAPSHOT minor version").isPositive();
+        if (minor == 0) {
+            Element root = document(Path.of("..", "..", "pom.xml")).getDocumentElement();
+            String tag = childText(child(root, "properties"), "jfoundry.previous-major-tag");
+            assertThat(tag).matches("v" + (Integer.parseInt(parts[0]) - 1) + "[.][0-9]+[.][0-9]+");
+            return tag;
+        }
         return "v%s.%d.0".formatted(parts[0], minor - 1);
     }
 
@@ -199,8 +204,9 @@ class SpringBootParentPomTest {
         Document boot = document(Path.of("..", "jfoundry-spring-boot-dependencies", "pom.xml"));
         Document aggregate = document(Path.of("..", "jfoundry-dependencies", "pom.xml"));
         Document foundation = document(Path.of("..", "jfoundry-foundation-dependencies", "pom.xml"));
-        Document architecture = document(Path.of("..", "..", "jfoundry-core", "jfoundry-architecture",
-                "jfoundry-architecture-test", "pom.xml"));
+        Document testSupport = document(Path.of("..", "..", "jfoundry-testing", "jfoundry-test-support", "pom.xml"));
+
+        assertThat(managesDependency(aggregate, "io.github.huahill", "jfoundry-test-support")).isTrue();
 
         assertThat(importedBoms(boot)).contains(
                 new Coordinate("io.github.huahill", "jfoundry-dependencies", "${project.version}"));
@@ -208,7 +214,7 @@ class SpringBootParentPomTest {
                 new Coordinate("io.github.huahill", "jfoundry-foundation-dependencies", "${project.version}"));
         assertThat(importedBoms(foundation)).contains(
                 new Coordinate("org.jmolecules", "jmolecules-bom", "${jmolecules.version}"));
-        Element dependencies = child(architecture.getDocumentElement(), "dependencies");
+        Element dependencies = child(testSupport.getDocumentElement(), "dependencies");
         for (String artifact : List.of("jmolecules-hexagonal-architecture", "jmolecules-onion-architecture",
                 "jmolecules-cqrs-architecture")) {
             assertThat(children(dependencies, "dependency").stream()
@@ -378,14 +384,25 @@ class SpringBootParentPomTest {
         assertThat(dependency(persistence, "com.baomidou", "mybatis-plus-spring-boot4-starter"))
                 .satisfies(it -> assertThat(childText(it, "scope")).isEqualTo("test"));
 
-        for (Document document : List.of(inbox, outbox)) {
+        Document workflow = document(autoconfigure.resolve("jfoundry-workflow-spring-boot-autoconfigure/pom.xml"));
+        Document jdbc = document(autoconfigure.resolve("jfoundry-jdbc-spring-boot-support/pom.xml"));
+        for (Document document : List.of(inbox, outbox, workflow, jdbc)) {
             assertThat(dependency(document, "org.mybatis", "mybatis-spring")).isNull();
-            assertThat(dependency(document, "com.baomidou", "mybatis-plus-spring-boot4-starter"))
-                    .satisfies(it -> {
-                        assertThat(childText(it, "scope")).isEqualTo("provided");
-                        assertThat(childText(it, "optional")).isEqualTo("true");
-                    });
         }
+        for (Document document : List.of(inbox, outbox, workflow)) {
+            assertThat(dependency(document, "io.github.huahill", "jfoundry-jdbc-spring-boot-support")).isNotNull();
+            assertThat(dependency(document, "org.springframework", "spring-orm")).isNull();
+        }
+        for (Document document : List.of(inbox, workflow)) {
+            assertThat(dependency(document, "com.baomidou", "mybatis-plus-spring-boot4-starter")).isNull();
+        }
+        assertThat(dependency(outbox, "com.baomidou", "mybatis-plus-spring-boot4-starter"))
+                .satisfies(it -> assertThat(childText(it, "scope")).isEqualTo("test"));
+        assertThat(dependency(jdbc, "com.baomidou", "mybatis-plus-spring-boot4-starter"))
+                .isNotNull().satisfies(it -> {
+                    assertThat(childText(it, "scope")).isEqualTo("provided");
+                    assertThat(childText(it, "optional")).isEqualTo("true");
+                });
     }
 
     @Test

@@ -6,7 +6,9 @@
 
 jfoundry core 模块不得依赖 Spring、Spring Boot、Helidon、Quarkus、Micronaut、CDI 或 Jakarta EE 运行时集成 API。jMolecules 和 `slf4j-api` 等稳定且低侵入的库只有在表达契约时才可进入 core。
 
-`jfoundry-core` 是运行时无关框架模块的目录分组，包含领域、架构、应用和基础设施模块；它不改变这些模块内部的 Onion 依赖方向。`jfoundry-runtime` 聚合外层运行时适配器。`jfoundry-jakarta` 包含由多个 Jakarta 运行时复用的可移植 JAX-RS 与 JTA 实现，但不负责 CDI 注册或容器生命周期。Spring 使用 `runtime/`、`autoconfigure/` 和 `starters/`，Quarkus 使用 `runtime/` 和 `deployment/`；每种运行时均直接包含一个 `jfoundry-<runtime>-integration-tests` 模块。
+`jfoundry-core`、`jfoundry-integrations`、`jfoundry-runtime` 和 `jfoundry-testing` 都是目录分组，各自没有聚合 POM。根 POM 直接列出 `jfoundry-core` 下的领域、应用和基础设施三个聚合模块。测试工具由 `jfoundry-testing` 下的独立模块提供，使用方只在测试期依赖它。
+
+`jfoundry-runtime` 存放外层运行时适配器。`jfoundry-jakarta` 包含由多个 Jakarta 运行时复用的可移植 JAX-RS 与 JTA 实现，但不负责 CDI 注册或容器生命周期。Spring 使用 `runtime/`、`autoconfigure/` 和 `starters/`，Quarkus 使用 `runtime/` 和 `deployment/`；每种运行时均直接包含一个 `jfoundry-<runtime>-integration-tests` 模块。
 
 框架内部用 jMolecules 注解声明 Onion 简化风格的环：`io.huahill.jfoundry.domain..` 是领域环，`io.huahill.jfoundry.application..` 是应用环；基础设施环除 `io.huahill.jfoundry.infrastructure..` 外，还包含共享的 HTTP、入站 Web 和 Problem Details 适配器包根 `http..`、`web..`、`webmvc..` 与 `problem..`。`jfoundry-jakarta` 和 `jfoundry-runtime` 下的运行时适配器在各自的包上声明 `@InfrastructureRing`。Spring Boot 自动配置和 Quarkus deployment 模块是装配代码，不属于任何环。`FrameworkModuleRules` 守护这些边界，每个 `jfoundry-<runtime>-integration-tests` 模块会在其类路径上执行这组规则。
 
@@ -14,9 +16,11 @@ jfoundry core 模块不得依赖 Spring、Spring Boot、Helidon、Quarkus、Micr
 
 | 区域 | 模块 |
 |------|------|
-| 领域与架构 | `jfoundry-domain`、`jfoundry-architecture`、`jfoundry-architecture-test` |
-| 应用契约 | `jfoundry-application-core`、`jfoundry-transaction-core`、`jfoundry-domain-event-core`、`jfoundry-messaging-core`、`jfoundry-outbox-core`、`jfoundry-domain-event-outbox-core`、`jfoundry-inbox-core` |
-| 运行时无关适配器 | `jfoundry-persistence-core`、`jfoundry-persistence-mybatis-plus`、`jfoundry-persistence-jpa`、`jfoundry-domain-event-persistence-bridge`、`jfoundry-messaging-jackson`、Outbox/Inbox MyBatis-Plus 与 JPA 存储 |
+| 领域 | `jfoundry-domain-core`、`jfoundry-statemachine-core`、`jfoundry-workflow-core` |
+| 测试支持 | `jfoundry-test-support`（`test` 作用域） |
+| 应用契约 | `jfoundry-application-core`、`jfoundry-transaction-core`、`jfoundry-domain-event-core`、`jfoundry-messaging-core`、`jfoundry-outbox-core`、`jfoundry-domain-event-outbox-core`、`jfoundry-inbox-core`、`jfoundry-workflow-engine` |
+| 核心基础设施 | `jfoundry-persistence-core`、`jfoundry-domain-event-persistence-bridge`、`jfoundry-web`、`jfoundry-jdbc`、`jfoundry-workflow-jdbc`、`jfoundry-inbox-jdbc`、`jfoundry-outbox-jdbc` |
+| 可选技术适配 | `jfoundry-persistence-jpa`、`jfoundry-persistence-mybatis-plus`、`jfoundry-lock-redisson`、`jfoundry-messaging-jackson`、`jfoundry-observability-otel` |
 | 共享 Jakarta 适配器 | `jfoundry-http-jaxrs`、`jfoundry-web-jaxrs`、`jfoundry-restclient-jaxrs`、`jfoundry-transaction-jta`、`jfoundry-domain-event-jta`、`jfoundry-lock-el` |
 | Spring 运行时集成 | `jfoundry-runtime/jfoundry-spring/runtime/*` |
 | Spring Boot 集成 | `jfoundry-runtime/jfoundry-spring/autoconfigure/*`、`jfoundry-runtime/jfoundry-spring/starters/*` |
@@ -58,9 +62,9 @@ Spring Boot 自动配置模块与启动器仍按能力划分。
   配置项、日志桥、构建期处理与原生镜像集成。
 - Quarkus 运行时和原生镜像验证位于 `jfoundry-runtime/jfoundry-quarkus/jfoundry-quarkus-integration-tests`；未来的 Quarkus 中间件或 Testcontainers 验证也位于该模块。
 - Helidon CDI 生命周期、JTA、JAX-RS、调度和 JPA 集成位于 `jfoundry-runtime/jfoundry-helidon` 下直接按能力划分的模块；当前原生镜像验证位于 `jfoundry-runtime/jfoundry-helidon/jfoundry-helidon-integration-tests`，未来的 Helidon 中间件或 Testcontainers 验证也位于该模块。Helidon 没有中间 `runtime` 目录、JFoundry 部署模块或启动器层。
-- 使用方应直接依赖领域、应用、架构风格和框架无关适配器模块。运行时专属启动器只是依赖入口，
+- 使用方应直接依赖领域、应用和框架无关适配器模块。运行时专属启动器只是依赖入口，
   不得承载运行时行为。
-- 运行时无关的数据库、序列化器和调度适配器位于 `jfoundry-core/jfoundry-infrastructure`。
+- 核心基础设施位于 `jfoundry-core/jfoundry-infrastructure`。可选技术适配器位于 `jfoundry-integrations`。该目录与 `jfoundry-runtime` 一样只做分组，子模块直接继承根 POM。
 - 消息代理客户端 `MessageSender` 适配器位于各自的运行时集成；应用层 `MessageSender` 与 `SendResult` 契约仍保持运行时无关。
 - 运行时特定的中间件集成测试和 Testcontainers 兼容性验证位于相应运行时直接包含的集成测试模块；运行时无关测试紧邻其所验证的 core 或 infrastructure 实现。
 
@@ -70,7 +74,7 @@ Spring Boot 自动配置模块与启动器仍按能力划分。
 
 Foundation 不得再声明 Spring Boot、Quarkus 或 Helidon 平台 BOM 已经管理的栈，包括 JUnit、Mockito、Jackson、SLF4J、OpenTelemetry、Kafka/RabbitMQ/RocketMQ 客户端、Hibernate 和 JDBC 驱动。这些版本跟随选定运行时。根 `jfoundry-parent` 可以导入 JUnit、Jackson、OpenTelemetry、SLF4J、Mockito 和 AssertJ BOM 以便编译 JFoundry 自身。它不得直接钉死这些 GA，否则会覆盖更近的运行时 BOM。这些 BOM 的版本属性使用运行时平台尚未占用的名称。
 
-公共 `jfoundry-dependencies` BOM 管理 DDD、架构风格和框架无关模块。各运行时 BOM 管理对应的运行时模块：`jfoundry-spring-boot-dependencies` 管理 Spring Boot 集成坐标，`jfoundry-quarkus-dependencies` 管理 Quarkus 坐标，`jfoundry-helidon-dependencies` 管理 Helidon 坐标。Quarkus 和 Helidon 共同导入 `jfoundry-jakarta-dependencies` 以管理可移植 Jakarta 适配器。运行时 BOM 与聚合 BOM、Foundation BOM 保持独立。若官方平台 BOM 会破坏 Foundation 所管理的运行时无关组件，运行时 BOM 可以提供范围严格且已记录原因的兼容性覆盖；Helidon 与 Quarkus 的 Jackson annotations 覆盖，以及 Helidon 对 Testcontainers 核心坐标的覆盖，即属于此类例外。
+公共 `jfoundry-dependencies` BOM 管理 DDD、测试支持和框架无关模块。各运行时 BOM 管理对应的运行时模块：`jfoundry-spring-boot-dependencies` 管理 Spring Boot 集成坐标，`jfoundry-quarkus-dependencies` 管理 Quarkus 坐标，`jfoundry-helidon-dependencies` 管理 Helidon 坐标。Quarkus 和 Helidon 共同导入 `jfoundry-jakarta-dependencies` 以管理可移植 Jakarta 适配器。运行时 BOM 与聚合 BOM、Foundation BOM 保持独立。若官方平台 BOM 会破坏 Foundation 所管理的运行时无关组件，运行时 BOM 可以提供范围严格且已记录原因的兼容性覆盖；Helidon 与 Quarkus 的 Jackson annotations 覆盖，以及 Helidon 对 Testcontainers 核心坐标的覆盖，即属于此类例外。
 
 测试依赖遵循同一边界。core 模块可以使用运行时无关的 JUnit、AssertJ、Mockito、H2 或持久化框架原生测试支持。凡是启动 Spring、Quarkus 或 Helidon 的测试，都必须位于对应的直接运行时集成测试模块，并在该模块中声明相应运行时测试栈。
 
@@ -112,7 +116,7 @@ CI 在 Maven 测试前运行 `scripts/verify-dependency-boundaries.sh`。该 XML
 `OutboxDispatcherProperties` 及关联属性位于这里，因为属性绑定属于 Boot 职责。可选的领域事件到 Outbox 派发器位于
 `jfoundry-domain-event-outbox-spring`；只有应用同时需要两项能力时才显式组合。
 
-`jfoundry-outbox-jpa` 和 `jfoundry-inbox-jpa` 是运行时无关的 Jakarta Persistence 适配器。它们实现 Outbox 和 Inbox 存储 SPI，不要求 Spring 或 Spring Boot。它们的 Spring Boot 启动器，即 `jfoundry-outbox-jpa-spring-boot-starter` 和 `jfoundry-inbox-jpa-spring-boot-starter`，是显式能力选择；通用 `jfoundry-persistence-jpa-spring-boot-starter` 只提供业务 JPA 运行时装配，不会引入任一存储。
+框架表通过 JDBC 访问。Workflow、Inbox、Outbox 分别使用 `jfoundry-workflow-jdbc`、`jfoundry-inbox-jdbc`、`jfoundry-outbox-jdbc`。运行时通过 `JdbcConnectionAccess` 提供业务事务使用的连接。应用负责迁移建表，框架不会自动建表。生产数据库支持 MySQL 和 PostgreSQL，H2 用于本地测试。首次访问其他数据库产品时会拒绝执行，增加支持需要补齐建表模板、分页、行锁、原子领取和真实数据库事务测试。
 
 实现机制和数据库限制属于 [JPA 实现指南](../persistence/jpa.md)。能力状态模型和 SQL 模板策略属于[可靠消息](../capabilities/reliable-messaging.md)。
 

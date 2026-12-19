@@ -1,7 +1,7 @@
 package io.huahill.jfoundry.integration.nativeimage.jpa;
 
 import io.huahill.jfoundry.application.outbox.OutboxMessageStore;
-import io.huahill.jfoundry.infrastructure.outbox.jpa.JpaOutboxMessageStore;
+import io.huahill.jfoundry.infrastructure.outbox.jdbc.JdbcOutboxMessageStore;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -22,7 +22,7 @@ class NativeJpaOutboxResource {
 
     @GetMapping("/jfoundry/native/jpa/ready")
     String ready() throws Exception {
-        if (!(outbox instanceof JpaOutboxMessageStore)) {
+        if (!(outbox instanceof JdbcOutboxMessageStore)) {
             throw new IllegalStateException("The consumer must use the JPA Outbox store.");
         }
         // Constructing an HTTPS URL requires its protocol handler in the native image.

@@ -30,44 +30,15 @@ Hibernate 可用性失败转换。
 ### 直接装配 JPA 或 Hibernate
 
 JPA 适配器是运行时无关的，但不是开箱即用的原生 Hibernate 引导方案。Spring Boot、受支持的 Quarkus 和 Helidon
-装配之外，应用负责创建 `EntityManagerFactory`、开启和完成每个事务、向持久化单元注册聚合与框架实体，并向
+装配之外，应用负责创建 `EntityManagerFactory`、开启和完成每个事务、向持久化单元注册聚合实体，并向
 `JpaAggregateRepository` 提供事务作用域内的 `AggregatePersistenceContext`。仓储只能在该持久化上下文和事务内使用。
 
-JPA 适配器通过 `JpaEntityAccess` 接口读取和查询，而不是直接调用 `EntityManager`。Jakarta Persistence 4.0 把 `find`、`createQuery` 和 `createNativeQuery` 从 `EntityManager` 移到了新的父接口 `EntityHandler`。`jfoundry-persistence-jpa` 基于 Persistence 3.x 编译，随附的 `EntityManagerJpaEntityAccess` 在字节码中指向 `EntityManager`。JVM 在 4.0 上会通过父接口解析这些调用，但原生镜像分析不会。在 Persistence 4.0 上装配时，必须把基于 4.0 编译的 `JpaEntityAccess` 传给 `JpaAggregateRepository`、`JpaOutboxMessageStore` 和 `JpaInboxMessageStore` 中接收它的构造器。不接收 `JpaEntityAccess` 的构造器使用 `EntityManagerJpaEntityAccess`。`persist` 等写操作仍在传入的 `EntityManager` 上执行。
-
-JPQL 是面向实体及其字段的可移植查询语言。Hibernate 会把普通 JPQL 查询和更新转换为所选数据库方言。Inbox 的首次领取刻意不同：它需要原子的“插入或忽略”等价操作，因此必须显式保留数据库相关策略，而不能假装 JPQL 能可移植地表达该操作。
+JPA 适配器通过 `JpaEntityAccess` 接口读取和查询，而不是直接调用 `EntityManager`。Jakarta Persistence 4.0 把 `find`、`createQuery` 和 `createNativeQuery` 从 `EntityManager` 移到了新的父接口 `EntityHandler`。`jfoundry-persistence-jpa` 基于 Persistence 3.x 编译，随附的 `EntityManagerJpaEntityAccess` 在字节码中指向 `EntityManager`。JVM 在 4.0 上会通过父接口解析这些调用，但原生镜像分析不会。在 Persistence 4.0 上装配时，必须把基于 4.0 编译的 `JpaEntityAccess` 传给 `JpaAggregateRepository` 中接收它的构造器。不接收 `JpaEntityAccess` 的构造器使用 `EntityManagerJpaEntityAccess`。`persist` 等写操作仍在传入的 `EntityManager` 上执行。
 
 ## Outbox 与 Inbox 存储
 
-显式选择 `jfoundry-outbox-jpa-spring-boot-starter` 和/或 `jfoundry-inbox-jpa-spring-boot-starter`。JPA 适配器是运行时无关的；在 Spring Boot 下，框架实体会自动映射，因此应用无需把它们加入自己的 `@EntityScan`。
-
-Quarkus 的 JPA Outbox 存储加入 `jfoundry-outbox-jpa-quarkus-runtime`。它会把
-`JpaOutboxMessageEntity` 注册到默认 persistence unit，并提供默认 CDI `OutboxMessageStore`；应用提供的 CDI
-`OutboxMessageStore` 优先。此项仅为存储装配，不会加入派发器、调度器、序列化器、自动事件外部化或 Inbox
-支持。依赖配置和原生镜像验证见 [Quarkus](../runtimes/quarkus.md)。
-
-Quarkus 的 Outbox 派发加入 `jfoundry-outbox-quarkus-runtime`，并提供真实的 CDI `MessageSender`。
-`JdkOutboxWorker` 默认开启；仅记录进程才设置 `jfoundry.outbox.dispatcher.enabled=false`。worker 不会引入消息代理客户端或回退发送器。
-派发配置见 [Quarkus](../runtimes/quarkus.md)。
-
-Quarkus 的 JPA Inbox 存储加入 `jfoundry-inbox-jpa-quarkus-runtime`。它会把
-`JpaInboxMessageEntity` 注册到默认 persistence unit，并提供默认 CDI `JpaInboxClaimStrategy`、
-`InboxMessageStore` 和 `InboxTemplate` Bean。默认领取策略只支持 PostgreSQL 与 MySQL；其他数据库应声明
-`JpaInboxClaimStrategy`。应用提供的 `JpaInboxClaimStrategy`、`InboxMessageStore` 或 `InboxTemplate` 优先。
-此项仅为存储装配，不会加入派发器、调度器、序列化器、自动事件外部化或启动器。依赖配置和原生镜像
-验证见 [Quarkus](../runtimes/quarkus.md)。
-
-Helidon MP 中，加入 `jfoundry-outbox-jpa-helidon` 可暴露 JPA `OutboxMessageStore`；加入
-`jfoundry-inbox-jpa-helidon` 可暴露 `JpaInboxClaimStrategy`、`InboxMessageStore` 和
-`InboxTemplate`。两者都要求应用提供 JPA 集成和迁移。若要启用定时派发和自动事件外部化，还需单独加入
-`jfoundry-outbox-helidon`。CDI 替代实现的替换规则与原生镜像范围见 [Helidon MP](../runtimes/helidon.md)。
-
-实体注册不等于 schema 管理。将匹配的 Outbox 或 Inbox SQL 模板复制到应用自己的迁移流程并在那里维护；不要依赖 Hibernate schema 自动生成功能创建或演进 jfoundry 表。
-
-Outbox 存储使用 JPQL 读取一页可派发候选记录，并通过比较并设置更新逐条领取。派发器的领取令牌建立所有权；已领取记录的发布和失败更新都使用该令牌。
-
-JPA Inbox 内置原子领取策略只支持 PostgreSQL 和 MySQL。其他数据库产品需要提供 `JpaInboxClaimStrategy`。当数据库产品未知且未提供策略时，运行时默认实现会快速失败，而不是选择通用方言行为。用户提供的 `InboxMessageStore`、`OutboxMessageStore`、`InboxTemplate` 或 `JpaInboxClaimStrategy` 优先。
-
-自定义领取策略实现 `boolean tryClaim(JpaInboxClaimOperations operations, EntityManager entityManager, String messageId, String consumerName, String claimToken, Instant now)`。它必须以给定的令牌和领取时间原子创建 `PROCESSING` 行，并在消息已存在时返回 `false`；目标数据库必须具有并发重复投递测试。数据库访问应通过 `operations` 进行：`executeNativeUpdate(sql, positionalParameters)` 执行原生更新，`single(jpql, resultType, parameterName, parameterValue)` 读取单个结果。`entityManager` 只用于 `persist` 等写操作。直接在 `entityManager` 上调用 `createNativeQuery` 或 `createQuery` 所生成的声明类型，原生镜像分析在 Jakarta Persistence 4.0 上无法解析。原生 JPA/Hibernate 的 Outbox 和 Inbox 装配必须应用[可靠消息](../capabilities/reliable-messaging.md)描述的事务边界。
-
-运行时装配和配置见 [Spring Boot](../runtimes/spring-boot.md)、[Quarkus](../runtimes/quarkus.md)、[Helidon MP](../runtimes/helidon.md)和[自动配置参考](../reference/spring-boot-autoconfiguration.md)。
+Spring Boot 显式选用 `jfoundry-outbox-jpa-spring-boot-starter` 或 `jfoundry-inbox-jpa-spring-boot-starter`。
+[Quarkus](../runtimes/quarkus.md) 使用 `jfoundry-outbox-jpa-quarkus-runtime` 或 `jfoundry-inbox-jpa-quarkus-runtime`。
+[Helidon MP](../runtimes/helidon.md) 使用 `jfoundry-outbox-jpa-helidon` 或 `jfoundry-inbox-jpa-helidon`。
+`JpaConnectionAccess` 通过 `EntityManager.callWithConnection` 复用业务事务连接。框架表无需注册为 JPA 实体，存储不会清空业务持久化上下文。
+表结构、数据库支持和事务边界见[可靠消息](../capabilities/reliable-messaging.md)。
