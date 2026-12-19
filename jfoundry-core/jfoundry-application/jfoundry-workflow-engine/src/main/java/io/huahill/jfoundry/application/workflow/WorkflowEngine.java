@@ -1,0 +1,345 @@
+package io.huahill.jfoundry.application.workflow;
+
+import io.huahill.jfoundry.application.transaction.TransactionOptions;
+import io.huahill.jfoundry.application.transaction.TransactionRunner;
+import io.huahill.jfoundry.domain.workflow.*;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
+
+import static io.huahill.jfoundry.application.transaction.TransactionPropagation.*;
+import static io.huahill.jfoundry.domain.workflow.WorkflowDefinition.TaskTransactionMode.LOCAL;
+import static io.huahill.jfoundry.domain.workflow.WorkflowStatus.*;
+
+/// Embedded command facade. Dispatch and reconciliation are driven by the runtime.
+public final class WorkflowEngine {
+    private static final TransactionOptions SHORT = TransactionOptions.builder().propagation(REQUIRES_NEW).build();
+    private static final TransactionOptions OUTSIDE = TransactionOptions.builder().propagation(NOT_SUPPORTED).build();
+    private final WorkflowStore store;
+    private final TransactionRunner transactions;
+    private final Handlers handlers;
+    private final Clock clock;
+    private final Duration lease;
+    private final Consumer<List<WorkflowEvent>> publish;
+
+    public WorkflowEngine(WorkflowStore store, TransactionRunner transactions, Handlers handlers,
+                          Clock clock, Duration lease) {
+        this(store, transactions, handlers, clock, lease, events -> {});
+    }
+
+    public WorkflowEngine(WorkflowStore store, TransactionRunner transactions, Handlers handlers,
+                          Clock clock, Duration lease, WorkflowEvents events) {
+        this(store, transactions, handlers, clock, lease, events::publish);
+    }
+
+    private WorkflowEngine(WorkflowStore store, TransactionRunner transactions, Handlers handlers,
+                           Clock clock, Duration lease, Consumer<List<WorkflowEvent>> publish) {
+        this.store = Objects.requireNonNull(store);
+        this.transactions = Objects.requireNonNull(transactions);
+        this.handlers = Objects.requireNonNull(handlers);
+        this.clock = Objects.requireNonNull(clock);
+        if (!lease.isPositive()) throw new IllegalArgumentException("Non-positive lease");
+        this.lease = lease;
+        this.publish = publish;
+    }
+
+    public String submit(WorkflowDefinition definition) {
+        handlers.validate(definition);
+        return transactions.call(() -> {
+            var workflow = Workflow.submit(UUID.randomUUID().toString(), definition);
+            var snapshot = WorkflowRevision.create(workflow, clock.instant());
+            store.insert(snapshot);
+            publish.accept(snapshot.events());
+            return workflow.id();
+        });
+    }
+
+    public Optional<WorkflowSnapshot> find(String id) { return transactions.call(() -> store.find(id)); }
+
+    public List<String> unavailableHandlers(String id) {
+        return find(id).orElseThrow().workflow().definition().tasks().stream()
+                .map(WorkflowDefinition.Step::handler).filter(code -> handlers.find(code).isEmpty())
+                .distinct().toList();
+    }
+
+    Duration leaseDuration() { return lease; }
+
+    public void withdraw(String id) {
+        edit(id, revision -> {
+            revision.workflow = revision.workflow.withdraw();
+            revision.tasks.replaceAll((key, task) -> task.cancel(CancellationReason.WORKFLOW_CANCELLED));
+            revision.event(WorkflowEvent.Kind.CANCELLED, clock.instant());
+        });
+    }
+
+    public void abandon(String id) {
+        edit(id, revision -> {
+            revision.workflow = revision.workflow.abandon();
+            revision.event(WorkflowEvent.Kind.CANCELLED, clock.instant());
+        });
+    }
+
+    public void resume(String id, Map<String, Recovery> evidence) {
+        edit(id, revision -> revision.resume(evidence, clock.instant()));
+    }
+
+    private void edit(String id, Consumer<WorkflowRevision> action) {
+        transactions.run(() -> {
+            var revision = locked(id);
+            action.accept(revision);
+            save(revision);
+        });
+    }
+
+    private WorkflowRevision locked(String id) {
+        return new WorkflowRevision(store.lock(id).orElseThrow());
+    }
+
+    private void save(WorkflowRevision revision) {
+        store.update(revision.snapshot());
+        publish.accept(revision.changes());
+    }
+
+    public SignalResult signal(String id, String key, String token, TaskStatus outcome, String detail) {
+        return transactions.call(() -> {
+            var found = store.lock(id);
+            if (found.isEmpty()) return SignalResult.NOT_FOUND;
+            var revision = new WorkflowRevision(found.get());
+            var task = revision.tasks.get(key);
+            if (task == null) return SignalResult.NOT_FOUND;
+            if (task.attempts().isEmpty()) return task.status() == TaskStatus.WAITING
+                    ? SignalResult.NOT_READY : SignalResult.STALE;
+            if (!task.latest().id().equals(token)) return SignalResult.STALE;
+            if (task.status() == TaskStatus.RUNNING) return SignalResult.NOT_READY;
+            if (task.status() != TaskStatus.WAITING_ASYNC) {
+                return task.status() == outcome && task.latest().outcome() == outcome
+                        && task.latest().detail().equals(detail) && !task.reference().isEmpty()
+                        ? SignalResult.ALREADY_APPLIED : SignalResult.STALE;
+            }
+            var now = clock.instant();
+            if (task.due(now)) return SignalResult.STALE;
+            revision.tasks.put(key, task.signal(token, outcome, now, detail));
+            revision.advance(WorkflowContext.empty(), now);
+            save(revision);
+            return SignalResult.ACCEPTED;
+        });
+    }
+
+    private boolean scan(Predicate<String> visit) {
+        String cursor = "";
+        while (true) {
+            var after = cursor;
+            var page = transactions.call(SHORT, () -> store.candidates(clock.instant(), after, 64));
+            for (var id : page) if (visit.test(id)) return true;
+            if (page.size() < 64) return false;
+            cursor = page.getLast();
+        }
+    }
+
+    boolean dispatch(String worker) {
+        return dispatch(worker, claim -> () -> {});
+    }
+
+    boolean dispatch(String worker, Heartbeats heartbeats) {
+        return scan(id -> {
+            var step = transactions.call(SHORT, () -> claim(id, worker));
+            step.claim().ifPresent(claim -> {
+                var stop = heartbeats.start(claim);
+                try {
+                    execute(claim);
+                } finally {
+                    stop.run();
+                }
+            });
+            return step.progress();
+        });
+    }
+
+    private record Dispatch(boolean progress, Optional<Claim> claim) {
+        static Dispatch idle() { return new Dispatch(false, Optional.empty()); }
+        static Dispatch settled() { return new Dispatch(true, Optional.empty()); }
+    }
+
+    private Dispatch claim(String id, String worker) {
+        var revision = locked(id);
+        var workflow = revision.workflow;
+        if (workflow.status() != WAITING && workflow.status() != RUNNING) return Dispatch.idle();
+        var definition = workflow.definition();
+        if (revision.tasks.values().stream().filter(t -> t.status() == TaskStatus.RUNNING).count()
+                >= definition.maxParallelism()) return Dispatch.idle();
+        var now = clock.instant();
+        revision.start(now);
+        for (var key : revision.workflow.evaluate(revision.statuses()).ready()) {
+            var task = revision.tasks.get(key);
+            if (!task.due(now)) continue;
+            var path = WorkflowRevision.path(definition.root(), key);
+            if (!path.stream().allMatch(handlers::supports)) continue;
+            var attempt = UUID.randomUUID().toString();
+            boolean matches;
+            try {
+                matches = revision.matches(path, handlers);
+            } catch (RuntimeException failure) {
+                var failed = task.claim(attempt, worker, now, lease)
+                        .fail(attempt, worker, now, "CONDITION_FAILED", false, OutcomeCertainty.CONFIRMED);
+                revision.tasks.put(key, failed);
+                revision.advance(WorkflowContext.empty(), now);
+                save(revision);
+                return Dispatch.settled();
+            }
+            if (!matches) {
+                revision.advance(WorkflowContext.empty(), now);
+                save(revision);
+                return Dispatch.settled();
+            }
+            var claimed = task.claim(attempt, worker, now, lease);
+            revision.tasks.put(key, claimed);
+            revision.advance(WorkflowContext.empty(), now);
+            save(revision);
+            return new Dispatch(true, Optional.of(new Claim(id, path.get(path.size() - 2).key(),
+                    claimed, workflow.context())));
+        }
+        return Dispatch.idle();
+    }
+
+    @FunctionalInterface
+    interface Heartbeats { Runnable start(Claim claim); }
+
+    record Claim(String workflowId, String stageId, Task task, WorkflowContext context) {
+        String key() { return task.step().key(); }
+        String attempt() { return task.latest().id(); }
+        String worker() { return task.latest().worker(); }
+    }
+
+    private void execute(Claim claim) {
+        var context = new Execution(claim);
+        var handler = handlers.find(claim.task.step().handler()).orElseThrow();
+        if (claim.task.step().policy().transactionMode() == LOCAL) {
+            try {
+                transactions.run(SHORT, () -> {
+                    context.requireCurrent();
+                    TaskResult result;
+                    try {
+                        result = Objects.requireNonNull(handler.execute(context));
+                    } catch (RuntimeException error) {
+                        throw new BusinessFailure(TaskResult.failure("LOCAL_HANDLER_FAILED"), error);
+                    }
+                    if (result instanceof TaskResult.Failure failure) throw new BusinessFailure(failure);
+                    if (!(result instanceof TaskResult.Success)) {
+                        throw new BusinessFailure(TaskResult.failure("LOCAL_REQUIRES_SYNCHRONOUS_RESULT"));
+                    }
+                    settle(claim, result);
+                });
+            } catch (BusinessFailure failure) {
+                transactions.run(SHORT, () -> settle(claim, failure.result));
+            }
+            return;
+        }
+
+        var result = transactions.call(OUTSIDE, () -> {
+            context.requireCurrent();
+            try {
+                return Objects.requireNonNull(handler.execute(context));
+            } catch (RuntimeException failure) {
+                return new TaskResult.Failure("EXECUTION_UNCONFIRMED", true, OutcomeCertainty.UNKNOWN);
+            }
+        });
+        transactions.run(SHORT, () -> settle(claim, result));
+    }
+
+    private static final class BusinessFailure extends RuntimeException {
+        final TaskResult.Failure result;
+        BusinessFailure(TaskResult.Failure result) {
+            super(result.code());
+            this.result = result;
+        }
+
+        BusinessFailure(TaskResult.Failure result, RuntimeException cause) {
+            super(result.code(), cause);
+            this.result = result;
+        }
+    }
+
+    private void settle(Claim claim, TaskResult result) {
+        var revision = locked(claim.workflowId());
+        var current = revision.tasks.get(claim.key());
+        var now = clock.instant();
+        var next = switch (result) {
+            case TaskResult.Success success -> current.succeed(claim.attempt(), claim.worker(), now);
+            case TaskResult.Failure failure -> current.fail(claim.attempt(), claim.worker(), now, failure.code(),
+                    failure.retryable(), failure.certainty());
+            case TaskResult.Await wait -> current.await(claim.attempt(), claim.worker(), now,
+                    wait.system(), wait.reference(), wait.timeout());
+        };
+        revision.tasks.put(claim.key(), next);
+        revision.advance(result instanceof TaskResult.Success success ? success.outputs() : WorkflowContext.empty(), now);
+        save(revision);
+    }
+
+    boolean recoverExpired() {
+        return scan(id -> transactions.call(SHORT, () -> {
+            var revision = locked(id);
+            if (revision.workflow.status() != RUNNING) return false;
+            var now = clock.instant();
+            for (var task : revision.tasks.values()) {
+                if (task.status().active() && task.due(now)) {
+                    revision.tasks.put(task.step().key(), task.expire(now));
+                    revision.advance(WorkflowContext.empty(), now);
+                    save(revision);
+                    return true;
+                }
+            }
+            return false;
+        }));
+    }
+
+    void renew(Claim claim) {
+        changeAttempt(claim, task -> task.renew(claim.attempt(), claim.worker(), clock.instant(), lease));
+    }
+
+    private Task changeAttempt(Claim claim, UnaryOperator<Task> update) {
+        return transactions.call(SHORT, () -> {
+            var revision = locked(claim.workflowId());
+            var changed = update.apply(revision.tasks.get(claim.key()));
+            revision.tasks.put(claim.key(), changed);
+            save(revision);
+            return changed;
+        });
+    }
+
+    private final class Execution implements TaskContext {
+        private final Claim claim;
+        private String checkpoint;
+
+        Execution(Claim claim) {
+            this.claim = claim;
+            checkpoint = claim.task.checkpoint();
+        }
+
+        public String workflowId() { return claim.workflowId; }
+        public String taskId() { return claim.task.id(); }
+        public String stageId() { return claim.stageId; }
+        public String attemptId() { return claim.attempt(); }
+        public WorkflowContext context() { return claim.context; }
+        public <T> T input(ContextCodec<T> codec) { return codec.decode(claim.task.step().input()); }
+        public Optional<String> checkpoint() { return Optional.of(checkpoint).filter(s -> !s.isEmpty()); }
+        public Optional<String> externalReference() {
+            return Optional.of(claim.task.reference()).filter(s -> !s.isEmpty());
+        }
+        public void saveCheckpoint(String value) {
+            checkpoint = changeAttempt(claim, task -> task.checkpoint(attemptId(), claim.worker(), clock.instant(), value))
+                    .checkpoint();
+        }
+        public void requireCurrent() {
+            transactions.run(SHORT, () -> store.find(workflowId()).orElseThrow().tasks().get(claim.key())
+                    .requireCurrent(attemptId(), claim.worker(), clock.instant()));
+        }
+    }
+}

@@ -30,5 +30,8 @@
         <subproject>jfoundry-persistence-mybatis-plus</subproject>
         <subproject>jfoundry-outbox-mybatis-plus</subproject>
         <subproject>jfoundry-outbox-jpa</subproject>
+        <subproject>jfoundry-workflow-relational</subproject>
+        <subproject>jfoundry-workflow-jpa</subproject>
+        <subproject>jfoundry-workflow-mybatis-plus</subproject>
     </subprojects>
 </project>

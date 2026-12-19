@@ -1,0 +1,197 @@
+package io.huahill.jfoundry.application.workflow;
+
+import io.huahill.jfoundry.application.transaction.TransactionCallback;
+import io.huahill.jfoundry.application.transaction.TransactionOptions;
+import io.huahill.jfoundry.application.transaction.TransactionRunner;
+import io.huahill.jfoundry.domain.workflow.*;
+import org.junit.jupiter.api.Test;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static io.huahill.jfoundry.domain.workflow.WorkflowDefinition.*;
+import static io.huahill.jfoundry.domain.workflow.WorkflowStatus.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+class WorkflowEngineTest {
+    private final Memory store = new Memory();
+    private final Handlers handlers = new Handlers();
+    private final Clock clock = Clock.fixed(Instant.EPOCH, ZoneOffset.UTC);
+    private final WorkflowEngine engine = new WorkflowEngine(store, store, handlers, clock, Duration.ofMinutes(1));
+
+    @Test
+    void conditionalDecisionsAndCompletedTasksSurviveManualResume() {
+        var checks = new AtomicInteger();
+        var calls = new AtomicInteger();
+        var tenant = ContextKey.longKey("tenant");
+        handlers.condition("needed", c -> checks.incrementAndGet() == 1);
+        handlers.register("first", c -> TaskResult.success().output(tenant, 77L));
+        handlers.register("later", c -> {
+            assertEquals(77L, c.context().require(tenant));
+            return calls.incrementAndGet() == 1 ? TaskResult.failure("REJECTED") : TaskResult.success();
+        });
+        var id = engine.submit(new WorkflowDefinition("flow", sequence("root",
+                task("one","first"), task("two","later").when("needed")), 1));
+        assertTrue(engine.dispatch("pod"));
+        assertTrue(engine.dispatch("pod"));
+        assertEquals(FAILED, store.read(id).workflow().status());
+        engine.resume(id, Map.of());
+        assertTrue(engine.dispatch("pod"));
+        assertEquals(SUCCEEDED, store.read(id).workflow().status());
+        assertEquals(1, checks.get());
+        assertEquals(1, store.read(id).tasks().get("one").attempts().size());
+        assertEquals(2, store.read(id).tasks().get("two").attempts().size());
+        assertFalse(engine.dispatch("pod"));
+    }
+
+    @Test
+    void externalSignalsAreFencedByTheWaitIdentity() {
+        handlers.register("install", c -> TaskResult.await("remote", "42", Duration.ZERO));
+        var id = engine.submit(new WorkflowDefinition("job", sequence("root", task("a","install")), 1));
+        assertEquals(SignalResult.NOT_READY, engine.signal(id,"a","t", TaskStatus.SUCCEEDED, "ok"));
+        engine.dispatch("pod");
+        var token = store.read(id).tasks().get("a").latest().id();
+        assertEquals(SignalResult.STALE, engine.signal(id,"a","old", TaskStatus.SUCCEEDED, "ok"));
+        assertEquals(SignalResult.ACCEPTED, engine.signal(id,"a",token, TaskStatus.SUCCEEDED, "ok"));
+        assertEquals(SignalResult.ALREADY_APPLIED, engine.signal(id,"a",token, TaskStatus.SUCCEEDED, "ok"));
+        assertEquals(SignalResult.STALE, engine.signal(id,"a",token, TaskStatus.FAILED, "no"));
+        assertEquals(SignalResult.NOT_FOUND, engine.signal("absent","a",token, TaskStatus.FAILED, "no"));
+    }
+
+    @Test
+    void localFailureRollsBackAndIndependentExecutionIsOutsideTheClaimTransaction() {
+        var rolledBack = new AtomicBoolean();
+        store.rollback = () -> rolledBack.set(true);
+        handlers.register("local", c -> {
+            assertTrue(store.active);
+            return TaskResult.failure("REJECTED");
+        });
+        var local = new TaskPolicy(TaskTransactionMode.LOCAL, ReplayPolicy.FORBID_REPLAY,
+                1, Duration.ZERO, false, Duration.ZERO);
+        var id = engine.submit(new WorkflowDefinition("job", sequence("root",
+                task("a","local").withPolicy(local)), 1));
+        engine.dispatch("pod");
+        assertTrue(rolledBack.get());
+        assertEquals(FAILED, store.read(id).workflow().status());
+        handlers.register("external", c -> {
+            assertFalse(store.active);
+            c.saveCheckpoint("durable");
+            throw new IllegalStateException("lost reply");
+        });
+        var uncertain = engine.submit(new WorkflowDefinition("next", sequence("root", task("a","external")), 1));
+        engine.dispatch("pod");
+        var task = store.read(uncertain).tasks().get("a");
+        assertEquals("durable", task.checkpoint());
+        assertEquals(OutcomeCertainty.UNKNOWN, task.latest().certainty());
+        assertThrows(IllegalStateException.class, () -> engine.resume(uncertain, Map.of()));
+        engine.resume(uncertain, Map.of("a", Recovery.CONFIRMED_COMPLETED));
+        assertEquals(SUCCEEDED, store.read(uncertain).workflow().status());
+    }
+
+    @Test
+    void conditionFalseAndConditionErrorAreDifferent() {
+        handlers.register("sql", c -> fail("must not execute"));
+        var attempts = new AtomicInteger();
+        handlers.condition("optional", context -> {
+            if (attempts.getAndIncrement() == 0) throw new IllegalStateException();
+            return false;
+        });
+        var id = engine.submit(new WorkflowDefinition("job", sequence("root", task("app","sql").when("optional")), 1));
+        engine.dispatch("pod");
+        assertEquals(FAILED, store.read(id).workflow().status());
+        engine.resume(id, Map.of());
+        engine.dispatch("pod");
+        assertEquals(TaskStatus.SKIPPED, store.read(id).tasks().get("app").status());
+        assertEquals(SUCCEEDED, store.read(id).workflow().status());
+    }
+
+    @Test
+    void rolledBackLocalExceptionBecomesConfirmedFailure() {
+        handlers.register("local", c -> { throw new IllegalArgumentException("validation"); });
+        var local = new TaskPolicy(TaskTransactionMode.LOCAL, ReplayPolicy.FORBID_REPLAY,
+                1, Duration.ZERO, false, Duration.ZERO);
+        var id = engine.submit(new WorkflowDefinition("job",
+                sequence("root", task("a","local").withPolicy(local)), 1));
+        engine.dispatch("pod");
+        assertEquals(FAILED, store.read(id).workflow().status());
+        assertEquals(OutcomeCertainty.CONFIRMED, store.read(id).tasks().get("a").latest().certainty());
+    }
+
+    @Test
+    void unrecognizedHandlersAreDiagnosableAndNotClaimed() {
+        handlers.register("new", c -> TaskResult.success());
+        var id = engine.submit(new WorkflowDefinition("job", sequence("root", task("a","new")), 1));
+        var oldPod = new WorkflowEngine(store, store, new Handlers(), clock, Duration.ofSeconds(10));
+        assertFalse(oldPod.dispatch("old"));
+        assertEquals(List.of("new"), oldPod.unavailableHandlers(id));
+        assertEquals(WAITING, store.read(id).workflow().status());
+        assertThrows(IllegalArgumentException.class, () -> handlers.register("new", c -> TaskResult.success()));
+    }
+
+    @Test
+    void rejectingExecutorCannotStrandAClaimOrConsumeCapacity() {
+        handlers.register("work", c -> TaskResult.success());
+        var id = engine.submit(new WorkflowDefinition("job", sequence("root", task("a","work")), 1));
+        try (var runtime = new WorkflowRuntime(engine, "pod", 1, runnable -> {
+            throw new java.util.concurrent.RejectedExecutionException();
+        }, error -> {})) {
+            assertFalse(runtime.dispatch());
+            assertEquals(1, runtime.availableCapacity());
+            assertEquals(WAITING, store.read(id).workflow().status());
+        }
+    }
+
+    @Test
+    void cancellingAnExternalWaitStopsTheSequence() {
+        handlers.register("wait", c -> TaskResult.await("mks", "draft", Duration.ZERO));
+        var id = engine.submit(new WorkflowDefinition("job",
+                sequence("root", task("a","wait"), task("b","wait")), 1));
+        engine.dispatch("pod");
+        var token = store.read(id).tasks().get("a").latest().id();
+        assertThrows(RuntimeException.class, () -> engine.withdraw(id));
+        assertEquals(SignalResult.ACCEPTED, engine.signal(id,"a",token, TaskStatus.CANCELLED, "deleted"));
+        assertEquals(CANCELLED, store.read(id).workflow().status());
+        assertTrue(store.read(id).tasks().get("b").attempts().isEmpty());
+    }
+
+    static class Memory implements WorkflowStore, TransactionRunner {
+        Map<String, WorkflowSnapshot> data = new HashMap<>();
+        boolean active;
+        Runnable rollback = () -> {};
+
+        WorkflowSnapshot read(String id) { return find(id).orElseThrow(); }
+        public Optional<WorkflowSnapshot> find(String id) { return Optional.ofNullable(data.get(id)); }
+        public Optional<WorkflowSnapshot> lock(String id) { return find(id); }
+        public List<String> candidates(Instant now, String after, int limit) {
+            return data.keySet().stream().filter(k -> k.compareTo(after) > 0).sorted().limit(limit).toList();
+        }
+        public void insert(WorkflowSnapshot next) { assertNull(data.put(next.workflow().id(), next)); }
+        public void update(WorkflowSnapshot next) {
+            assertEquals(read(next.workflow().id()).version() + 1, next.version());
+            data.put(next.workflow().id(), next);
+        }
+
+        public <T> T call(TransactionOptions options, TransactionCallback<T> callback) {
+            var previous = active;
+            var original = Map.copyOf(data);
+            active = options.propagation() != io.huahill.jfoundry.application.transaction.TransactionPropagation.NOT_SUPPORTED;
+            try {
+                return callback.execute();
+            } catch (RuntimeException ex) {
+                data = new HashMap<>(original);
+                rollback.run();
+                throw ex;
+            } finally {
+                active = previous;
+            }
+        }
+    }
+}
