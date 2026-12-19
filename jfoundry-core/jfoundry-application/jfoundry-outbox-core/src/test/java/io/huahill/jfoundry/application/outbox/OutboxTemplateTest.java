@@ -156,13 +156,19 @@ class OutboxTemplateTest {
         }
 
         @Override
-        public void markAsPublished(String eventId) {
+        public java.util.List<io.huahill.jfoundry.application.outbox.OutboxDelivery> deliveries(
+                java.util.Collection<String> eventIds) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void markAsPublished(String eventId, String claimToken) {
             throw new UnsupportedOperationException();
         }
 
         @Override
         public void markAsFailed(
-                String eventId, String errorMessage, int maxRetries, BackoffStrategy backoff) {
+                String eventId, String claimToken, String errorMessage, int maxRetries, BackoffStrategy backoff) {
             throw new UnsupportedOperationException();
         }
 

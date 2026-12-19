@@ -33,6 +33,20 @@ class MybatisPlusOutboxMessageStoreTest {
     }
 
     @Test
+    void batchDeliveryLookupDistinguishesMissingFromDeadLetters() {
+        var dead = OutboxMessage.newPending("dead", "control", "key", "command", "{}", Instant.now());
+        dead.setStatus(OutboxMessageStatus.DEAD_LETTERED);
+        repository.append(dead);
+        var result = repository.deliveries(List.of("dead", "absent"));
+        assertThat(result).singleElement().satisfies(row -> {
+            assertThat(row.eventId()).isEqualTo("dead");
+            assertThat(row.payloadKey()).isEqualTo("key");
+            assertThat(row.topic()).isEqualTo("control");
+            assertThat(row.status()).isEqualTo(OutboxMessageStatus.DEAD_LETTERED);
+        });
+    }
+
+    @Test
     void appendPersistsEntry() {
         OutboxMessage entry = pendingMessage("evt-1");
         repository.append(entry);
@@ -94,10 +108,37 @@ class MybatisPlusOutboxMessageStoreTest {
     }
 
     @Test
+    void missingTokensCannotPublishOrFailAnActiveClaim() {
+        repository.append(pendingMessage("evt-1"));
+        var claim = repository.claimDispatchable(1, "pod-a").getFirst();
+        repository.markAsPublished("evt-1", null);
+        repository.markAsFailed("evt-1", null, "failure", 1, fixedBackoff);
+        assertThat(mapper().selectById("evt-1").getStatus()).isEqualTo("DISPATCHING");
+        assertThat(mapper().selectById("evt-1").getClaimToken()).isEqualTo(claim.getClaimToken());
+    }
+
+    @Test
+    void staleReactivationCannotReplaceAnotherWorkersClaim() {
+        var dead = pendingMessage("evt-1");
+        dead.setStatus(OutboxMessageStatus.DEAD_LETTERED);
+        repository.append(dead);
+        var before = mapper().selectById("evt-1");
+        repository.reactivate("evt-1");
+        var claim = repository.claimDispatchable(1, "worker").getFirst();
+        var mapper = org.mockito.Mockito.mock(OutboxMapper.class, org.mockito.AdditionalAnswers.delegatesTo(mapper()));
+        org.mockito.Mockito.doReturn(before).when(mapper).selectById("evt-1");
+        var interceptor = new MybatisPlusInterceptor();
+        interceptor.addInnerInterceptor(new PaginationInnerInterceptor());
+        new MybatisPlusOutboxMessageStore(mapper, interceptor).reactivate("evt-1");
+        assertThat(mapper().selectById("evt-1").getStatus()).isEqualTo("DISPATCHING");
+        assertThat(mapper().selectById("evt-1").getClaimToken()).isEqualTo(claim.getClaimToken());
+    }
+
+    @Test
     void markAsPublishedTransitionsToPublished() {
         repository.append(pendingMessage("evt-1"));
-        repository.claimDispatchable(1, "pod-a");
-        repository.markAsPublished("evt-1");
+        var owned = repository.claimDispatchable(1, "pod-a").getFirst();
+        repository.markAsPublished("evt-1", owned.getClaimToken());
 
         List<OutboxMessage> ready = repository.claimDispatchable(100, "test");
         assertThat(ready).isEmpty();
@@ -107,7 +148,7 @@ class MybatisPlusOutboxMessageStoreTest {
     void markAsPublishedIgnoresUnclaimedMessage() {
         repository.append(pendingMessage("evt-1"));
 
-        repository.markAsPublished("evt-1");
+        repository.markAsPublished("evt-1", "wrong");
 
         List<OutboxMessage> ready = repository.claimDispatchable(100, "test");
         assertThat(ready).extracting(OutboxMessage::getEventId).containsExactly("evt-1");
@@ -132,7 +173,7 @@ class MybatisPlusOutboxMessageStoreTest {
         repository.append(pendingMessage("evt-1"));
         repository.claimDispatchable(1, "pod-a");
 
-        repository.markAsFailed("evt-1", "boom", 5, fixedBackoff);
+        repository.markAsFailed("evt-1", "wrong", "boom", 5, fixedBackoff);
 
         // Should not be dispatchable immediately (nextRetryAt = now + 10s)
         List<OutboxMessage> ready = repository.claimDispatchable(100, "test");
@@ -143,7 +184,7 @@ class MybatisPlusOutboxMessageStoreTest {
     void markAsFailedIgnoresUnclaimedMessage() {
         repository.append(pendingMessage("evt-1"));
 
-        repository.markAsFailed("evt-1", "boom", 5, fixedBackoff);
+        repository.markAsFailed("evt-1", "wrong", "boom", 5, fixedBackoff);
 
         List<OutboxMessage> ready = repository.claimDispatchable(100, "test");
         assertThat(ready).extracting(OutboxMessage::getEventId).containsExactly("evt-1");
@@ -169,7 +210,7 @@ class MybatisPlusOutboxMessageStoreTest {
         repository.append(pendingMessage("evt-1"));
         repository.claimDispatchable(1, "pod-a");
 
-        repository.markAsFailed("evt-1", "boom", 1, fixedBackoff);
+        repository.markAsFailed("evt-1", "wrong", "boom", 1, fixedBackoff);
 
         // DEAD_LETTERED should not be dispatchable
         assertThat(repository.claimDispatchable(100, "test")).isEmpty();
@@ -178,8 +219,8 @@ class MybatisPlusOutboxMessageStoreTest {
     @Test
     void reactivateResetsDeadLetteredToPending() {
         repository.append(pendingMessage("evt-1"));
-        repository.claimDispatchable(1, "pod-a");
-        repository.markAsFailed("evt-1", "boom", 1, fixedBackoff);
+        var owned = repository.claimDispatchable(1, "pod-a").getFirst();
+        repository.markAsFailed("evt-1", owned.getClaimToken(), "boom", 1, fixedBackoff);
 
         repository.reactivate("evt-1");
 
@@ -199,7 +240,7 @@ class MybatisPlusOutboxMessageStoreTest {
     @Test
     void markAsPublishedMissingEntryIsSilent() {
         // No exception thrown
-        repository.markAsPublished("does-not-exist");
+        repository.markAsPublished("does-not-exist", "wrong");
     }
 
     private OutboxMessage pendingMessage(String eventId) {

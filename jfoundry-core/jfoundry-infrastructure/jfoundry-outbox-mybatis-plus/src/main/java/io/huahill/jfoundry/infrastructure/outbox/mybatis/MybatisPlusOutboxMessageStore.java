@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import io.huahill.jfoundry.application.outbox.BackoffStrategy;
+import io.huahill.jfoundry.application.outbox.OutboxDelivery;
 import io.huahill.jfoundry.application.outbox.OutboxMessage;
 import io.huahill.jfoundry.application.outbox.OutboxMessageStore;
 import io.huahill.jfoundry.application.outbox.OutboxMessageStatus;
@@ -100,17 +101,13 @@ public class MybatisPlusOutboxMessageStore implements OutboxMessageStore {
     }
 
     @Override
-    public void markAsPublished(String eventId) {
-        markAsPublished(eventId, null);
-    }
-
-    @Override
     public void markAsPublished(String eventId, String claimToken) {
+        if (claimToken == null || claimToken.isBlank()) return;
         OutboxData data = mapper.selectById(eventId);
         if (data == null || !OutboxMessageStatus.DISPATCHING.name().equals(data.getStatus())) {
             return;
         }
-        if (claimToken != null && !claimToken.equals(data.getClaimToken())) {
+        if (!claimToken.equals(data.getClaimToken())) {
             return;
         }
         OutboxMessage entry = OutboxData.toMessage(data);
@@ -119,18 +116,14 @@ public class MybatisPlusOutboxMessageStore implements OutboxMessageStore {
     }
 
     @Override
-    public void markAsFailed(String eventId, String errorMessage, int maxRetries, BackoffStrategy backoff) {
-        markAsFailed(eventId, null, errorMessage, maxRetries, backoff);
-    }
-
-    @Override
     public void markAsFailed(String eventId, String claimToken,
                              String errorMessage, int maxRetries, BackoffStrategy backoff) {
+        if (claimToken == null || claimToken.isBlank()) return;
         OutboxData data = mapper.selectById(eventId);
         if (data == null || !OutboxMessageStatus.DISPATCHING.name().equals(data.getStatus())) {
             return;
         }
-        if (claimToken != null && !claimToken.equals(data.getClaimToken())) {
+        if (!claimToken.equals(data.getClaimToken())) {
             return;
         }
         OutboxMessage entry = OutboxData.toMessage(data);
@@ -151,10 +144,15 @@ public class MybatisPlusOutboxMessageStore implements OutboxMessageStore {
                 .set(CLAIM_TOKEN, null)
                 .eq(EVENT_ID, eventId)
                 .eq(STATUS, OutboxMessageStatus.DISPATCHING.name());
-        if (claimToken != null) {
-            update.eq(CLAIM_TOKEN, claimToken);
-        }
+        update.eq(CLAIM_TOKEN, claimToken);
         mapper.update(null, update);
+    }
+
+    @Override
+    public List<OutboxDelivery> deliveries(java.util.Collection<String> eventIds) {
+        if (eventIds.isEmpty()) return List.of();
+        return mapper.selectList(new QueryWrapper<OutboxData>().in(EVENT_ID, eventIds))
+                .stream().map(OutboxData::toMessage).map(OutboxDelivery::from).toList();
     }
 
     @Override
@@ -165,7 +163,13 @@ public class MybatisPlusOutboxMessageStore implements OutboxMessageStore {
         }
         OutboxMessage entry = OutboxData.toMessage(data);
         entry.reactivate();
-        mapper.updateById(OutboxData.fromMessage(entry));
+        mapper.update(null, new UpdateWrapper<OutboxData>()
+                .set(STATUS, entry.getStatus().name()).set(RETRY_COUNT, entry.getRetryCount())
+                .set(NEXT_RETRY_AT, entry.getNextRetryAt()).set(ERROR_MESSAGE, null)
+                .set(UPDATED_AT, entry.getUpdatedAt()).set(CLAIMED_AT, null)
+                .set(CLAIMED_BY, null).set(CLAIM_TOKEN, null)
+                .eq(EVENT_ID, eventId).eq(STATUS, OutboxMessageStatus.DEAD_LETTERED.name())
+                .eq(UPDATED_AT, data.getUpdatedAt()));
     }
 
     /// Two-step CAS claim: select candidates with selectPage, then CAS UPDATE each row. The outer

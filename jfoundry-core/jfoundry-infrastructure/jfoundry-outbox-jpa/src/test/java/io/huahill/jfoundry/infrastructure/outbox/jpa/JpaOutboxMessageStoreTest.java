@@ -55,6 +55,20 @@ class JpaOutboxMessageStoreTest {
     }
 
     @Test
+    void batchDeliveryLookupDistinguishesMissingFromDeadLetters() {
+        var dead = OutboxMessage.newPending("dead", "control", "key", "command", "{}", Instant.now());
+        dead.setStatus(OutboxMessageStatus.DEAD_LETTERED);
+        append(dead);
+        var result = inTransactionResult(() -> store.deliveries(List.of("dead", "absent")));
+        assertThat(result).singleElement().satisfies(row -> {
+            assertThat(row.eventId()).isEqualTo("dead");
+            assertThat(row.payloadKey()).isEqualTo("key");
+            assertThat(row.topic()).isEqualTo("control");
+            assertThat(row.status()).isEqualTo(OutboxMessageStatus.DEAD_LETTERED);
+        });
+    }
+
+    @Test
     void claimReturnsOnlyRowsWhoseConditionalUpdateSucceededInDispatchOrder() {
         append(pending("evt-2", Instant.parse("2026-07-16T10:00:01Z")));
         append(pending("evt-1", Instant.parse("2026-07-16T10:00:00Z")));
@@ -111,12 +125,27 @@ class JpaOutboxMessageStoreTest {
     }
 
     @Test
+    void ignoresLateReactivationAfterAnotherWorkerClaimsTheMessage() {
+        var dead = pending("evt-1", Instant.now());
+        dead.setStatus(OutboxMessageStatus.DEAD_LETTERED);
+        append(dead);
+        try (var stale = entityManagerFactory.createEntityManager()) {
+            stale.find(JpaOutboxMessageEntity.class, "evt-1");
+            inTransaction(() -> store.reactivate("evt-1"));
+            var claim = inTransactionResult(() -> store.claimDispatchable(1, "worker").getFirst());
+            inTransaction(stale, () -> new JpaOutboxMessageStore(stale).reactivate("evt-1"));
+            assertThat(load("evt-1").getClaimToken()).isEqualTo(claim.getClaimToken());
+        }
+    }
+
+    @Test
     void nullClaimTokenPublishesNoClaimedRow() {
         append(pending("evt-1", Instant.now()));
         inTransactionResult(() -> store.claimDispatchable(1, "node-a"));
         String noClaimToken = null;
 
         inTransaction(() -> store.markAsPublished("evt-1", noClaimToken));
+        inTransaction(() -> store.markAsFailed("evt-1", noClaimToken, "failure", 1, fixedBackoff));
 
         assertThat(load("evt-1").getStatus()).isEqualTo(OutboxMessageStatus.DISPATCHING);
     }

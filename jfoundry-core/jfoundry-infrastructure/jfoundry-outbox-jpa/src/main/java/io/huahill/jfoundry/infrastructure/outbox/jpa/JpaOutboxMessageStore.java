@@ -1,6 +1,7 @@
 package io.huahill.jfoundry.infrastructure.outbox.jpa;
 
 import io.huahill.jfoundry.application.outbox.BackoffStrategy;
+import io.huahill.jfoundry.application.outbox.OutboxDelivery;
 import io.huahill.jfoundry.application.outbox.OutboxMessage;
 import io.huahill.jfoundry.application.outbox.OutboxMessageStatus;
 import io.huahill.jfoundry.application.outbox.OutboxMessageStore;
@@ -41,19 +42,8 @@ public final class JpaOutboxMessageStore implements OutboxMessageStore {
     }
 
     @Override
-    public void markAsPublished(String eventId) {
-        JpaOutboxMessageEntity entity = entityAccess.find(JpaOutboxMessageEntity.class, eventId);
-        if (entity == null || !OutboxMessageStatus.DISPATCHING.name().equals(entity.getStatus())) {
-            return;
-        }
-        OutboxMessage message = entity.toMessage();
-        message.markPublished();
-        entity.apply(message);
-    }
-
-    @Override
     public void markAsPublished(String eventId, String claimToken) {
-        // claimToken may be null, which Map.of rejects; null binds as SQL NULL and matches no row.
+        if (claimToken == null || claimToken.isBlank()) return;
         Map<String, Object> parameters = new HashMap<>();
         parameters.put("published", OutboxMessageStatus.PUBLISHED.name());
         parameters.put("publishedAt", Instant.now());
@@ -70,19 +60,9 @@ public final class JpaOutboxMessageStore implements OutboxMessageStore {
     }
 
     @Override
-    public void markAsFailed(String eventId, String errorMessage, int maxRetries, BackoffStrategy backoff) {
-        JpaOutboxMessageEntity entity = entityAccess.find(JpaOutboxMessageEntity.class, eventId);
-        if (entity == null || !OutboxMessageStatus.DISPATCHING.name().equals(entity.getStatus())) {
-            return;
-        }
-        OutboxMessage message = entity.toMessage();
-        message.markFailed(errorMessage, maxRetries, backoff);
-        entity.apply(message);
-    }
-
-    @Override
     public void markAsFailed(String eventId, String claimToken,
                              String errorMessage, int maxRetries, BackoffStrategy backoff) {
+        if (claimToken == null || claimToken.isBlank()) return;
         JpaOutboxMessageEntity entity = entityAccess.find(JpaOutboxMessageEntity.class, eventId);
         if (entity == null || !OutboxMessageStatus.DISPATCHING.name().equals(entity.getStatus())
                 || !claimToken.equals(entity.toMessage().getClaimToken())) {
@@ -112,6 +92,14 @@ public final class JpaOutboxMessageStore implements OutboxMessageStore {
     }
 
     @Override
+    public List<OutboxDelivery> deliveries(java.util.Collection<String> eventIds) {
+        if (eventIds.isEmpty()) return List.of();
+        return entityAccess.list("select e from JpaOutboxMessageEntity e where e.eventId in :ids",
+                        JpaOutboxMessageEntity.class, Map.of("ids", eventIds))
+                .stream().map(JpaOutboxMessageEntity::toMessage).map(OutboxDelivery::from).toList();
+    }
+
+    @Override
     public void reactivate(String eventId) {
         JpaOutboxMessageEntity entity = entityAccess.find(JpaOutboxMessageEntity.class, eventId);
         if (entity == null) {
@@ -119,7 +107,15 @@ public final class JpaOutboxMessageStore implements OutboxMessageStore {
         }
         OutboxMessage message = entity.toMessage();
         message.reactivate();
-        entity.apply(message);
+        entityAccess.executeUpdate("""
+                update JpaOutboxMessageEntity e
+                   set e.status = :pending, e.retryCount = 0, e.nextRetryAt = :now, e.errorMessage = null,
+                       e.updatedAt = :now, e.claimedAt = null, e.claimedBy = null, e.claimToken = null
+                 where e.eventId = :id and e.status = :dead and e.updatedAt = :previous
+                """, Map.of("pending", message.getStatus().name(), "now", message.getUpdatedAt(),
+                "id", eventId, "dead", OutboxMessageStatus.DEAD_LETTERED.name(),
+                "previous", entity.toMessage().getUpdatedAt()));
+        entityManager.detach(entity);
     }
 
     @Override

@@ -5,34 +5,21 @@ import org.jspecify.annotations.Nullable;
 import java.time.Instant;
 import java.util.List;
 
-/// Outbox persistence SPI.
-/// <p>
-/// Implementation contract for the read-then-update mode:
-/// <ul>
-///   <li>{@link #markAsPublished(String)} / {@link #markAsFailed(String, String, int, BackoffStrategy)}
-///       / {@link #reactivate(String)} are load -> mutate -> save operations. Missing entries return silently.</li>
-///   <li>{@link #reactivate(String)} delegates non-DEAD_LETTERED failures to
-///       {@link OutboxMessage#reactivate()}, which throws {@link IllegalStateException}.</li>
-/// </ul>
-/// Multi-instance safety does not rely on distributed locks; consumers should
-/// still remain idempotent.
+/// Outbox persistence SPI. Both settlement methods must guard DISPATCHING and the
+/// current nonblank claim token atomically. Missing or stale tokens cannot change any row.
 public interface OutboxMessageStore {
 
     void append(OutboxMessage entry);
 
-    void markAsPublished(String eventId);
+    void markAsPublished(String eventId, @Nullable String claimToken);
 
-    default void markAsPublished(String eventId, @Nullable String claimToken) {
-        markAsPublished(eventId);
-    }
+    void markAsFailed(String eventId, @Nullable String claimToken,
+                      @Nullable String errorMessage, int maxRetries, BackoffStrategy backoff);
 
-    void markAsFailed(String eventId, @Nullable String errorMessage, int maxRetries, BackoffStrategy backoff);
+    /// Returns only the requested deliveries that exist. Storage failures propagate to the caller.
+    List<OutboxDelivery> deliveries(java.util.Collection<String> eventIds);
 
-    default void markAsFailed(String eventId, @Nullable String claimToken,
-                              @Nullable String errorMessage, int maxRetries, BackoffStrategy backoff) {
-        markAsFailed(eventId, errorMessage, maxRetries, backoff);
-    }
-
+    /// Reactivate only a dead letter. Ignore missing records or a lost race with a newer claim.
     void reactivate(String eventId);
 
     /// Atomically claims dispatchable events for multi-instance safe dispatch.
