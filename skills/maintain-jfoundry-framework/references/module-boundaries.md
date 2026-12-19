@@ -14,7 +14,8 @@ Stable, low-intrusion libraries such as jMolecules and `slf4j-api` may appear in
 
 ### Framework-Neutral Core
 
-- `jfoundry-domain`: domain building blocks, entity/value object/event/repository abstractions.
+- `jfoundry-domain` aggregates the domain artifacts. Keep state transitions in `jfoundry-statemachine-core` and the dependency on primitives one-way.
+- `jfoundry-domain-core`: domain building blocks, entity/value object/event/repository abstractions.
 - `jfoundry-architecture`: architecture style facade modules and aggregation.
 - `jfoundry-core/jfoundry-architecture/jfoundry-architecture-test`: reusable ArchUnit and test helpers for framework users.
 - `jfoundry-application`: application-layer contracts, CQRS annotations, event dispatch contracts, messaging SPI, Outbox/Inbox core contracts.

@@ -6,8 +6,8 @@ or scheduling dependencies. The aggregate owns the current state and applies eac
 
 ## Declare the rules
 
-The example uses `io.huahill.jfoundry.domain.statemachine` and
-`io.huahill.jfoundry.domain.specification.Specification` from `jfoundry-domain`.
+The example uses `io.huahill.jfoundry.domain.statemachine` from `jfoundry-statemachine-core` and
+`io.huahill.jfoundry.domain.specification.Specification` from `jfoundry-domain-core`.
 
 ```java
 enum State { OPEN, SHIPPED, CANCELLED }

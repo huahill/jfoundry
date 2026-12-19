@@ -147,7 +147,12 @@ verify_spring_parent() {
     require_exact_imported_boms "${pom}" "${runtime_bom}"
 }
 
-verify_flattened_module "jfoundry-domain"
+require_text "$(pom_path jfoundry-domain)" "<artifactId>jfoundry-domain</artifactId>"
+require_text "$(pom_path jfoundry-domain)" "<packaging>pom</packaging>"
+for artifact in jfoundry-domain-core jfoundry-statemachine-core; do
+    verify_flattened_module "$artifact"
+    forbid_text "$(pom_path "$artifact")" "<packaging>pom</packaging>"
+done
 verify_flattened_module "jfoundry-webmvc-spring-boot-starter"
 verify_independent_bom "jfoundry-dependencies"
 verify_independent_bom "jfoundry-jakarta-dependencies"

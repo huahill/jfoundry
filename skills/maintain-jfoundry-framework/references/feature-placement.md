@@ -6,7 +6,7 @@ Use this file before adding modules, classes, annotations, rules, adapters, star
 
 | Change | Location |
 |---|---|
-| Domain building block, entity/value object/event abstraction | `jfoundry-domain` |
+| Domain building block, entity/value object/event abstraction | `jfoundry-domain-core` |
 | Architecture or CQRS annotation | Native `org.jmolecules.architecture.*` annotation; do not introduce aliases or wrap architectural units |
 | Reusable ArchUnit rule or test helper | `jfoundry-core/jfoundry-architecture/jfoundry-architecture-test` |
 | Application service marker or application-layer contract | `jfoundry-core/jfoundry-application/jfoundry-application-core` |

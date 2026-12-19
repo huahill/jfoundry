@@ -32,7 +32,7 @@
         </dependency>
         <dependency>
             <groupId>io.github.huahill</groupId>
-            <artifactId>jfoundry-domain</artifactId>
+            <artifactId>jfoundry-domain-core</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
@@ -418,7 +418,7 @@
             <dependencies>
                 <dependency>
                     <groupId>io.github.huahill</groupId>
-                    <artifactId>jfoundry-domain</artifactId>
+                    <artifactId>jfoundry-domain-core</artifactId>
                 </dependency>
                 <dependency>
                     <groupId>io.github.huahill</groupId>
@@ -687,7 +687,7 @@
                 <!-- Promote required runtime adapters shadowed by the shared test dependencies. -->
                 <dependency>
                     <groupId>io.github.huahill</groupId>
-                    <artifactId>jfoundry-domain</artifactId>
+                    <artifactId>jfoundry-domain-core</artifactId>
                 </dependency>
                 <dependency>
                     <groupId>io.github.huahill</groupId>

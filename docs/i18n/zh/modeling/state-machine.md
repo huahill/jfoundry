@@ -5,7 +5,7 @@
 
 ## 声明转换规则
 
-以下示例使用 `jfoundry-domain` 的 `io.huahill.jfoundry.domain.statemachine` 包和
+以下示例使用 `jfoundry-statemachine-core` 的 `io.huahill.jfoundry.domain.statemachine` 包和 `jfoundry-domain-core` 的
 `io.huahill.jfoundry.domain.specification.Specification` 规约。
 
 ```java

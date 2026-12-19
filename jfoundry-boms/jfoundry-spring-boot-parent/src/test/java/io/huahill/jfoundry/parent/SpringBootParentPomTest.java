@@ -132,7 +132,7 @@ class SpringBootParentPomTest {
         }
     }
 
-    private String expectedLiteralScmTag(String reactorVersion) {
+    private String expectedLiteralScmTag(String reactorVersion) throws Exception {
         if (!reactorVersion.endsWith("-SNAPSHOT")) {
             return "v" + reactorVersion;
         }
@@ -143,7 +143,12 @@ class SpringBootParentPomTest {
         assertThat(parts).as("SNAPSHOT version segments").hasSize(3);
         assertThat(parts[2]).as("SNAPSHOT patch version").isEqualTo("0");
         int minor = Integer.parseInt(parts[1]);
-        assertThat(minor).as("SNAPSHOT minor version").isPositive();
+        if (minor == 0) {
+            Element root = document(Path.of("..", "..", "pom.xml")).getDocumentElement();
+            String tag = childText(child(root, "properties"), "jfoundry.previous-major-tag");
+            assertThat(tag).matches("v" + (Integer.parseInt(parts[0]) - 1) + "[.][0-9]+[.][0-9]+");
+            return tag;
+        }
         return "v%s.%d.0".formatted(parts[0], minor - 1);
     }
 

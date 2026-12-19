@@ -26,7 +26,9 @@ Every application uses `jfoundry-dependencies` for DDD, architecture styles, app
 </dependencyManagement>
 ```
 
-Select `jfoundry-domain`, `jfoundry-application-core`, one architecture-style module, and `jfoundry-architecture-test` as needed. Persistence, messaging, Outbox, Inbox, and locks remain explicit capabilities.
+Select `jfoundry-domain-core`, `jfoundry-application-core`, one architecture-style module, and `jfoundry-architecture-test` as needed. Persistence, messaging, Outbox, Inbox, and locks remain explicit capabilities.
+
+Since 2.0, `jfoundry-domain` is an aggregator POM. Replace direct dependencies on the old JAR with `jfoundry-domain-core`. Add `jfoundry-statemachine-core` when importing state machine types. Remove transitive 1.x copies to avoid duplicate classes. Java packages are unchanged.
 
 ## 3. Choose a runtime
 

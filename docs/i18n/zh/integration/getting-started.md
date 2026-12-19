@@ -26,7 +26,9 @@ JFoundry 将领域、应用和架构决策与应用运行时分开。先确定�
 </dependencyManagement>
 ```
 
-按需选择 `jfoundry-domain`、`jfoundry-application-core`、一个架构风格模块和测试范围的 `jfoundry-architecture-test`。持久化、消息、Outbox、Inbox 和锁都应显式选择。
+按需选择 `jfoundry-domain-core`、`jfoundry-application-core`、一个架构风格模块和测试范围的 `jfoundry-architecture-test`。持久化、消息、Outbox、Inbox 和锁都应显式选择。
+
+从 2.0 起，`jfoundry-domain` 为聚合 POM。将原 JAR 依赖迁移到 `jfoundry-domain-core`，直接使用状态机的项目再声明 `jfoundry-statemachine-core`。排除传递引入的 1.x 旧包以免类重复，Java 包名保持不变。
 
 ## 3. 选择运行时
 

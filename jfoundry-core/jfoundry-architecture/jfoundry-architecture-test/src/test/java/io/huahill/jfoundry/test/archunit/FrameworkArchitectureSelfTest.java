@@ -5,8 +5,31 @@ import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.lang.ArchRule;
 
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+
 @AnalyzeClasses(packages = "io.huahill.jfoundry", importOptions = ImportOption.DoNotIncludeTests.class)
 class FrameworkArchitectureSelfTest {
+
+    private static final String STATE_MACHINE = "io.huahill.jfoundry.domain.statemachine..";
+    private static final String WORKFLOW = "io.huahill.jfoundry.domain.workflow..";
+
+    @ArchTest
+    static final ArchRule primitivesMustNotDependOnCapabilities = noClasses()
+            .that().resideInAPackage("io.huahill.jfoundry.domain..")
+            .and().resideOutsideOfPackages(STATE_MACHINE, WORKFLOW)
+            .should().dependOnClassesThat().resideInAnyPackage(STATE_MACHINE, WORKFLOW);
+
+    @ArchTest
+    static final ArchRule stateMachinesMustNotDependOnWorkflow = noClasses()
+            .that().resideInAPackage(STATE_MACHINE)
+            .should().dependOnClassesThat().resideInAPackage(WORKFLOW);
+
+    @ArchTest
+    static final ArchRule workflowMustBeCovered = noClasses()
+            .that().resideInAPackage(WORKFLOW)
+            .should().dependOnClassesThat().resideInAnyPackage(
+                    "io.huahill.jfoundry.application..", "io.huahill.jfoundry.infrastructure..",
+                    "org.springframework..", "jakarta.persistence..");
 
     @ArchTest
     static final ArchRule domain_must_not_depend_on_outer_layers =

@@ -44,6 +44,13 @@ class FrameworkModuleRulesScopeTest {
     }
 
     @Test
+    void domainPrimitivesCannotDependOnOptionalCapabilities() {
+        var classes = importer.importPackages("io.huahill.jfoundry.domain.selftest");
+        assertThat(violations(FrameworkArchitectureSelfTest.primitivesMustNotDependOnCapabilities, classes))
+                .contains("LeakingPrimitive", "StateMachine");
+    }
+
+    @Test
     void domainCodeMustNotDependOnAdapterOrBuildTimePackages() {
         JavaClasses classes = importer.importPackages(
                 "io.huahill.jfoundry.domain.selftest",
