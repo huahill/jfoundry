@@ -252,6 +252,19 @@ class WorkflowEngineTest {
         assertEquals(2, store.read(id).events().size());
     }
 
+    @Test
+    void withdrawalRecordsTheRequestAndTerminalFactInOneRevision() {
+        handlers.register("save", ignored -> TaskResult.success());
+        var id = engine.submit(new WorkflowDefinition("job", sequence("root", task("a", "save")), 1));
+        engine.withdraw(id);
+        var snapshot = store.read(id);
+        assertEquals(1, snapshot.version());
+        assertEquals(List.of("CREATED", "CANCEL_REQUESTED", "CANCELLED"),
+                snapshot.events().stream().map(event -> event.kind().name()).toList());
+        assertEquals(CANCELLED, snapshot.workflow().status());
+        assertFalse(engine.dispatch("worker"));
+    }
+
     static class Memory implements WorkflowStore, TransactionRunner {
         Map<String, WorkflowSnapshot> data = new HashMap<>();
         boolean active;

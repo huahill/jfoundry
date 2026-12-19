@@ -82,6 +82,7 @@ public final class WorkflowEngine {
     public void withdraw(String id) {
         edit(id, revision -> {
             revision.workflow = revision.workflow.withdraw();
+            revision.event(WorkflowEvent.Kind.CANCEL_REQUESTED, clock.instant());
             revision.tasks.replaceAll((key, task) -> task.cancel(CancellationReason.WORKFLOW_CANCELLED));
             revision.event(WorkflowEvent.Kind.CANCELLED, clock.instant());
         });
