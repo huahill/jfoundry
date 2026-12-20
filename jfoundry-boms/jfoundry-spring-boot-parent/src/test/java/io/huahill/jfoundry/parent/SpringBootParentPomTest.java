@@ -207,6 +207,7 @@ class SpringBootParentPomTest {
         Document testSupport = document(Path.of("..", "..", "jfoundry-testing", "jfoundry-test-support", "pom.xml"));
 
         assertThat(managesDependency(aggregate, "io.github.huahill", "jfoundry-test-support")).isTrue();
+        assertThat(managesDependency(aggregate, "io.github.huahill", "jfoundry-jdbc-tck")).isTrue();
 
         assertThat(importedBoms(boot)).contains(
                 new Coordinate("io.github.huahill", "jfoundry-dependencies", "${project.version}"));

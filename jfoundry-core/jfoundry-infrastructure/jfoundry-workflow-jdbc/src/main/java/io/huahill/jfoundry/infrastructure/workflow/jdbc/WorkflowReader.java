@@ -38,7 +38,10 @@ final class WorkflowReader {
     }
 
     Optional<WorkflowSnapshot> read(String id, boolean lock) throws SQLException {
-        var headers = sql.query("SELECT * FROM #workflow WHERE id = ?" + (lock ? sql.jdbc().dialect().forUpdate() : ""), this::header, id);
+        String select = lock
+                ? sql.jdbc().dialect().selectForUpdate("*", sql.prefix() + "workflow", "id = ?")
+                : "SELECT * FROM " + sql.prefix() + "workflow WHERE id = ?";
+        var headers = sql.jdbc().query(select, this::header, id);
         if (headers.isEmpty()) return Optional.empty();
         var h = headers.getFirst();
         var branches = sql.query("SELECT * FROM #workflow_stage WHERE workflow_id = ? ORDER BY order_num",

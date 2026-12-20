@@ -33,7 +33,7 @@ module applies them to the modules on its classpath.
 | Area | Modules |
 |------|---------|
 | Domain | `jfoundry-domain-core`, `jfoundry-statemachine-core`, `jfoundry-workflow-core` |
-| Test support | `jfoundry-test-support` (`test` scope) |
+| Test support | `jfoundry-test-support`, `jfoundry-jdbc-tck` (`test` scope) |
 | Application contracts | `jfoundry-application-core`, `jfoundry-transaction-core`, `jfoundry-domain-event-core`, `jfoundry-messaging-core`, `jfoundry-outbox-core`, `jfoundry-domain-event-outbox-core`, `jfoundry-inbox-core`, `jfoundry-workflow-engine` |
 | Core infrastructure | `jfoundry-persistence-core`, `jfoundry-domain-event-persistence-bridge`, `jfoundry-web`, `jfoundry-jdbc`, `jfoundry-workflow-jdbc`, `jfoundry-inbox-jdbc`, `jfoundry-outbox-jdbc` |
 | Optional integrations | `jfoundry-persistence-jpa`, `jfoundry-persistence-mybatis-plus`, `jfoundry-lock-redisson`, `jfoundry-messaging-jackson`, `jfoundry-observability-otel` |
@@ -182,8 +182,7 @@ both capabilities.
 Workflow, Inbox and Outbox use `jfoundry-workflow-jdbc`, `jfoundry-inbox-jdbc` and `jfoundry-outbox-jdbc`.
 The runtime supplies the business transaction's connection through `JdbcConnectionAccess`. Applications own
 schema migrations. The supported production databases are MySQL and PostgreSQL. H2 is for local tests.
-Other products are rejected on first use. Supporting another database requires schema templates, pagination,
-row locking, atomic claims and transaction tests against that database.
+Each borrowed connection selects its [JDBC dialect](../persistence/jdbc-dialects.md). Unmatched or ambiguous products fail before the store executes SQL. Inbox also requires a matching atomic insert strategy.
 
 Implementation mechanics and database limitations belong in the [JPA implementation guide](../persistence/jpa.md).
 The capability state model and SQL-template policy belong in [Reliable Messaging](../capabilities/reliable-messaging.md).

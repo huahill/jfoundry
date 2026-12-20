@@ -47,14 +47,14 @@ public final class JdbcWorkflowStore implements WorkflowStore {
     @Override
     public List<String> candidates(Instant now, String after, int limit) {
         if (limit <= 0) throw new IllegalArgumentException("Invalid page size");
-        return execute(false, sql -> sql.query("""
+        return execute(false, sql -> sql.jdbc().queryLimited("""
                 SELECT w.id FROM #workflow w
                  WHERE w.id > ? AND w.workflow_status IN (?, ?)
                    AND EXISTS (SELECT 1 FROM #workflow_stage s JOIN #workflow_task t ON t.stage_id = s.id
                                 WHERE s.workflow_id = w.id AND (t.task_status = 'WAITING'
                                     OR t.lease_until <= ? OR t.timeout_at <= ?))
-                 ORDER BY w.id""" + sql.jdbc().dialect().limit(),
-                 row -> row.getString(1), after, WorkflowStatus.WAITING, WorkflowStatus.RUNNING, now, now, limit));
+                 ORDER BY w.id""".replace("#", prefix), limit,
+                 row -> row.getString(1), after, WorkflowStatus.WAITING, WorkflowStatus.RUNNING, now, now));
     }
 
     @Override

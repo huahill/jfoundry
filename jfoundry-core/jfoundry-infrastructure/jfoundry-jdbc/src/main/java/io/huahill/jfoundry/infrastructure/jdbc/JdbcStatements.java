@@ -9,15 +9,16 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 public final class JdbcStatements {
     private final Connection connection;
     private final JdbcDialect dialect;
 
-    JdbcStatements(Connection connection) throws SQLException {
+    JdbcStatements(Connection connection, JdbcDialectResolver resolver) throws SQLException {
         this.connection = connection;
-        this.dialect = JdbcDialect.forProduct(connection.getMetaData().getDatabaseProductName());
+        this.dialect = resolver.resolve(connection.getMetaData());
     }
 
     public JdbcDialect dialect() { return dialect; }
@@ -51,6 +52,13 @@ public final class JdbcStatements {
             while (rows.next()) result.add(reader.apply(rows));
             return result;
         }
+    }
+
+    public <T> List<T> queryLimited(String sql, int rows, Read<T> reader, @Nullable Object... args)
+            throws SQLException {
+        if (rows <= 0) throw new IllegalArgumentException("Row limit must be positive");
+        var limited = dialect.limit(new JdbcQuery(sql, Arrays.asList(args)), rows);
+        return query(limited.sql(), reader, limited.parameters().toArray());
     }
 
     public int write(String sql, @Nullable Object... args) throws SQLException {

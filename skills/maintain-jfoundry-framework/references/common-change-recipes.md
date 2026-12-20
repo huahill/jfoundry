@@ -13,7 +13,7 @@
 ## Add A Persistence Adapter
 
 1. Keep domain/application contracts unchanged unless the abstraction is insufficient.
-2. Place business repository adapters and transaction-bound JDBC connection access under `jfoundry-integrations`. Reuse the capability JDBC stores. Extend SQL dialects only with real database coverage.
+2. Place business repository adapters and transaction-bound JDBC connection access under `jfoundry-integrations`. Reuse the capability JDBC stores. Keep ordered limits and single-table locks in `JdbcDialect` and duplicate-safe Inbox inserts in `InboxInsertStrategy`. Run the [JDBC contracts](../../../docs/i18n/en/persistence/jdbc-dialects.md) on each target database.
 3. Keep runtime-specific wiring out of the adapter.
 4. Add Spring Boot auto-configuration only in a capability-specific module under `jfoundry-runtime/jfoundry-spring/autoconfigure`.
 5. Add a dedicated starter when users should opt in explicitly.

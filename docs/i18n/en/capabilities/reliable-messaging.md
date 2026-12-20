@@ -178,8 +178,7 @@ Consumers must remain idempotent. For the separate workflow capability see [Work
 Workflow, Inbox and Outbox use `jfoundry-workflow-jdbc`, `jfoundry-inbox-jdbc` and `jfoundry-outbox-jdbc`.
 The runtime supplies the business transaction's connection through `JdbcConnectionAccess`. Applications own
 schema migrations. The supported production databases are MySQL and PostgreSQL. H2 is for local tests.
-Other products are rejected on first use. Supporting another database requires schema templates, pagination,
-row locking, atomic claims and transaction tests against that database.
+Each borrowed connection selects its [JDBC dialect](../persistence/jdbc-dialects.md). Unmatched or ambiguous products fail before the store executes SQL. Inbox also requires a matching atomic insert strategy.
 
 Keep the runtime starters and existing tables during upgrades. Direct users of the old store artifacts
 should switch to the corresponding JDBC artifact. Remove framework entity scans, mapper registrations and

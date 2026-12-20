@@ -17,7 +17,7 @@ jfoundry core 模块不得依赖 Spring、Spring Boot、Helidon、Quarkus、Micr
 | 区域 | 模块 |
 |------|------|
 | 领域 | `jfoundry-domain-core`、`jfoundry-statemachine-core`、`jfoundry-workflow-core` |
-| 测试支持 | `jfoundry-test-support`（`test` 作用域） |
+| 测试支持 | `jfoundry-test-support`、`jfoundry-jdbc-tck`（`test` 作用域） |
 | 应用契约 | `jfoundry-application-core`、`jfoundry-transaction-core`、`jfoundry-domain-event-core`、`jfoundry-messaging-core`、`jfoundry-outbox-core`、`jfoundry-domain-event-outbox-core`、`jfoundry-inbox-core`、`jfoundry-workflow-engine` |
 | 核心基础设施 | `jfoundry-persistence-core`、`jfoundry-domain-event-persistence-bridge`、`jfoundry-web`、`jfoundry-jdbc`、`jfoundry-workflow-jdbc`、`jfoundry-inbox-jdbc`、`jfoundry-outbox-jdbc` |
 | 可选技术适配 | `jfoundry-persistence-jpa`、`jfoundry-persistence-mybatis-plus`、`jfoundry-lock-redisson`、`jfoundry-messaging-jackson`、`jfoundry-observability-otel` |
@@ -116,7 +116,7 @@ CI 在 Maven 测试前运行 `scripts/verify-dependency-boundaries.sh`。该 XML
 `OutboxDispatcherProperties` 及关联属性位于这里，因为属性绑定属于 Boot 职责。可选的领域事件到 Outbox 派发器位于
 `jfoundry-domain-event-outbox-spring`；只有应用同时需要两项能力时才显式组合。
 
-框架表通过 JDBC 访问。Workflow、Inbox、Outbox 分别使用 `jfoundry-workflow-jdbc`、`jfoundry-inbox-jdbc`、`jfoundry-outbox-jdbc`。运行时通过 `JdbcConnectionAccess` 提供业务事务使用的连接。应用负责迁移建表，框架不会自动建表。生产数据库支持 MySQL 和 PostgreSQL，H2 用于本地测试。首次访问其他数据库产品时会拒绝执行，增加支持需要补齐建表模板、分页、行锁、原子领取和真实数据库事务测试。
+框架表通过 JDBC 访问。Workflow、Inbox、Outbox 分别使用 `jfoundry-workflow-jdbc`、`jfoundry-inbox-jdbc`、`jfoundry-outbox-jdbc`。运行时通过 `JdbcConnectionAccess` 提供业务事务使用的连接。应用负责迁移建表，框架不会自动建表。生产数据库支持 MySQL 和 PostgreSQL，H2 用于本地测试。框架根据每次借用的连接选择 [JDBC 方言](../persistence/jdbc-dialects.md)。无匹配或匹配冲突时，存储在执行 SQL 前报错。Inbox 还需要匹配的原子插入策略。
 
 实现机制和数据库限制属于 [JPA 实现指南](../persistence/jpa.md)。能力状态模型和 SQL 模板策略属于[可靠消息](../capabilities/reliable-messaging.md)。
 

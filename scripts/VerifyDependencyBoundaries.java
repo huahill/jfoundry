@@ -68,7 +68,8 @@ public final class VerifyDependencyBoundaries {
         boolean quarkus = isQuarkus(coordinate);
         boolean helidon = isHelidon(coordinate);
 
-        if (coordinate.equals("io.github.huahill:jfoundry-test-support")
+        if ((coordinate.equals("io.github.huahill:jfoundry-test-support")
+                || coordinate.equals("io.github.huahill:jfoundry-jdbc-tck"))
                 && context.startsWith("dependencies") && !context.equals("dependencies:test")) {
             violations.add(format(pom, coordinate, context, "test-support-scope"));
         }

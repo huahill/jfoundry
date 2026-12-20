@@ -9,9 +9,9 @@ import org.junit.jupiter.api.Test;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -64,5 +64,18 @@ class JdbcInboxMessageStoreTest {
         store.claim("event", "a", Instant.EPOCH, lease);
         connection.rollback();
         assertEquals(InboxClaimSource.FRESH, store.claim("event", "a", Instant.EPOCH, lease).source());
+    }
+
+    @Test
+    void unrelatedPrimaryKeyViolationIsNotAClaimConflict() {
+        var strategy = new H2InboxInsert();
+        var now = Instant.now();
+        JdbcConnectionAccess.borrowed(connection).execute(sql -> {
+            strategy.insertIfAbsent(sql, "same-id", "first", "consumer", now, "owner");
+            var failure = assertThrows(SQLException.class, () ->
+                    strategy.insertIfAbsent(sql, "same-id", "other", "consumer", now, "contender"));
+            assertEquals("23505", failure.getSQLState());
+            return null;
+        });
     }
 }

@@ -92,6 +92,7 @@
         <subproject>jfoundry-integrations/jfoundry-observability-otel</subproject>
         <subproject>jfoundry-integrations/jfoundry-lock-redisson</subproject>
         <subproject>jfoundry-testing/jfoundry-test-support</subproject>
+        <subproject>jfoundry-testing/jfoundry-jdbc-tck</subproject>
         <subproject>jfoundry-runtime/jfoundry-jakarta</subproject>
         <subproject>jfoundry-runtime/jfoundry-spring</subproject>
         <subproject>jfoundry-runtime/jfoundry-quarkus</subproject>

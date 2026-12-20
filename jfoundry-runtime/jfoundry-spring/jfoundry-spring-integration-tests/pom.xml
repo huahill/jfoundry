@@ -19,6 +19,11 @@
             <artifactId>jfoundry-test-support</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>io.github.huahill</groupId>
+            <artifactId>jfoundry-jdbc-tck</artifactId>
+            <scope>test</scope>
+        </dependency>
         <!-- Observability adapters have no middleware test; FrameworkModuleArchitectureTest verifies their module boundaries. -->
         <dependency>
             <groupId>io.github.huahill</groupId>

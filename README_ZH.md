@@ -185,6 +185,7 @@ public final class Order extends BaseAggregateRoot<Order, OrderId> {
 
 - [MyBatis-Plus](docs/i18n/zh/persistence/mybatis-plus.md)
 - [JPA](docs/i18n/zh/persistence/jpa.md)
+- [JDBC 方言与契约测试](docs/i18n/zh/persistence/jdbc-dialects.md)
 
 ### 运行时集成
 

@@ -154,7 +154,7 @@ XML
 write_parent jfoundry-spring-boot-parent 9.8.7 jfoundry-spring-boot-dependencies jfoundry-spring-boot-dependencies
 domain_pom="${fixture_pom_dir}/jfoundry-domain-${fixture_version}.pom"
 for module in jfoundry-domain-core jfoundry-statemachine-core jfoundry-workflow-core jfoundry-workflow-engine \
-        jfoundry-jdbc jfoundry-workflow-jdbc jfoundry-inbox-jdbc jfoundry-outbox-jdbc jfoundry-test-support; do
+        jfoundry-jdbc jfoundry-workflow-jdbc jfoundry-inbox-jdbc jfoundry-outbox-jdbc jfoundry-test-support jfoundry-jdbc-tck; do
     jar_dir="${fixture_repo}/io/github/huahill/${module}/${fixture_version}"
     mkdir -p "${jar_dir}"
     sed "s/jfoundry-domain</${module}</g" "${domain_pom}" > "${jar_dir}/${module}-${fixture_version}.pom"
@@ -168,7 +168,7 @@ cat > "${domain_pom}" <<'XML'
 </project>
 XML
 for module in jfoundry-domain-core jfoundry-statemachine-core jfoundry-workflow-core jfoundry-workflow-engine \
-        jfoundry-jdbc jfoundry-workflow-jdbc jfoundry-inbox-jdbc jfoundry-outbox-jdbc jfoundry-test-support; do
+        jfoundry-jdbc jfoundry-workflow-jdbc jfoundry-inbox-jdbc jfoundry-outbox-jdbc jfoundry-test-support jfoundry-jdbc-tck; do
     jar_pom="${fixture_repo}/io/github/huahill/${module}/${fixture_version}/${module}-${fixture_version}.pom"
     mv "${jar_pom}" "${jar_pom}.saved"
     assert_rejects "missing ${module}"
