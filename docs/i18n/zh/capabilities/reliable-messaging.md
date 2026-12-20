@@ -113,6 +113,6 @@ jfoundry/sql/inbox/common/create_inbox_message.sql
 
 ## 框架表与数据库支持
 
-框架表通过 JDBC 访问。Workflow、Inbox、Outbox 分别使用 `jfoundry-workflow-jdbc`、`jfoundry-inbox-jdbc`、`jfoundry-outbox-jdbc`。运行时通过 `JdbcConnectionAccess` 提供业务事务使用的连接。应用负责迁移建表，框架不会自动建表。生产数据库支持 MySQL 和 PostgreSQL，H2 用于本地测试。首次访问其他数据库产品时会拒绝执行，增加支持需要补齐建表模板、分页、行锁、原子领取和真实数据库事务测试。
+框架表通过 JDBC 访问。Workflow、Inbox、Outbox 分别使用 `jfoundry-workflow-jdbc`、`jfoundry-inbox-jdbc`、`jfoundry-outbox-jdbc`。运行时通过 `JdbcConnectionAccess` 提供业务事务使用的连接。应用负责迁移建表，框架不会自动建表。生产数据库支持 MySQL 和 PostgreSQL，H2 用于本地测试。框架根据每次借用的连接选择 [JDBC 方言](../persistence/jdbc-dialects.md)。无匹配或匹配冲突时，存储在执行 SQL 前报错。Inbox 还需要匹配的原子插入策略。
 
 从旧版升级时保留运行时启动器和表结构。直接使用旧存储构件的应用应切换到对应的 JDBC 构件，移除框架实体扫描、Mapper 注册和自定义 JPA 领取策略。自定义存储通过应用层存储接口提供。业务分页需要自行引入分页插件。

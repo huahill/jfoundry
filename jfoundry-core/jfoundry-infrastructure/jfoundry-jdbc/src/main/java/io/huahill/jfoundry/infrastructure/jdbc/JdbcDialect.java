@@ -1,19 +1,19 @@
 package io.huahill.jfoundry.infrastructure.jdbc;
 
-/// SQL features shared by the framework stores. H2 is used for local tests.
-public enum JdbcDialect {
-    MYSQL, POSTGRESQL, H2;
+import java.sql.DatabaseMetaData;
+import java.sql.SQLException;
 
-    public static JdbcDialect forProduct(String product) {
-        return switch (product) {
-            case "MySQL" -> MYSQL;
-            case "PostgreSQL" -> POSTGRESQL;
-            case "H2" -> H2;
-            default -> throw new IllegalArgumentException("Unsupported JDBC database product: " + product);
-        };
-    }
+/// Stateless SQL operations shared by the stores. Implementations must be thread safe.
+public interface JdbcDialect {
+    /// Stable key shared with optional storage strategies.
+    String id();
 
-    public String limit() { return " LIMIT ?"; }
+    boolean supports(DatabaseMetaData metadata) throws SQLException;
 
-    public String forUpdate() { return " FOR UPDATE"; }
+    /// Limit an ordered query, retaining parameters in the order required by the resulting SQL.
+    JdbcQuery limit(JdbcQuery query, int rows);
+
+    /// Render a single-table write lock. All three fragments are trusted SQL, never user values.
+    /// Preserve the predicate's parameter order.
+    String selectForUpdate(String columns, String table, String predicate);
 }

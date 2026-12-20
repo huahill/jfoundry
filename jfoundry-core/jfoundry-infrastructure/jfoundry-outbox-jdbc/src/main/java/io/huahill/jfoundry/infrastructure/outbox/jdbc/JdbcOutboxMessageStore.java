@@ -148,16 +148,16 @@ public final class JdbcOutboxMessageStore implements OutboxMessageStore {
             String token = UUID.randomUUID().toString();
             Instant now = Instant.now();
             String select = "SELECT * FROM " + table + " WHERE status IN ('PENDING', 'FAILED')" + DUE;
-            String order = " ORDER BY occurred_at, event_id" + sql.dialect().limit();
+            String order = " ORDER BY occurred_at, event_id";
             OutboxMessage last = null;
             while (claimed.size() < limit) {
                 int remaining = limit - claimed.size();
                 // Always advance past lost CAS races, even under repeatable-read snapshots.
                 var page = last == null
-                        ? sql.query(select + order, JdbcOutboxMessageStore::read, now, remaining)
-                        : sql.query(select + " AND (occurred_at > ? OR (occurred_at = ? AND event_id > ?))" + order,
-                                JdbcOutboxMessageStore::read, now, last.getOccurredAt(), last.getOccurredAt(),
-                                last.getEventId(), remaining);
+                        ? sql.queryLimited(select + order, remaining, JdbcOutboxMessageStore::read, now)
+                        : sql.queryLimited(select + " AND (occurred_at > ? OR (occurred_at = ? AND event_id > ?))" + order,
+                                remaining, JdbcOutboxMessageStore::read, now, last.getOccurredAt(),
+                                last.getOccurredAt(), last.getEventId());
                 for (var entry : page) {
                     int updated = sql.write("UPDATE " + table
                             + " SET status = 'DISPATCHING', claimed_at = ?, claimed_by = ?, claim_token = ?"
@@ -199,13 +199,13 @@ public final class JdbcOutboxMessageStore implements OutboxMessageStore {
             int total = 0;
             String filter = " WHERE status = ? AND occurred_at < ?";
             String select = "SELECT event_id FROM " + table + filter;
-            String order = " ORDER BY event_id" + sql.dialect().limit();
+            String order = " ORDER BY event_id";
             String after = null;
             while (true) {
                 var ids = after == null
-                        ? sql.query(select + order, row -> row.getString(1), status, cutoff, batchSize)
-                        : sql.query(select + " AND event_id > ?" + order, row -> row.getString(1),
-                                status, cutoff, after, batchSize);
+                        ? sql.queryLimited(select + order, batchSize, row -> row.getString(1), status, cutoff)
+                        : sql.queryLimited(select + " AND event_id > ?" + order, batchSize,
+                                row -> row.getString(1), status, cutoff, after);
                 if (ids.isEmpty()) return total;
                 String params = String.join(",", Collections.nCopies(ids.size(), "?"));
                 var args = new ArrayList<Object>(List.of(status, cutoff));

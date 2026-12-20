@@ -23,6 +23,7 @@ Stable, low-intrusion libraries such as jMolecules and `slf4j-api` may appear in
 ### Test Support
 
 - `jfoundry-testing/jfoundry-test-support` provides reusable ArchUnit rules, test doubles, and state machine diagrams. Consumers use `test` scope. The module inherits the root POM directly.
+- `jfoundry-testing/jfoundry-jdbc-tck` exercises JDBC dialects and stores against isolated test databases. Keep drivers and database provisioning in the test consumer.
 - Use native jMolecules annotations for architecture styles.
 
 ### Runtime Integration

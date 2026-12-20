@@ -4,40 +4,33 @@ import io.huahill.jfoundry.application.inbox.InboxClaim;
 import io.huahill.jfoundry.application.inbox.InboxClaimSource;
 import io.huahill.jfoundry.application.inbox.InboxMessageStore;
 import io.huahill.jfoundry.infrastructure.jdbc.JdbcConnectionAccess;
-import io.huahill.jfoundry.infrastructure.jdbc.JdbcDialect;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 
 public final class JdbcInboxMessageStore implements InboxMessageStore {
     private final JdbcConnectionAccess access;
+    private final Map<String, InboxInsertStrategy> strategies;
 
     public JdbcInboxMessageStore(JdbcConnectionAccess access) {
-        this.access = access;
+        this(access, InboxInsertSql.discover());
     }
 
-    private static String insertIfAbsent(JdbcDialect dialect) {
-        String insert = """
-                INSERT INTO jfoundry_inbox_message
-                    (id, message_id, consumer_name, status, claimed_at, claim_token, created_at, updated_at)
-                VALUES (?, ?, ?, 'PROCESSING', ?, ?, ?, ?)
-                """;
-        return switch (dialect) {
-            case MYSQL -> insert + " ON DUPLICATE KEY UPDATE id = id";
-            case POSTGRESQL -> insert + " ON CONFLICT (consumer_name, message_id) DO NOTHING";
-            case H2 -> """
-                    MERGE INTO jfoundry_inbox_message t
-                    USING (VALUES (CAST(? AS VARCHAR), CAST(? AS VARCHAR), CAST(? AS VARCHAR),
-                           CAST(? AS TIMESTAMP), CAST(? AS VARCHAR), CAST(? AS TIMESTAMP), CAST(? AS TIMESTAMP)))
-                        s(id, mid, consumer, claimed, token, created, updated)
-                    ON (t.message_id = s.mid AND t.consumer_name = s.consumer)
-                    WHEN NOT MATCHED THEN INSERT
-                        (id, message_id, consumer_name, status, claimed_at, claim_token, created_at, updated_at)
-                    VALUES (s.id, s.mid, s.consumer, 'PROCESSING', s.claimed, s.token, s.created, s.updated)
-                    """;
-        };
+    /// Use only the supplied Inbox strategies, without service discovery.
+    public JdbcInboxMessageStore(JdbcConnectionAccess access, InboxInsertStrategy... strategies) {
+        this.access = access;
+        var byId = new HashMap<String, InboxInsertStrategy>();
+        for (var strategy : strategies) {
+            String id = strategy.dialectId();
+            if (id.isBlank() || byId.putIfAbsent(id, strategy) != null) {
+                throw new IllegalArgumentException("Blank or duplicate Inbox dialect id: " + id);
+            }
+        }
+        this.strategies = Map.copyOf(byId);
     }
 
     @Override
@@ -45,13 +38,16 @@ public final class JdbcInboxMessageStore implements InboxMessageStore {
         return access.execute(sql -> {
             String token = UUID.randomUUID().toString();
             String id = UUID.randomUUID().toString();
-            sql.write(insertIfAbsent(sql.dialect()), id, messageId, consumerName, now, token, now, now);
+            var strategy = strategies.get(sql.dialect().id());
+            if (strategy == null) {
+                throw new IllegalStateException("Missing InboxInsertStrategy for " + sql.dialect().id());
+            }
+            strategy.insertIfAbsent(sql, id, messageId, consumerName, now, token);
             // MySQL may report one affected row for a duplicate. Verify ownership by identity.
             record Ownership(String id, String status, @Nullable String token) {}
-            var rows = sql.query("""
-                    SELECT id, status, claim_token FROM jfoundry_inbox_message
-                     WHERE message_id = ? AND consumer_name = ?
-                    """ + sql.dialect().forUpdate(), row -> new Ownership(row.getString(1), row.getString(2), row.getString(3)),
+            String select = sql.dialect().selectForUpdate("id, status, claim_token", "jfoundry_inbox_message",
+                    "message_id = ? AND consumer_name = ?");
+            var rows = sql.query(select, row -> new Ownership(row.getString(1), row.getString(2), row.getString(3)),
                     messageId, consumerName);
             if (rows.isEmpty()) throw new IllegalStateException("Inbox claim missing after insert");
             var row = rows.getFirst();

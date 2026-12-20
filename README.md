@@ -189,6 +189,7 @@ public final class Order extends BaseAggregateRoot<Order, OrderId> {
 ### Persistence Implementations
 
 - [JPA](docs/i18n/en/persistence/jpa.md)
+- [JDBC dialects and contract tests](docs/i18n/en/persistence/jdbc-dialects.md)
 - [MyBatis-Plus](docs/i18n/en/persistence/mybatis-plus.md)
 
 ### Runtime Integrations

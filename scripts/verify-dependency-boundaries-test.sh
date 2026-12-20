@@ -210,6 +210,16 @@ write_pom "jfoundry-core/invalid-test-support" '
 expect_rejected "invalid-test-support" "test-support-scope"
 rm -rf "$FIXTURE_ROOT/jfoundry-core/invalid-test-support"
 
+write_pom "jfoundry-core/invalid-jdbc-tck" '
+    <dependencies>
+        <dependency>
+            <groupId>io.github.huahill</groupId>
+            <artifactId>jfoundry-jdbc-tck</artifactId>
+        </dependency>
+    </dependencies>'
+expect_rejected "invalid-jdbc-tck" "test-support-scope"
+rm -rf "$FIXTURE_ROOT/jfoundry-core/invalid-jdbc-tck"
+
 write_pom "jfoundry-integrations/allowed-jpa-api" '
     <dependencies>
         <dependency>

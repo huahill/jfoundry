@@ -150,7 +150,7 @@ verify_spring_parent() {
 require_text "$(pom_path jfoundry-domain)" "<artifactId>jfoundry-domain</artifactId>"
 require_text "$(pom_path jfoundry-domain)" "<packaging>pom</packaging>"
 for artifact in jfoundry-domain-core jfoundry-statemachine-core jfoundry-workflow-core jfoundry-workflow-engine \
-        jfoundry-jdbc jfoundry-workflow-jdbc jfoundry-inbox-jdbc jfoundry-outbox-jdbc jfoundry-test-support; do
+        jfoundry-jdbc jfoundry-workflow-jdbc jfoundry-inbox-jdbc jfoundry-outbox-jdbc jfoundry-test-support jfoundry-jdbc-tck; do
     verify_flattened_module "$artifact"
     forbid_text "$(pom_path "$artifact")" "<packaging>pom</packaging>"
 done
