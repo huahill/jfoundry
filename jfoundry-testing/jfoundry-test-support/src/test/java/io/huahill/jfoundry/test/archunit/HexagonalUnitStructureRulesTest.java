@@ -44,8 +44,18 @@ class HexagonalUnitStructureRulesTest {
         assertThat(violations(all(), "invalid.leakycontract")).singleElement().satisfies(line -> assertThat(line)
                 .contains("Inbound contract class <" + FIXTURES
                                 + "invalid.leakycontract.order.application.claim.port.in.ClaimUseCase"
-                                + "> depends on application internals:",
+                                + "> depends on types outside the inbound contract:",
                         "<" + FIXTURES + "invalid.leakycontract.order.application.claim.ClaimService> via"));
+    }
+
+    @Test
+    void rejectsDomainAndOutboundTypesAtTheContractEvenWithoutADriver() {
+        var rule = HexagonalUnitStructureRules.inboundContractStaysOutOfApplicationInternals();
+        assertThat(violations(rule, "invalid.vocabulary")).satisfiesExactlyInAnyOrder(
+                line -> assertThat(line).contains("ClaimUseCase>", "domain.ClaimId> via"),
+                line -> assertThat(line).contains("ClaimUseCase$Command>", "domain.Category> via"),
+                line -> assertThat(line).contains("ClaimView>", "domain.ClaimId> via",
+                        "port.out.StoredClaim> via", "domain.view.DomainView> via"));
     }
 
     @Test

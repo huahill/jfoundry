@@ -36,7 +36,7 @@ import java.util.stream.Collectors;
 /// <p>
 /// jMolecules role rules only see types that carry a role. These rules read package locations
 /// instead, so they also hold for services, models, and adapters without one. They serve projects
-/// whose driving adapters follow the port-only inbound policy. Enable all of them with
+/// that choose port-only access and a contract-owned vocabulary. Enable all of them with
 /// {@link JFoundryRules#hexagonalUnitStructure(HexagonalUnitStructureOptions)}, or use one rule on
 /// its own, for example to prove it with a counterexample.
 /// <p>
@@ -60,6 +60,7 @@ public final class HexagonalUnitStructureRules {
     private static final PackageMatchers DRIVING_ADAPTER_PACKAGES =
             PackageMatchers.of("..adapter.in..", "..adapter.primary..");
     private static final PackageMatchers ADAPTER_PACKAGES = PackageMatchers.of("..adapter..", "..adapters..");
+    private static final PackageMatchers DOMAIN_PACKAGES = PackageMatchers.of("..domain..");
     private static final PackageMatchers APPLICATION_PACKAGES =
             PackageMatchers.of("..application..", "..app..");
     private static final PackageMatchers INBOUND_PORT_PACKAGES =
@@ -86,12 +87,13 @@ public final class HexagonalUnitStructureRules {
                 HexagonalUnitStructureRules::checkDrivingAdapters);
     }
 
-    /// Inbound contract classes do not depend on application internals, so whatever the contract
-    /// reaches inside its unit is something a driving adapter may name.
+    /// Within the analyzed units, inbound contract types depend only on contract packages.
+    /// This checks all direct dependencies, including implementation code and the fields of
+    /// read models, even before a driving adapter consumes the contract.
     /// @return the rule
     public static ArchRule inboundContractStaysOutOfApplicationInternals() {
-        return rule("inbound contract classes", "not depend on application internals",
-                "whatever the inbound contract reaches inside its unit, a driving adapter may have to name",
+        return rule("inbound contract classes", "depend only on inbound contract packages within analyzed units",
+                "a driving adapter must be able to use a contract without naming domain or implementation types",
                 HexagonalUnitStructureRules::checkInboundContract);
     }
 
@@ -209,8 +211,9 @@ public final class HexagonalUnitStructureRules {
             contractClassFound = true;
             for (Dependency dependency : type.getDirectDependenciesFromSelf()) {
                 JavaClass target = targetOf(dependency);
-                if (structure.unitOf(target) != null && structure.isApplicationCorePackage(target.getPackageName())) {
-                    offenses.add("Inbound contract class <" + type.getName() + "> depends on application internals",
+                if (structure.unitOf(target) != null && !structure.isInboundContractPackage(target.getPackageName())) {
+                    offenses.add("Inbound contract class <" + type.getName()
+                                    + "> depends on types outside the inbound contract",
                             target.getName(), dependency.getDescription());
                 }
             }
@@ -463,7 +466,12 @@ public final class HexagonalUnitStructureRules {
 
         /// Inbound ports with their models, read models, and the failure vocabulary.
         boolean isInboundContractPackage(String packageName) {
-            return !ADAPTER_PACKAGES.test(packageName)
+            String unit = unitOf(packageName);
+            // A .view or .failure suffix cannot turn a domain or outbound type into an inbound model.
+            return unit != null && !packageName.equals(unit)
+                    && !DOMAIN_PACKAGES.test(packageName.substring(unit.length() + 1))
+                    && !ADAPTER_PACKAGES.test(packageName)
+                    && !OUTBOUND_PORT_PACKAGES.test(packageName)
                     && (INBOUND_PORT_PACKAGES.test(packageName)
                             || packageName.endsWith(READ_MODEL_PACKAGE_SUFFIX)
                             || packageName.endsWith(FAILURE_PACKAGE_SUFFIX));
@@ -488,7 +496,7 @@ public final class HexagonalUnitStructureRules {
             Set<String> contract = new HashSet<>();
             Deque<JavaClass> pending = new ArrayDeque<>();
             for (JavaClass type : classes) {
-                if (!unit.equals(unitOf(type))) {
+                if (!unit.equals(unitOf(type)) || !isInboundContractPackage(type.getPackageName())) {
                     continue;
                 }
                 if (type.getPackageName().endsWith(FAILURE_PACKAGE_SUFFIX)) {

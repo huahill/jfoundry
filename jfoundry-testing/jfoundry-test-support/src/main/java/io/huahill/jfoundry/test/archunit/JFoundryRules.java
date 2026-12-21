@@ -38,7 +38,7 @@ import java.util.Objects;
 /// {@link #cqrs()} returns optional CQRS rules;
 /// {@link #aggregateRepositoryConventions()} returns optional aggregate repository boundary conventions.
 /// {@link #hexagonalUnitStructure(HexagonalUnitStructureOptions)} returns optional rules about the inside
-/// of a {@code @Hexagon} unit for projects whose driving adapters follow the port-only inbound policy.
+/// of a {@code @Hexagon} unit for projects choosing port-only access and a contract-owned vocabulary.
 /// <p>
 /// The native jMolecules rules inside {@link #hexagonal()}, {@link #onionSimple()}, and {@link #onionClassical()}
 /// verify architectural units such as jMolecules {@code @Module} packages individually, with the jMolecules defaults
@@ -114,13 +114,13 @@ public final class JFoundryRules {
 
     /// Unit-internal structure of every jMolecules {@code @Hexagon} unit in the analysis scope.
     /// <p>
-    /// This opt-in rule serves projects whose driving adapters follow the port-only inbound policy.
+    /// This opt-in rule combines port-only access with a contract-owned vocabulary.
     /// jMolecules role rules only see types that carry a role, so this rule reads package
     /// locations instead and checks, for each unit:
     /// <ul>
     ///   <li>driving adapters name only what the unit's inbound contract exposes: its inbound ports,
     ///       the read models they reach, and the failure vocabulary;</li>
-    ///   <li>the inbound contract does not depend on application internals;</li>
+    ///   <li>within analyzed units the inbound contract depends only on contract packages, including in method bodies;</li>
     ///   <li>every application-core package declares {@code @Application}, because a role declared
     ///       on a package does not reach its sub-packages;</li>
     ///   <li>application services stay within the configured constructor width;</li>

@@ -120,7 +120,7 @@ ArchTests aggregateRepositoryRules = JFoundryRules.aggregateRepositoryConvention
 | 规则 | 作用 |
 |------|------|
 | `drivingAdaptersUseOnlyTheInboundContract()` | 驱动适配器只经单元的入站契约依赖该单元 |
-| `inboundContractStaysOutOfApplicationInternals()` | 入站契约不依赖应用内部实现 |
+| `inboundContractStaysOutOfApplicationInternals()` | 入站契约拥有独立词汇，在受检单元内只依赖契约包 |
 | `applicationCorePackagesDeclareTheirRole()` | 每个应用核心包声明 `@Application` |
 | `unitsMustNotDependOnTheCompositionRoot(options)` | 单元中的类不依赖组合根 |
 | `applicationServicesStayNarrow(options)` | 应用服务的构造参数不超过配置的数量 |
@@ -148,7 +148,7 @@ ArchTests hexagonalRules = JFoundryRules.hexagonalStrict();
 - `JFoundryRules.hexagonal()`：基础守护规则 + jMolecules Hexagonal 主风格入口；适合只需要原生 Hexagonal 依赖规则、不需要 JFoundry 包名和类型形态约定的场景。
 - `JFoundryRules.hexagonalConventions()`：只启用 JFoundry Hexagonal 推荐落地约定，可与自定义主架构规则组合使用。
 - `JFoundryRules.hexagonalAdapterPackageConvention(...)`：守护所选的一套 Hexagonal Adapter 方向包名。
-- `JFoundryRules.hexagonalUnitStructure(options)`：守护每个 `@Hexagon` 单元的内部结构，供驱动适配器遵循“只经入站契约进入”策略的项目使用。
+- `JFoundryRules.hexagonalUnitStructure(options)`：守护每个 `@Hexagon` 单元的内部结构，供选择只经入站端口访问且契约拥有独立词汇的项目使用。
 - `JFoundryRules.hexagonalGuards()`、`hexagonalStrictGuards()`：保留基础与风格守护规则，不包含原生风格规则；严格入口还包含推荐落地约定。
 - `JFoundryRules.onionSimpleGuards()`、`onionClassicalGuards()`：保留基础与风格守护规则，不包含原生风格规则。
 - `JFoundryRules.hexagonal(options)`、`onionSimple(options)`、`onionClassical(options)`：整体角色检查加独立可配置的单元边界检查。
@@ -264,11 +264,16 @@ class ArchitectureTest {
 
 ### Hexagonal 单元内部结构
 
-jMolecules 角色规则只检查带角色的类型。没有角色的服务、模型和适配器对它不可见，并且声明在包上的
-角色不会延伸到子包。`hexagonalUnitStructure(options)` 为采用“只经入站契约进入”策略的项目补上这个
-缺口：每个主要适配器只依赖主要端口契约及其暴露的模型，不依赖应用服务或应用内部实现。该入口需要
-显式启用，它读取包位置，因此对没有角色的类型同样有效。只需要其中几条规则，或要单独取出一条规则用
-反例证明时，直接使用 `HexagonalUnitStructureRules` 上的同名方法。
+可选的 `hexagonalUnitStructure(options)` 组合了两项决策。驱动适配器只经入站端口进入应用，
+入站契约拥有独立词汇。在边界使用契约自己的标识符和枚举，由应用服务转换成领域类型。
+需要与驱动适配器共享领域值对象的项目，可以单独选用 `HexagonalUnitStructureRules` 中的其他规则，
+并自行验证访问策略。结构检查按包位置判断，也能覆盖没有角色的类型。
+
+在端口接口上保留 `@PrimaryPort` 和 `@SecondaryPort`。`hexagonalConventions()` 的接口检查选取直接
+标注角色的类型。端口专属的记录类型可以通过所在包声明同一角色，前提是包内类型的职责一致。
+例如，只有出站端口返回的记录可以放在该端口的 `port.out` 包中，在 `package-info.java` 上声明
+`@SecondaryPort`。为包指定方向前，先检查共享模型及其字段类型的归属。按 jMolecules 默认的角色
+查找方式，子包需要分别声明角色。部分 JFoundry 约定检查还会查找父包。
 
 分析范围中每个标注 `@Hexagon` 的包是一个单元；嵌套在另一个单元里的单元单独检查。对每个单元，
 规则检查：
@@ -279,7 +284,10 @@ jMolecules 角色规则只检查带角色的类型。没有角色的服务、模
   `..ports.inbound..`、`..usecase..`、`..usecases..`）中的类型、这些类型经契约包到达的类型、以
   `.view` 结尾的包中的读模型，以及以 `.failure` 结尾的包中的整套失败词汇。没有被任何入站端口
   到达的读模型保持私有。
-- **入站契约不依赖应用内部实现。** 契约到达的类型，都是驱动适配器可能需要引用的类型。
+- **入站契约拥有独立词汇。** 入站端口包、`.view` 和 `.failure` 包中的每个类型，在受检单元内只能依赖
+  这些契约包中的类型。领域包、适配器包和出站端口包即使以 `.view` 或 `.failure` 结尾也不属于入站契约。
+  检查覆盖所有直接依赖，包括方法体中的依赖和未公开的读模型。即使还没有调用方，返回领域标识符的
+  端口也会报违规。受检单元外的类型（如 JDK 类型）不在这条规则的检查范围内。
 - **每个应用核心包都声明 `@Application`。** 应用核心包位于单元的 `..application..` 或 `..app..`
   包之下，且不包含适配器、入站契约和出站端口。只有 `package-info` 的包不需要角色。
 - **应用服务的构造参数不超过配置的数量**，默认为 7。记录类型、异常、编译器生成的类、非静态
