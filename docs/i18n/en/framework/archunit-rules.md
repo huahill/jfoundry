@@ -39,7 +39,7 @@ rule without treating an `ArchRule[]` array as a single rule.
 | `AggregateRepositoryConventionRules` | Optional guardrails for jMolecules `Repository` and jfoundry `AggregateRepository` interfaces that expose query wrappers, paging APIs, or persistence service/mapper APIs. |
 | `CqrsRules` | Optional architecture-neutral placement and dependency rules for CQRS commands, query models, handlers, and dispatchers. |
 | `HexagonalConventionRules` | Hexagonal-only port, adapter, package, persistence-isolation, and secondary-side CQRS boundary conventions. |
-| `HexagonalUnitStructureRules` | Guard the inside of every `@Hexagon` unit for the port-only inbound policy: driving adapters enter through the inbound contract, the contract owns its vocabulary, application-core packages declare `@Application`, services stay narrow, and units stay away from the composition root. |
+| `HexagonalUnitStructureRules` | Guard the inside of every `@Hexagon` unit for the port-only inbound policy: driving adapters enter through the inbound contract, the contract owns its vocabulary by default, application-core packages declare `@Application`, services stay narrow, and units stay away from the composition root. |
 
 `FrameworkModuleRules` only target jfoundry's own packages. `io.huahill.jfoundry.infrastructure..`, `http..`, `web..`,
 `webmvc..`, and `problem..` hold the technical, HTTP, web, and Problem Details adapters of the Onion infrastructure
@@ -76,7 +76,7 @@ mandate either package vocabulary. Onion projects do not use it.
 | `JFoundryRules.hexagonal(options)` / `onionSimple(options)` / `onionClassical(options)` | Whole-scope role rules plus separately configurable unit boundaries. |
 | `JFoundryRules.hexagonalConventions()` | Only jfoundry Hexagonal implementation conventions. |
 | `JFoundryRules.hexagonalAdapterPackageConvention(...)` | Enforce one selected Hexagonal Adapter package vocabulary. |
-| `JFoundryRules.hexagonalUnitStructure(options)` | Guard the inside of every `@Hexagon` unit for projects choosing port-only access and a contract-owned vocabulary. |
+| `JFoundryRules.hexagonalUnitStructure(options)` | Guard the inside of every `@Hexagon` unit for projects choosing port-only access with an explicit inbound vocabulary. |
 | `JFoundryRules.onionSimple()` | Onion Simple project baseline. |
 | `JFoundryRules.onionClassical()` | Onion Classical project baseline. |
 | `JFoundryRules.aggregateRepositoryConventions()` | Optional repository API hardening. |
@@ -186,11 +186,18 @@ prove dependency direction and exposure, not data ownership or semantic independ
 
 ### Structure inside a Hexagonal unit
 
-The opt-in `hexagonalUnitStructure(options)` combines two choices. Driving adapters enter through
-primary ports only, and the inbound contract owns its vocabulary. Use contract identifiers and
-enums at the boundary and translate them in application services. Projects that share domain
-values with drivers can select the independent rules on `HexagonalUnitStructureRules` and test
-their own access policy. The structure checks use package locations even for types without a role.
+The opt-in `hexagonalUnitStructure(options)` checks driving adapter access independently of
+contract vocabulary. By default the contract owns its identifiers and enums. Application services
+translate them to domain values. The structure checks also cover types without a role.
+
+For values with the same meaning and lifecycle inside one unit, the builder accepts
+`.allowInboundDomainValues(OrderId.class, Price.class, Currency.class)`. List each exact enum or
+implementation of jMolecules `Identifier` or `ValueObject` you intend to share. The target must
+live in the same unit's `..domain..` packages. Adapter and outbound port packages remain private.
+This option never gives a driving adapter direct access to a domain type. For example, a command
+factory may accept a string and build an approved identifier. An adapter calling the identifier's
+factory directly still fails. Check contract dependencies alone with
+`HexagonalUnitStructureRules.inboundContractStaysOutOfApplicationInternals(options)`.
 
 Keep `@PrimaryPort` and `@SecondaryPort` on port interfaces. The interface checks in
 `hexagonalConventions()` select directly annotated types. To include a port's own records in its
@@ -211,11 +218,11 @@ another is checked on its own. For each unit, the rule checks that:
   through contract packages, the read models in packages ending in `.view`, and the failure
   vocabulary of the packages ending in `.failure`. A read model that no inbound port reaches stays
   private.
-- **The inbound contract owns its vocabulary.** Every type in an inbound port, `.view` or
-  `.failure` package may depend on types in analyzed units only in those contract packages.
+- **The inbound contract owns its vocabulary by default.** Every type in an inbound port, `.view` or
+  `.failure` package may reference contract packages and explicitly selected local domain values.
   Domain, adapter and outbound port packages stay outside the contract even with a `.view` or
   `.failure` suffix. The check covers every direct dependency, including method bodies and
-  unpublished views. A port returning a domain identifier fails even without a caller. Types
+  unpublished views. A port returning an unlisted domain identifier fails even without a caller. Types
   outside the analyzed units, such as JDK types, are outside this check.
 - **Every application-core package declares `@Application`.** Application-core packages lie under
   an `..application..` or `..app..` package of the unit and hold neither adapters, inbound

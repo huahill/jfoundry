@@ -1,8 +1,13 @@
 package io.huahill.jfoundry.test.archunit;
 
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.lang.ArchRule;
+import io.huahill.jfoundry.test.archunit.fixture.hexagonalunitstructure.invalid.vocabulary.order.domain.Amount;
+import io.huahill.jfoundry.test.archunit.fixture.hexagonalunitstructure.invalid.vocabulary.order.domain.Category;
+import io.huahill.jfoundry.test.archunit.fixture.hexagonalunitstructure.invalid.vocabulary.order.domain.ClaimId;
+import io.huahill.jfoundry.test.archunit.fixture.hexagonalunitstructure.invalid.vocabulary.order.domain.view.DomainView;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -16,6 +21,15 @@ class HexagonalUnitStructureRulesTest {
 
     private static final String FIXTURES = "io.huahill.jfoundry.test.archunit.fixture.hexagonalunitstructure.";
     private static final ClassFileImporter IMPORTER = new ClassFileImporter();
+
+    @Test
+    void evenAnExplicitlySharedIdentifierCannotCrossUnits() {
+        var options = HexagonalUnitStructureOptions.builder().allowInboundDomainValues(ClaimId.class).build();
+        var scope = IMPORTER.importPackages(FIXTURES + "invalid.vocabulary", FIXTURES + "invalid.otherunit");
+        var result = HexagonalUnitStructureRules.inboundContractStaysOutOfApplicationInternals(options).evaluate(scope);
+        assertThat(result.getFailureReport().getDetails())
+                .anySatisfy(line -> assertThat(line).contains("Lookup>", "order.domain.ClaimId> via"));
+    }
 
     @Test
     void acceptsAUnitThatIsEnteredOnlyThroughItsInboundContract() {
@@ -51,11 +65,44 @@ class HexagonalUnitStructureRulesTest {
     @Test
     void rejectsDomainAndOutboundTypesAtTheContractEvenWithoutADriver() {
         var rule = HexagonalUnitStructureRules.inboundContractStaysOutOfApplicationInternals();
-        assertThat(violations(rule, "invalid.vocabulary")).satisfiesExactlyInAnyOrder(
+        var contracts = classes("invalid.vocabulary").that(JavaClass.Predicates.resideOutsideOfPackage("..adapter.."));
+        assertThat(rule.evaluate(contracts).getFailureReport().getDetails()).satisfiesExactlyInAnyOrder(
                 line -> assertThat(line).contains("ClaimUseCase>", "domain.ClaimId> via"),
-                line -> assertThat(line).contains("ClaimUseCase$Command>", "domain.Category> via"),
+                line -> assertThat(line).contains("ClaimUseCase$Command>", "domain.Category> via", "domain.Amount> via"),
                 line -> assertThat(line).contains("ClaimView>", "domain.ClaimId> via",
                         "port.out.StoredClaim> via", "domain.view.DomainView> via"));
+    }
+
+    @Test
+    void acceptsAContractUsingAllThreeKindsOfSelectedValues() {
+        var options = HexagonalUnitStructureOptions.builder()
+                .allowInboundDomainValues(ClaimId.class, Amount.class, Category.class).build();
+        var scope = classes("invalid.vocabulary").that(JavaClass.Predicates.resideOutsideOfPackage("..application.view"));
+        HexagonalUnitStructureRules.inboundContractStaysOutOfApplicationInternals(options).check(scope);
+    }
+
+    @Test
+    void sharesOnlyNamedValuesAndNeverExtendsTheDrivingAdapterVocabulary() {
+        var options = HexagonalUnitStructureOptions.builder()
+                .allowInboundDomainValues(ClaimId.class, Amount.class, Category.class).build();
+        var contract = HexagonalUnitStructureRules.inboundContractStaysOutOfApplicationInternals(options);
+        assertThat(violations(contract, "invalid.vocabulary")).singleElement().satisfies(line -> assertThat(line)
+                .contains("ClaimView>", "port.out.StoredClaim> via", "domain.view.DomainView> via")
+                .doesNotContain("domain.ClaimId>"));
+        assertThat(violations(all(options), "invalid.vocabulary"))
+                .anySatisfy(line -> assertThat(line).contains("Driving adapter", "ClaimDriver>", "domain.ClaimId> via"))
+                .noneMatch(line -> line.contains("ClaimUseCase$Command>"));
+    }
+
+    @Test
+    void leavesUnlistedValuesPrivateAndRejectsOrdinaryDomainRecords() {
+        var options = HexagonalUnitStructureOptions.builder().allowInboundDomainValues(Amount.class).build();
+        assertThat(violations(HexagonalUnitStructureRules.inboundContractStaysOutOfApplicationInternals(options),
+                "invalid.vocabulary"))
+                .anySatisfy(line -> assertThat(line).contains("ClaimUseCase$Command>", "domain.Category> via")
+                        .doesNotContain("domain.Amount>"));
+        assertThatThrownBy(() -> HexagonalUnitStructureOptions.builder().allowInboundDomainValues(DomainView.class))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
