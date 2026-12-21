@@ -36,7 +36,7 @@ import java.util.stream.Collectors;
 /// <p>
 /// jMolecules role rules only see types that carry a role. These rules read package locations
 /// instead, so they also hold for services, models, and adapters without one. They serve projects
-/// that choose port-only access and a contract-owned vocabulary. Enable all of them with
+/// that choose port-only access with an explicit inbound vocabulary. Enable all of them with
 /// {@link JFoundryRules#hexagonalUnitStructure(HexagonalUnitStructureOptions)}, or use one rule on
 /// its own, for example to prove it with a counterexample.
 /// <p>
@@ -92,9 +92,21 @@ public final class HexagonalUnitStructureRules {
     /// read models, even before a driving adapter consumes the contract.
     /// @return the rule
     public static ArchRule inboundContractStaysOutOfApplicationInternals() {
-        return rule("inbound contract classes", "depend only on inbound contract packages within analyzed units",
+        return inboundContractStaysOutOfApplicationInternals(HexagonalUnitStructureOptions.builder().build());
+    }
+
+    /// Checks contract dependencies independently of driving adapter access.
+    /// @param options the domain values a contract may name within its own unit
+    /// @return the rule
+    public static ArchRule inboundContractStaysOutOfApplicationInternals(HexagonalUnitStructureOptions options) {
+        Set<String> values = options.inboundDomainValues();
+        String requirement = "depend only on inbound contract packages within analyzed units";
+        if (!values.isEmpty()) {
+            requirement += " or explicitly shared domain values of the same unit";
+        }
+        return rule("inbound contract classes", requirement,
                 "a driving adapter must be able to use a contract without naming domain or implementation types",
-                HexagonalUnitStructureRules::checkInboundContract);
+                (structure, events) -> checkInboundContract(structure, events, values));
     }
 
     /// Every application-core package declares the jMolecules {@code @Application} role.
@@ -145,7 +157,7 @@ public final class HexagonalUnitStructureRules {
     static ArchRule all(HexagonalUnitStructureOptions options) {
         List<ArchRule> rules = new ArrayList<>();
         rules.add(drivingAdaptersUseOnlyTheInboundContract());
-        rules.add(inboundContractStaysOutOfApplicationInternals());
+        rules.add(inboundContractStaysOutOfApplicationInternals(options));
         rules.add(applicationCorePackagesDeclareTheirRole());
         if (!options.compositionRootPackages().isEmpty()) {
             rules.add(unitsMustNotDependOnTheCompositionRoot(options));
@@ -197,7 +209,8 @@ public final class HexagonalUnitStructureRules {
         offenses.reportTo(events);
     }
 
-    private static void checkInboundContract(UnitStructure structure, ConditionEvents events) {
+    private static void checkInboundContract(UnitStructure structure, ConditionEvents events,
+                                             Set<String> values) {
         if (!structure.hasUnits()) {
             events.add(violation(NO_UNIT_FOUND));
             return;
@@ -211,7 +224,8 @@ public final class HexagonalUnitStructureRules {
             contractClassFound = true;
             for (Dependency dependency : type.getDirectDependenciesFromSelf()) {
                 JavaClass target = targetOf(dependency);
-                if (structure.unitOf(target) != null && !structure.isInboundContractPackage(target.getPackageName())) {
+                if (structure.unitOf(target) != null && !structure.isInboundContractPackage(target.getPackageName())
+                        && !(values.contains(target.getName()) && structure.isLocalDomainValue(type, target))) {
                     offenses.add("Inbound contract class <" + type.getName()
                                     + "> depends on types outside the inbound contract",
                             target.getName(), dependency.getDescription());
@@ -462,6 +476,14 @@ public final class HexagonalUnitStructureRules {
         boolean isFailurePackage(JavaClass type) {
             return isInboundContractPackage(type.getPackageName())
                     && type.getPackageName().endsWith(FAILURE_PACKAGE_SUFFIX);
+        }
+
+        boolean isLocalDomainValue(JavaClass source, JavaClass target) {
+            String unit = unitOf(source);
+            String name = target.getPackageName();
+            return unit.equals(unitOf(target)) && !name.equals(unit)
+                    && DOMAIN_PACKAGES.test(name.substring(unit.length() + 1))
+                    && !ADAPTER_PACKAGES.test(name) && !OUTBOUND_PORT_PACKAGES.test(name);
         }
 
         /// Inbound ports with their models, read models, and the failure vocabulary.

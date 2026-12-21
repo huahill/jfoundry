@@ -1,15 +1,19 @@
 package io.huahill.jfoundry.test.archunit;
 
+import org.jmolecules.ddd.types.Identifier;
+import org.jmolecules.ddd.types.ValueObject;
+
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /// Options of {@link JFoundryRules#hexagonalUnitStructure(HexagonalUnitStructureOptions)}.
 /// <p>
 /// The rules find their units themselves: every package annotated with jMolecules
 /// {@code @Hexagon} in the analyzed classes is one unit. A project only states what cannot be
-/// read from the code: where its composition root lives and how wide an application service may
-/// grow.
+/// read from the code: composition root, service width and any shared domain values.
 /// <p>
 /// Create instances with {@link #builder()}.
 public final class HexagonalUnitStructureOptions {
@@ -20,10 +24,12 @@ public final class HexagonalUnitStructureOptions {
 
     private final List<String> compositionRootPackages;
     private final int maxConstructorParameters;
+    private final Set<String> inboundDomainValues;
 
     private HexagonalUnitStructureOptions(Builder builder) {
         this.compositionRootPackages = List.copyOf(builder.compositionRootPackages);
         this.maxConstructorParameters = builder.maxConstructorParameters;
+        this.inboundDomainValues = Set.copyOf(builder.inboundDomainValues);
     }
 
     /// Starts the options with no composition root and the recommended constructor width.
@@ -39,10 +45,15 @@ public final class HexagonalUnitStructureOptions {
         return maxConstructorParameters;
     }
 
+    Set<String> inboundDomainValues() {
+        return inboundDomainValues;
+    }
+
     /// Collects the options one decision at a time.
     public static final class Builder {
 
         private final List<String> compositionRootPackages = new ArrayList<>();
+        private final Set<String> inboundDomainValues = new HashSet<>();
         private int maxConstructorParameters = DEFAULT_MAX_CONSTRUCTOR_PARAMETERS;
 
         private Builder() {
@@ -63,6 +74,22 @@ public final class HexagonalUnitStructureOptions {
                     throw new IllegalArgumentException("Composition root package identifiers must not be null or blank.");
                 }
                 compositionRootPackages.add(identifier.strip());
+            }
+            return this;
+        }
+
+        /// Allows inbound contracts to reference these exact values in their own unit's domain.
+        /// The default is empty. Driving adapters still cannot depend on these types directly.
+        /// @param types stable enums or implementations of jMolecules Identifier or ValueObject
+        /// @return this builder
+        /// @throws IllegalArgumentException for any other type
+        public Builder allowInboundDomainValues(Class<?>... types) {
+            for (Class<?> type : types) {
+                if (!type.isEnum() && !Identifier.class.isAssignableFrom(type)
+                        && !ValueObject.class.isAssignableFrom(type)) {
+                    throw new IllegalArgumentException("Expected an identifier, value object or enum: " + type.getName());
+                }
+                inboundDomainValues.add(type.getName());
             }
             return this;
         }

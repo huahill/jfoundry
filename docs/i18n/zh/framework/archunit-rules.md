@@ -120,7 +120,7 @@ ArchTests aggregateRepositoryRules = JFoundryRules.aggregateRepositoryConvention
 | 规则 | 作用 |
 |------|------|
 | `drivingAdaptersUseOnlyTheInboundContract()` | 驱动适配器只经单元的入站契约依赖该单元 |
-| `inboundContractStaysOutOfApplicationInternals()` | 入站契约拥有独立词汇，在受检单元内只依赖契约包 |
+| `inboundContractStaysOutOfApplicationInternals()` | 默认只允许依赖契约包。传入 `options` 可指定本单元允许复用的领域值 |
 | `applicationCorePackagesDeclareTheirRole()` | 每个应用核心包声明 `@Application` |
 | `unitsMustNotDependOnTheCompositionRoot(options)` | 单元中的类不依赖组合根 |
 | `applicationServicesStayNarrow(options)` | 应用服务的构造参数不超过配置的数量 |
@@ -148,7 +148,7 @@ ArchTests hexagonalRules = JFoundryRules.hexagonalStrict();
 - `JFoundryRules.hexagonal()`：基础守护规则 + jMolecules Hexagonal 主风格入口；适合只需要原生 Hexagonal 依赖规则、不需要 JFoundry 包名和类型形态约定的场景。
 - `JFoundryRules.hexagonalConventions()`：只启用 JFoundry Hexagonal 推荐落地约定，可与自定义主架构规则组合使用。
 - `JFoundryRules.hexagonalAdapterPackageConvention(...)`：守护所选的一套 Hexagonal Adapter 方向包名。
-- `JFoundryRules.hexagonalUnitStructure(options)`：守护每个 `@Hexagon` 单元的内部结构，供选择只经入站端口访问且契约拥有独立词汇的项目使用。
+- `JFoundryRules.hexagonalUnitStructure(options)`：守护每个 `@Hexagon` 单元的内部结构，分别检查驱动适配器的访问边界和入站契约可依赖的类型。
 - `JFoundryRules.hexagonalGuards()`、`hexagonalStrictGuards()`：保留基础与风格守护规则，不包含原生风格规则；严格入口还包含推荐落地约定。
 - `JFoundryRules.onionSimpleGuards()`、`onionClassicalGuards()`：保留基础与风格守护规则，不包含原生风格规则。
 - `JFoundryRules.hexagonal(options)`、`onionSimple(options)`、`onionClassical(options)`：整体角色检查加独立可配置的单元边界检查。
@@ -264,10 +264,15 @@ class ArchitectureTest {
 
 ### Hexagonal 单元内部结构
 
-可选的 `hexagonalUnitStructure(options)` 组合了两项决策。驱动适配器只经入站端口进入应用，
-入站契约拥有独立词汇。在边界使用契约自己的标识符和枚举，由应用服务转换成领域类型。
-需要与驱动适配器共享领域值对象的项目，可以单独选用 `HexagonalUnitStructureRules` 中的其他规则，
-并自行验证访问策略。结构检查按包位置判断，也能覆盖没有角色的类型。
+可选的 `hexagonalUnitStructure(options)` 分别检查驱动适配器的访问边界和入站契约可依赖的类型。
+默认使用契约自己的标识符和枚举，由应用服务转换成领域类型。检查也覆盖没有角色的类型。
+
+同一单元内，若业务含义和生命周期一致，可以用
+`.allowInboundDomainValues(OrderId.class, Price.class, Currency.class)` 逐个声明允许复用的类型。
+目标必须是本单元 `..domain..` 包中的枚举或 jMolecules `Identifier`、`ValueObject` 的实现。
+适配器和出站端口包不在允许范围内。入站命令的工厂方法可以接收字符串并构造指定的标识符，
+驱动适配器直接调用该标识符的工厂方法仍会失败。单独检查契约依赖可使用
+`HexagonalUnitStructureRules.inboundContractStaysOutOfApplicationInternals(options)`。
 
 在端口接口上保留 `@PrimaryPort` 和 `@SecondaryPort`。`hexagonalConventions()` 的接口检查选取直接
 标注角色的类型。端口专属的记录类型可以通过所在包声明同一角色，前提是包内类型的职责一致。
@@ -284,9 +289,9 @@ class ArchitectureTest {
   `..ports.inbound..`、`..usecase..`、`..usecases..`）中的类型、这些类型经契约包到达的类型、以
   `.view` 结尾的包中的读模型，以及以 `.failure` 结尾的包中的整套失败词汇。没有被任何入站端口
   到达的读模型保持私有。
-- **入站契约拥有独立词汇。** 入站端口包、`.view` 和 `.failure` 包中的每个类型，在受检单元内只能依赖
-  这些契约包中的类型。领域包、适配器包和出站端口包即使以 `.view` 或 `.failure` 结尾也不属于入站契约。
-  检查覆盖所有直接依赖，包括方法体中的依赖和未公开的读模型。即使还没有调用方，返回领域标识符的
+- **入站契约默认拥有独立词汇。** 入站端口包、`.view` 和 `.failure` 包中的每个类型，在受检单元内只能依赖
+  契约类型和明确指定的本单元领域值。领域包、适配器包和出站端口包即使以 `.view` 或 `.failure` 结尾也不属于入站契约。
+  检查覆盖所有直接依赖，包括方法体中的依赖和未公开的读模型。即使还没有调用方，返回未指定领域标识符的
   端口也会报违规。受检单元外的类型（如 JDK 类型）不在这条规则的检查范围内。
 - **每个应用核心包都声明 `@Application`。** 应用核心包位于单元的 `..application..` 或 `..app..`
   包之下，且不包含适配器、入站契约和出站端口。只有 `package-info` 的包不需要角色。
