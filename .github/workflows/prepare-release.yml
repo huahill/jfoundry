@@ -1,0 +1,53 @@
+name: Prepare Release
+run-name: Prepare ${{ inputs.version }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Stable Maven version (X.Y.Z, without v)
+        type: string
+        required: true
+      auto_merge:
+        description: Squash the version PR after its full CI passes
+        type: boolean
+        default: true
+
+concurrency:
+  group: prepare-stable-release
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  prepare:
+    if: github.repository == 'huahill/jfoundry' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+      id-token: write
+    steps:
+      - name: Check out trusted main
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+
+      - name: Mint optional PR author token
+        if: vars.RELEASE_APP_CLIENT_ID != ''
+        id: author
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          permission-contents: read
+          permission-pull-requests: write
+
+      - name: Prepare the version PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_TOKEN: ${{ steps.author.outputs.token || github.token }}
+          VERSION: ${{ inputs.version }}
+          AUTO_MERGE: ${{ inputs.auto_merge }}
+        run: python3 .github/scripts/stable_release.py prepare
