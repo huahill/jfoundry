@@ -136,6 +136,7 @@ jobs:
 
       - name: Test release governance verifiers
         run: |
+          python3 -B .github/scripts/stable_release_test.py
           bash scripts/maven-project-version-test.sh
           bash scripts/verify-release-workflow-test.sh
           bash scripts/verify-release-sbom-test.sh
