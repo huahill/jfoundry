@@ -80,6 +80,38 @@ The `verify` phase checks local artifact generation and signatures up to the GPG
 
 If GPG is not configured locally, the release-profile verification may fail at the signing step. Failures before signing, including compilation, source JARs, Javadocs, metadata, placeholder metadata guards, or Central publishing plugin setup, must be fixed before release.
 
+## Start a stable release from GitHub
+
+Use [Actions → Prepare Release](https://github.com/huahill/jfoundry/actions/workflows/prepare-release.yml)
+after the next development SNAPSHOT has merged. Complete the [acceptance checks](support-policy.md#stable-release-acceptance)
+for the version you intend to publish. No local checkout is needed.
+
+1. Select **Run workflow** on `main`. Enter a stable Maven version in `X.Y.Z` form, without
+   `v`. Leave **Squash the version PR after its full CI passes** selected for automatic merge.
+2. Open the version PR from the run summary. With the default repository token, GitHub may
+   require **Approve workflows** on the PR. Approve those checks to start CI. If automatic
+   merge is off, squash the PR yourself once the full matrix passes.
+3. Follow **Complete Release Preparation**. It regenerates the version change from the trusted
+   base, checks the PR head, waits for Dependency Review and the merge gate, and verifies
+   that the squash commit has the expected parent and tree. It then waits for CI on that
+   exact commit and pushes an annotated tag. Token-created merges and tags need explicit
+   workflow dispatches. The automation starts CI and Release for those events.
+4. Review the API report and release checks. In **Release**, use **Review deployments**
+   to approve `jfoundry-release-approval`. Publication credentials stay in the existing
+   protected job. The next development version still arrives in a separate PR.
+
+To avoid the PR workflow approval prompt, configure an optional private GitHub App owned by
+the repository organization. Install it only on this repository with Contents read and Pull
+requests write. Configure [GitHub Actions OIDC](https://github.com/actions/create-github-app-token#create-a-token-using-github-actions-oidc)
+to trust only this repository's `prepare-release.yml` workflow on `refs/heads/main`.
+Set the repository Actions variable `RELEASE_APP_CLIENT_ID` to its client ID. The installation
+token is used only to open the PR. This setup does not remove the final publication approval.
+
+If a check fails, the PR changes, or another commit reaches main, inspect the existing PR
+before proceeding. Do not move a tag or overwrite a branch. If the completion run times out
+while waiting for approval or CI, resolve the cause and re-run that job on its original ref.
+After a tag has been pushed, retry **Release** with the existing tag instead of preparing it again.
+
 ## Publish
 
 Release publication is performed by the protected GitHub Actions environment, not from an arbitrary
