@@ -17,7 +17,10 @@ JFoundry uses Semantic Versioning.
 Publish version-specific changes in [GitHub Releases](https://github.com/huahill/jfoundry/releases).
 Keep migration steps in the [upgrade guide](../i18n/en/integration/upgrade.md).
 Before each stable release, CI must compare the public APIs against the previous stable tag and
-maintainers must verify the candidate on every maintained expense-approval demo branch.
+maintainers must verify the release build on every maintained expense-approval demo branch.
+Review the `public-api-comparison` artifact from the package job. It compares public and protected
+declarations from the previous release evidence and the current JARs using `javap`. Check moved
+artifacts and behavioral changes separately.
 
 ## Platform Scope
 
@@ -39,22 +42,22 @@ JFoundry does not supply authentication, authorization, an identity provider, a 
 context, production monitoring backends, backup/recovery, capacity guarantees, or disaster recovery.
 Those remain application and operational responsibilities.
 
-## Release Candidate Acceptance
+## Stable release acceptance
 
-A release candidate is an immutable, signed pre-release artifact, not a substitute for a stable
-production release. Promotion to a stable release requires all of the following:
+Publishing a separate release candidate is optional. For a direct stable release, install the
+release build into an isolated Maven repository. Run each maintained expense-approval demo
+against those external artifacts, including JVM and Native Image acceptance. Record the source
+revision, version and results. Repeat acceptance if the artifacts change.
 
-1. The candidate tag points to committed non-SNAPSHOT source and the complete CI matrix succeeds for
-   that commit.
-2. The release profile produces signed JARs, source JARs, Javadoc JARs, and an aggregate CycloneDX
-   SBOM; Central accepts a staged deployment.
-3. Maintainers inspect the staged POM metadata, signatures, BOM import, checksums, SBOM, and GitHub
-   provenance evidence.
-4. Each maintained expense-approval demo branch consumes the candidate as an external dependency and
-   completes its own documented acceptance path.
-5. No unapproved High or Critical dependency alert remains open, and release notes list supported
-   scope, known limitations, and upgrade impact.
+1. The annotated tag must point to the committed non-SNAPSHOT version. The complete CI matrix
+   must pass for that exact commit.
+2. Review compatibility, demo results, BOM imports and dependency alerts before approving
+   publication. Open High or Critical Dependabot alerts block publication.
+3. The release profile must produce signed artifacts, source and Javadoc JARs and an aggregate
+   CycloneDX SBOM. The workflow checks the consumer POMs and both SBOM formats before deployment.
+4. After Central publication, check public resolution, signatures, checksums and GitHub provenance.
+   Include supported scope, limitations and upgrade impact in the GitHub Release.
 
 The stable GitHub Release is created only after Central publication succeeds. The
 `Prepare next SNAPSHOT` workflow then opens a separate pull request for the next development
-`-SNAPSHOT` version; it never changes `main` directly.
+`-SNAPSHOT` version.
