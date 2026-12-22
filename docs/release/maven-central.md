@@ -198,13 +198,14 @@ Consumers must add the Central Portal snapshots repository to resolve these vers
 
 ## GitHub Release Publishing
 
-1. Merge the committed release-version change after the complete CI matrix passes.
+1. Follow the [stable release acceptance checks](support-policy.md#stable-release-acceptance).
+   A prerelease is optional. Merge the release-version change after the complete CI matrix passes.
 2. Create and push an annotated tag for that exact commit. A stable tag has the form `vX.Y.Z`,
    with no prerelease suffix. A prerelease tag keeps its Maven qualifier.
 3. Pushing the stable tag starts `Dispatch stable release`. That workflow has no Central or signing
    secrets. It verifies that the tag is annotated and reachable from `main`, then starts the trusted
    `Release` workflow on `main` with `release_tag` set to the tag. Approve `jfoundry-release-approval`
-   when its reviewers have inspected the candidate. The publish job rejects a run whose workflow ref
+   after reviewing the tagged build and acceptance results. The publish job rejects a run whose workflow ref
    is not `refs/heads/main`, so publication always uses the reviewed workflow definition and then
    checks out the immutable tag as its source. Prerelease tags do not start the dispatcher. For a
    prerelease, or to retry a publication, manually run `Release` from the Actions page on `main`
