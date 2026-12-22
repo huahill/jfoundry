@@ -24,5 +24,9 @@ require_text "<phase>package</phase>"
 require_text "<goal>makeAggregateBom</goal>"
 require_text "<outputFormat>all</outputFormat>"
 require_text "<includeTestScope>false</includeTestScope>"
+require_text "<skipNotDeployed>false</skipNotDeployed>"
+for runtime in spring quarkus helidon; do
+    require_text "<artifactId>jfoundry-${runtime}-integration-tests</artifactId>"
+done
 
 echo "Release SBOM verification passed: ${pom_file}"

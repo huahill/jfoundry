@@ -58,7 +58,9 @@ needs only the Central credentials; releases also need GPG.
 | `GPG_PASSPHRASE` (release only) | Passphrase for `GPG_PRIVATE_KEY` |
 
 GitHub path: repository `Settings` -> `Environments` -> `jfoundry` -> `Environment secrets`.
-Require maintainer review for this environment before publishing a release.
+Keep the credential-free `jfoundry-release-approval` environment separate. Restrict it to
+`main`, require a maintainer review, and disable administrator bypass. The `publish` job waits
+for the approval job before accessing `jfoundry`. Snapshot builds use only `jfoundry`.
 
 ## Local Verification
 
@@ -82,8 +84,17 @@ If GPG is not configured locally, the release-profile verification may fail at t
 
 Release publication is performed by the protected GitHub Actions environment, not from an arbitrary
 developer checkout. The release tag must point to a committed non-SNAPSHOT reactor whose POM version
-matches the tag exactly. For example, `v1.0.0-RC1` must point to source whose root and reactor version
-is `1.0.0-RC1`.
+matches the tag without its leading `v`. Prepare the change on a short-lived branch:
+
+```bash
+bash scripts/set-maven-reactor-version.sh "$PWD" "${RELEASE_VERSION}"
+bash scripts/verify-release-pom-metadata.sh
+```
+
+Use the candidate or stable Maven version as `RELEASE_VERSION`. The script updates project and
+parent versions, the Spring parent property and literal SCM tags together. A development snapshot
+keeps the last release tag. Maven preserves expressions in independent consumer POMs, so those
+tags must remain literal.
 
 The release workflow checks out the requested annotated tag, verifies the tag-to-version relationship,
 a clean source tree, and matching SCM tags on every independent publication POM. It then runs
@@ -125,20 +136,9 @@ If Maven Central already exposes that exact coordinate, the workflow does not re
 It records the existing publication, regenerates the evidence, and can complete a previously
 interrupted GitHub Release publication. Maven Central release versions remain immutable.
 
-Maven versions with a prerelease qualifier, such as `1.0.0-RC1`, produce a GitHub prerelease and
+Maven versions with a prerelease qualifier produce a GitHub prerelease and
 are explicitly excluded from GitHub's Latest release selection. A release without such a qualifier
 is published as the normal stable GitHub Release.
-
-## One-Time Spring Boot Parent 1.0.0 Remediation (Completed)
-
-The previously absent `io.github.xfoundries:jfoundry-spring-boot-parent:1.0.0` POM is now published
-to Maven Central. The temporary manual remediation workflow
-(`.github/workflows/publish-spring-boot-parent-1.0.0.yml`) and its verification script
-(`scripts/verify-spring-boot-parent-remediation-workflow.sh`) were removed afterwards: the workflow
-guard requires the Parent POM to return `404`, so it can never run again now that the coordinate
-returns `200`. No evidence archive is attached to the `v1.0.0` GitHub Release; Maven Central itself
-is the record of the publication. The old `io.github.xfoundries` coordinates stay as published and
-future framework releases use the `io.github.huahill` lines.
 
 ## Publish SNAPSHOTs
 
@@ -200,10 +200,10 @@ Consumers must add the Central Portal snapshots repository to resolve these vers
 
 1. Merge the committed release-version change after the complete CI matrix passes.
 2. Create and push an annotated tag for that exact commit. A stable tag has the form `vX.Y.Z`,
-   with no prerelease suffix. A prerelease tag keeps its suffix, for example `v1.0.0-RC1`.
+   with no prerelease suffix. A prerelease tag keeps its Maven qualifier.
 3. Pushing the stable tag starts `Dispatch stable release`. That workflow has no Central or signing
    secrets. It verifies that the tag is annotated and reachable from `main`, then starts the trusted
-   `Release` workflow on `main` with `release_tag` set to the tag. Approve the `jfoundry` environment
+   `Release` workflow on `main` with `release_tag` set to the tag. Approve `jfoundry-release-approval`
    when its reviewers have inspected the candidate. The publish job rejects a run whose workflow ref
    is not `refs/heads/main`, so publication always uses the reviewed workflow definition and then
    checks out the immutable tag as its source. Prerelease tags do not start the dispatcher. For a

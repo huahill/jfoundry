@@ -2,7 +2,7 @@
 
 ## Install and assemble
 
-Use a single 2.0 BOM. Replace the former `jfoundry-domain` JAR with `jfoundry-domain-core`.
+Align all workflow modules through the JFoundry BOM. Replace the former `jfoundry-domain` JAR with `jfoundry-domain-core`.
 Add `jfoundry-statemachine-core` for direct state machine use. `jfoundry-workflow-core` contains the
 domain model and `jfoundry-workflow-engine` runs it. Use `jfoundry-workflow-jdbc` with the current transaction connection. Install the five tables from
 `jfoundry/sql/workflow/{mysql,postgresql}/create_workflow.sql` through your migration tool.

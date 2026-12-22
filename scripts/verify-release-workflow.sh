@@ -68,13 +68,24 @@ forbid_text() {
 
 require_text "workflow_dispatch:"
 require_text "release_tag:"
+require_text "environment: jfoundry-release-approval"
+require_text "needs: approve"
+require_text 'RELEASE_TAG: ${{ inputs.release_tag }}'
+require_text 'python3 scripts/verify-release-sbom.py target "${version}"'
+require_text 'cp target/bom.json target/bom.xml release-evidence/sboms/'
+sbom_line="$(grep -n -F 'python3 scripts/verify-release-sbom.py' "${workflow_file}" | head -n 1 | cut -d: -f1)"
+deploy_line="$(grep -n -F -- '-Denforcer.skip=true deploy' "${workflow_file}" | head -n 1 | cut -d: -f1)"
+if [[ -z "${deploy_line}" || "${sbom_line}" -ge "${deploy_line}" ]]; then
+    echo "Check the aggregate SBOM before publishing to Central." >&2
+    exit 1
+fi
 require_text 'ref: ${{ inputs.release_tag }}'
 require_text 'test "${GITHUB_REF}" = "refs/heads/main"'
 require_text "github.actor == 'github-actions[bot]'"
 require_text 'gh workflow run prepare-snapshot.yml --repo "${GITHUB_REPOSITORY}" --ref main'
 require_text "Verify immutable release source"
 require_text "Verify complete CI"
-require_text 'test "${{ inputs.release_tag }}" = "v${version}"'
+require_text 'test "${RELEASE_TAG}" = "v${version}"'
 require_text 'test -z "$(git status --porcelain)"'
 require_text "bash scripts/verify-release-pom-metadata.sh"
 require_count "bash scripts/maven-project-version.sh" 2

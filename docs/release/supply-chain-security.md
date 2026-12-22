@@ -13,7 +13,8 @@ operations.
   weekly schedule.
 - External GitHub Actions are pinned to commit SHAs. Dependabot owns updates to those pins.
 - The release build generates an aggregate CycloneDX SBOM for compile, runtime, provided, and system
-  dependencies, excluding test dependencies.
+  dependencies. It excludes test scope and runtime integration test projects. Before Central publication
+  the workflow checks the release identity and compares the JSON and XML component coordinates.
 - A release is refused when GitHub reports an open High or Critical Dependabot alert. The release
   workflow archives JARs, SBOMs, SHA-256 checksums, and GitHub build provenance.
 - Maven Central artifacts are signed with the release GPG key. The protected release workflow waits
@@ -98,8 +99,9 @@ Repository administrators must enable all of the following in GitHub repository 
 1. Dependency Graph, Dependabot alerts, and Dependabot security updates.
 2. Secret scanning and push protection.
 3. GitHub Actions full-length SHA pinning after verifying every workflow is pinned.
-4. The `jfoundry` deployment environment with Maven Central and GPG secrets, plus release reviewers
-   selected by the maintainers.
+4. The `jfoundry` deployment environment with Maven Central and GPG secrets, and a separate
+   `jfoundry-release-approval` environment restricted to `main` with required release reviewers
+   and administrator bypass disabled.
 5. An active tag ruleset for `refs/tags/v*` that prohibits deletion and updates without bypass actors.
 6. The active main-branch ruleset that requires the `Merge gate` status check and allows only
    `Squash and merge`. `Merge gate` requires the CI-integrated Dependency Review job for every full-change

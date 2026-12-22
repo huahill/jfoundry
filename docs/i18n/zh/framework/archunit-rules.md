@@ -338,7 +338,7 @@ ArchTests aggregateRepositoryRules = JFoundryRules.aggregateRepositoryConvention
 
 ## Maven 依赖
 
-从 1.x 升级到 2.0 时，将测试依赖 `jfoundry-architecture-test` 改为 `jfoundry-test-support`。保留 `test` 作用域，Java 包名和导入语句保持不变。
+将测试依赖 `jfoundry-architecture-test` 改为 `jfoundry-test-support`。保留 `test` 作用域，Java 包名和导入语句保持不变。
 
 ```xml
 <dependency>

@@ -28,7 +28,7 @@ Every application uses `jfoundry-dependencies` for DDD, architecture styles, app
 
 Select `jfoundry-domain-core`, `jfoundry-application-core`, and native jMolecules annotations as needed. Use `jfoundry-test-support` only in `test` scope. Persistence, messaging, Outbox, Inbox, and locks remain explicit capabilities.
 
-Since 2.0, `jfoundry-domain` is an aggregator POM. Replace direct dependencies on the old JAR with `jfoundry-domain-core`. Add `jfoundry-statemachine-core` when importing state machine types. Remove transitive 1.x copies to avoid duplicate classes. Java packages are unchanged.
+`jfoundry-domain` is an aggregator POM. Replace direct dependencies on the old JAR with `jfoundry-domain-core`. Add `jfoundry-statemachine-core` when importing state machine types. Remove transitive 1.x copies to avoid duplicate classes. Java packages are unchanged.
 
 ## 3. Choose a runtime
 
