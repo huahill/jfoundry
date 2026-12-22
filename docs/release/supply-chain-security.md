@@ -107,9 +107,11 @@ Repository administrators must enable all of the following in GitHub repository 
    `Squash and merge`. `Merge gate` requires the CI-integrated Dependency Review job for every full-change
    pull request; documentation-only pull requests are exempt because they cannot change dependencies.
 7. The repository Actions setting that allows GitHub Actions to create pull requests, while leaving
-   the default workflow token permission at read. `Prepare next SNAPSHOT` needs it to open the next
-   development pull request. Workflows must not approve or merge their own pull requests. Dependabot
-   patch auto-merge remains a separate workflow with its own eligibility checks.
+   the default workflow token permission at read. The preparation workflows only open their PRs.
+   They never approve or merge them. For a maintainer-requested stable release, the separate
+   `Complete Release Preparation` workflow can squash the generated version PR after checking
+   its source, exact tree, Dependency Review and merge gate. It never approves a review or
+   bypasses branch protection. Dependabot patch auto-merge has its own eligibility checks.
 
 The release environment must contain `CENTRAL_USERNAME`, `CENTRAL_PASSWORD`, `GPG_PRIVATE_KEY`, and
 `GPG_PASSPHRASE`. Those values must never be committed, printed, or copied into issue discussions.
