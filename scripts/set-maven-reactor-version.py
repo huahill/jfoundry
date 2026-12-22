@@ -96,7 +96,16 @@ def main() -> None:
         old_element = re.compile(
             rf"(<(?:version|jfoundry\.version)>)" + re.escape(old_version) + rf"(</(?:version|jfoundry\.version)>)"
         )
-        edits[pom] = old_element.sub(rf"\g<1>{new_version}\g<2>", content)
+        updated = old_element.sub(rf"\g<1>{new_version}\g<2>", content)
+        # Independent consumer POMs retain literal SCM tags. Keep the last release during development.
+        tag = text(child(project, "scm"), "tag")
+        if (not new_version.endswith("-SNAPSHOT") and text(project, "version") == old_version
+                and text(project, "groupId") == root_group_id and tag and tag != "v${project.version}"):
+            literal = f"<tag>{tag}</tag>"
+            if not tag.startswith("v") or not VALID_VERSION.fullmatch(tag[1:]) or updated.count(literal) != 1:
+                fail(f"{pom.relative_to(repository_root)}: ambiguous or unsupported SCM tag {tag}")
+            updated = updated.replace(literal, f"<tag>v{new_version}</tag>")
+        edits[pom] = updated
         updated_references += targets
 
     if not edits:

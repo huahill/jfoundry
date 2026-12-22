@@ -1,10 +1,17 @@
-# 升级到 1.9.0
+# 升级指南
+
+在 [GitHub Releases](https://github.com/huahill/jfoundry/releases) 查看当前标签与目标标签之间的变更。
+框架和运行时的依赖管理统一使用 `${jfoundry.version}`，升级后重新构建所有模块。按项目实际使用的能力选择迁移步骤。
+
+## 领域与测试依赖
+
+- 将原来的 `jfoundry-domain` 依赖替换为 `jfoundry-domain-core`。原坐标现为聚合 POM。
+- 直接使用状态机时引入 `jfoundry-statemachine-core`。只有接入[工作流](../capabilities/workflow.md)的应用才需要创建工作流表。
+- 将测试依赖 `jfoundry-architecture-test` 替换为 `jfoundry-test-support`，保留 `test` 作用域和原有导入语句。
 
 ## 架构注解
 
-1.9.0 直接删除 16 个 JFoundry 架构注解别名，以及 `jfoundry-hexagonal`、`jfoundry-onion` 和
-`jfoundry-cqrs` 三个制品，不经过弃用版本。这是不兼容变更；由于已知使用方较少，项目将其记录为
-通常要求升级主版本的兼容性政策的例外。架构注解统一使用 jMolecules 原生注解。
+将 16 个 JFoundry 架构注解别名替换为 jMolecules 原生注解。
 
 1. 将 Java 导入及完整注解名中的 `io.huahill.jfoundry.architecture.` 替换为
    `org.jmolecules.architecture.`。后续包名、简单类名、注解目标、保留策略和 CQRS 属性不变。
@@ -25,25 +32,21 @@
 
 当前用法参见[架构风格指南](../framework/architecture-styles.md)和[架构规则](../framework/archunit-rules.md)。
 
-## JPA Inbox 领取策略
+## Inbox、Outbox 与 JDBC
 
-1.9.0 修改了 `JpaInboxClaimStrategy.tryClaim` 的签名：新增 `JpaInboxClaimOperations` 参数，位于 `EntityManager` 之前：
+保留运行时启动器和现有表结构。直接依赖存储构件的项目，将 `jfoundry-inbox-jpa` 或
+`jfoundry-inbox-mybatis-plus` 替换为 `jfoundry-inbox-jdbc`，将 `jfoundry-outbox-jpa` 或
+`jfoundry-outbox-mybatis-plus` 替换为 `jfoundry-outbox-jdbc`。移除框架实体扫描、映射器注册和自定义 JPA 领取策略。
+业务查询需要分页时，显式注册分页插件。
 
-```java
-boolean tryClaim(JpaInboxClaimOperations operations, EntityManager entityManager,
-                 String messageId, String consumerName, String claimToken, Instant now);
-```
-
-1. 在 `entityManager` 之前添加 `operations` 参数。
-2. 把 `entityManager.createNativeQuery(...)` 替换为 `operations.executeNativeUpdate(sql, positionalParameters)`。
-3. 把基于 `createQuery` 的查询替换为 `operations.single(jpql, resultType, parameterName, parameterValue)`。
-4. `entityManager.persist(...)` 保持不变。
-
-该变更适用于所有运行时。内置的 PostgreSQL 和 MySQL 策略已使用新签名，依赖它们的应用无需修改。
+- 自定义 `OutboxMessageStore` 需实现 `deliveries(eventIds)`。标记投递成功或失败时，必须原子校验当前领取令牌和
+  `DISPATCHING` 状态。原先调用无令牌方法的代码需改为传入令牌。在目标数据库上验证旧令牌、重试和事务回滚。
+- 直接使用 `JdbcDialect` 的项目需要重新编译，按照 [JDBC 方言指南](../persistence/jdbc-dialects.md)替换枚举分支和
+  SQL 后缀拼接。为 Inbox 扩展方言时还需提供 `InboxInsertStrategy`。详见[可靠消息](../capabilities/reliable-messaging.md)。
 
 ## Quarkus JPA 仓储
 
-1.9.0 把 Quarkus 版本线升级到 4.0.x，它提供 Jakarta Persistence 4.0。该版本把 `find`、`createQuery` 和
+Quarkus 使用的 Jakarta Persistence 4.0 把 `find`、`createQuery` 和
 `createNativeQuery` 声明在 `EntityHandler` 上，而不是 `EntityManager`。Quarkus 的 `JpaAggregateRepository`
 子类必须接收 CDI `JpaEntityAccess` Bean，并把它传给接收 `JpaEntityAccess` 的构造器：
 

@@ -364,6 +364,13 @@
                             <includeRuntimeScope>true</includeRuntimeScope>
                             <includeSystemScope>true</includeSystemScope>
                             <includeTestScope>false</includeTestScope>
+                            <!-- Maven 4 can classify the aggregate project as non-deployable during verify. -->
+                            <skipNotDeployed>false</skipNotDeployed>
+                            <excludeArtifactId>
+                                <artifactId>jfoundry-spring-integration-tests</artifactId>
+                                <artifactId>jfoundry-quarkus-integration-tests</artifactId>
+                                <artifactId>jfoundry-helidon-integration-tests</artifactId>
+                            </excludeArtifactId>
                             <outputFormat>all</outputFormat>
                             <outputDirectory>${project.build.directory}</outputDirectory>
                         </configuration>

@@ -101,7 +101,7 @@ jfoundry/sql/inbox/common/create_inbox_message.sql
 
 启动器、配置项和注册条件查询请使用 [Spring Boot 自动配置](../reference/spring-boot-autoconfiguration.md)。
 
-## 2.0 投递所有权
+## 投递所有权
 
 实现 `OutboxMessageStore` 时，成功和失败回写都要携带当前领取令牌。已移除无令牌重载。
 缺失、空白或已被替换的令牌不能结算记录。重新激活会同时核对死信状态和读取时的更新时间，

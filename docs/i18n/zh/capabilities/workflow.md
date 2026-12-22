@@ -2,7 +2,7 @@
 
 ## 引入和装配
 
-统一使用 2.0 版本的依赖管理。将旧的 `jfoundry-domain` 依赖替换为 `jfoundry-domain-core`。
+通过 JFoundry 的依赖管理统一工作流模块版本。将旧的 `jfoundry-domain` 依赖替换为 `jfoundry-domain-core`。
 直接使用状态机时引入 `jfoundry-statemachine-core`。领域模型位于 `jfoundry-workflow-core`，
 执行编排位于 `jfoundry-workflow-engine`。存储位于 `jfoundry-workflow-jdbc`，复用业务事务连接。
 应用通过自己的迁移工具安装 `jfoundry/sql/workflow/{mysql,postgresql}/create_workflow.sql`

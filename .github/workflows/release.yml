@@ -21,7 +21,19 @@ permissions:
   id-token: write
 
 jobs:
+  approve:
+    name: Approve ${{ inputs.release_tag }}
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: {}
+    environment: jfoundry-release-approval
+    steps:
+      - run: echo "Release approved."
+
   publish:
+    needs: approve
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag }}
     name: Verify and publish Maven Central release
     runs-on: ubuntu-latest
     environment: jfoundry
@@ -40,7 +52,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          release_tag="${{ inputs.release_tag }}"
+          release_tag="${RELEASE_TAG}"
           git check-ref-format "refs/tags/${release_tag}"
           git show-ref --verify --quiet "refs/tags/${release_tag}"
           test "$(git cat-file -t "refs/tags/${release_tag}")" = "tag"
@@ -52,7 +64,7 @@ jobs:
           version="$(
             bash scripts/maven-project-version.sh
           )"
-          test "${{ inputs.release_tag }}" = "v${version}"
+          test "${RELEASE_TAG}" = "v${version}"
           case "${version}" in
             *-SNAPSHOT)
               echo "Release tag resolves to a SNAPSHOT version: ${version}" >&2
@@ -85,8 +97,10 @@ jobs:
             "Spring middleware integration"
             "Quarkus middleware integration"
             "Helidon middleware integration"
+            "Helidon Redisson integration"
             "Spring Native Image"
             "Spring Native Image (MyBatis-Plus)"
+            "Spring Native Image (JPA Outbox)"
             "Spring Native Image (Redisson)"
             "Quarkus Native Image"
             "Quarkus Native Image (Redisson)"
@@ -138,6 +152,7 @@ jobs:
           )"
           bash scripts/verify-consumer-pom.sh "${consumer_pom_repository}" "${version}" \
             "$(pwd)/mvnw"
+          python3 scripts/verify-release-sbom.py target "${version}"
           echo "CONSUMER_POM_REPOSITORY=${consumer_pom_repository}" >> "${GITHUB_ENV}"
 
       - name: Verify Dependabot security alerts
@@ -326,14 +341,10 @@ jobs:
             echo "Release build produced no GPG signature files." >&2
             exit 1
           fi
-          while IFS= read -r sbom; do
-            module="${sbom#./}"
-            module="${module%/target/*}"
-            cp "${sbom}" "release-evidence/sboms/${module//\//_}-$(basename "${sbom}")"
-          done < <(find . -path '*/target/bom.*' -type f ! -path '*/target/project-local-repo/*' | sort)
+          cp target/bom.json target/bom.xml release-evidence/sboms/
           cp central-deploy.log release-evidence/central-deploy.log
           {
-            echo "release_tag=${{ inputs.release_tag }}"
+            echo "release_tag=${RELEASE_TAG}"
             echo "source_commit=$(git rev-parse HEAD)"
             echo "workflow_run_id=${GITHUB_RUN_ID}"
             echo "workflow_url=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
@@ -358,7 +369,6 @@ jobs:
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release_tag }}
           RELEASE_VERSION: ${{ steps.release_source.outputs.version }}
         run: |
           set -euo pipefail
