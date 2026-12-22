@@ -115,8 +115,8 @@ assessment date, the recorded evidence includes:
 
 | Validation subject | Evidence | Does not imply |
 |--------------------|----------|----------------|
-| Hexagonal variant (`main`) | Explicit Primary/Secondary Port and Adapter roles, capability-nested direction packages, neutral application-owned shared views, strict ArchUnit rules | That Hexagonal is the default architecture or that every application needs all roles |
-| Onion Simple variant (`onion-architecture`) | Explicit Domain/Application/Infrastructure rings, inward dependencies, DDD-first and responsibility-first names, the same acceptance suite | That Onion defines Port/Adapter semantics or that package-level rings provide Maven module isolation |
+| Hexagonal variant (`hexagonal/mybatis-plus` and `hexagonal/jpa`) | Explicit Primary/Secondary Port and Adapter roles, capability-nested direction packages, neutral application-owned shared views, strict ArchUnit rules | That Hexagonal is the default architecture or that every application needs all roles |
+| Onion Simple variant (`onion/mybatis-plus`) | Explicit Domain/Application/Infrastructure rings, inward dependencies, DDD-first and responsibility-first names, the same acceptance suite | That Onion defines Port/Adapter semantics or that package-level rings provide Maven module isolation |
 | Shared business baseline | The same aggregate behavior, database model, integration contracts, CQRS, Outbox/Inbox, locking, middleware topology, and acceptance scenarios | That the styles are interchangeable, should be mixed, or have equal organizational trade-offs in every project |
 
 The demo also exposed framework and guidance defects instead of merely confirming the initial

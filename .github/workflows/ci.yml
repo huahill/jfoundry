@@ -208,6 +208,29 @@ jobs:
       - name: Verify compiler processor artifacts
         run: scripts/verify-maven-compiler-processor-artifacts.sh
 
+      - name: Compare stable public API with the previous release
+        id: release_api
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(bash scripts/maven-project-version.sh)"
+          [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 0
+          previous="$(gh release view --json tagName --jq .tagName)"
+          [[ "${previous}" != "v${version}" ]] || exit 0
+          evidence="${RUNNER_TEMP}/previous-release.tar.gz"
+          gh release download "${previous}" --pattern release-evidence.tar.gz --output "${evidence}"
+          python3 scripts/compare-release-api.py "${previous#v}" "${version}" "${evidence}"
+          echo "compared=true" >> "${GITHUB_OUTPUT}"
+
+      - name: Upload public API comparison
+        if: steps.release_api.outputs.compared == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: public-api-comparison
+          path: public-api.diff
+          if-no-files-found: error
+
   spring-integration:
     name: Spring middleware integration
     runs-on: ubuntu-latest

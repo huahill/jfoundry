@@ -93,8 +93,8 @@ jfoundry 不只是项目脚手架。它的主要价值是为业务应用中反�
 
 | 验证对象 | 已验证证据 | 不能由此推出 |
 |----------|------------|--------------|
-| Hexagonal 变体（`main`） | 显式主端口/次端口与适配器、能力内嵌方向包、中立的应用层共享视图、严格 ArchUnit 规则 | Hexagonal 是默认架构，或每个应用都需要全套角色 |
-| Onion Simple 变体（`onion-architecture`） | 显式领域/应用/基础设施环、向内依赖、DDD 与职责优先命名、同一套验收测试 | Onion 不定义 Port/Adapter 语义，或包级环已提供 Maven 模块隔离 |
+| Hexagonal 变体（`hexagonal/mybatis-plus`、`hexagonal/jpa`） | 显式主端口/次端口与适配器、能力内嵌方向包、中立的应用层共享视图、严格 ArchUnit 规则 | Hexagonal 是默认架构，或每个应用都需要全套角色 |
+| Onion Simple 变体（`onion/mybatis-plus`） | 显式领域/应用/基础设施环、向内依赖、DDD 与职责优先命名、同一套验收测试 | Onion 不定义 Port/Adapter 语义，或包级环已提供 Maven 模块隔离 |
 | 共同业务基线 | 相同聚合行为、数据库模型、集成契约、CQRS、Outbox/Inbox、锁、中间件拓扑和验收场景 | 两种风格可互换、应混用，或在所有项目中具有相同组织权衡 |
 
 Demo 不是只确认最初设计，也实际暴露了框架和指导缺陷。相应修复涉及聚合持久化跟踪、乐观并发、

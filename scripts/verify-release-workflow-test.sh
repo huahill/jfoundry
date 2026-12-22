@@ -38,7 +38,19 @@ permissions:
   attestations: write
   id-token: write
 jobs:
+  approve:
+    name: Approve ${{ inputs.release_tag }}
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: {}
+    environment: jfoundry-release-approval
+    steps:
+      - run: echo "Release approved."
+
   publish:
+    needs: approve
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -50,7 +62,7 @@ jobs:
           version="$(
             bash scripts/maven-project-version.sh
           )"
-          test "${{ inputs.release_tag }}" = "v${version}"
+          test "${RELEASE_TAG}" = "v${version}"
           test -z "$(git status --porcelain)"
           bash scripts/verify-release-pom-metadata.sh
           git fetch origin +refs/heads/main:refs/remotes/origin/main --no-tags
@@ -64,6 +76,7 @@ jobs:
             bash scripts/maven-project-version.sh
           )"
           bash scripts/verify-consumer-pom.sh /tmp/repository "${version}" mvn ./mvnw
+          python3 scripts/verify-release-sbom.py target "${version}"
       - name: Verify Dependabot security alerts
         run: gh api repos/${GITHUB_REPOSITORY}/dependabot/alerts
       - uses: actions/attest-build-provenance@v2
@@ -158,6 +171,7 @@ cat >> "${complete_workflow}" <<'YAML'
           mkdir -p release-evidence/artifacts release-evidence/consumer-poms release-evidence/signatures release-evidence/sboms
           find . -path '*/target/*.asc' -type f
           find . -path '*/target/*.jar' -type f ! -path '*/target/project-local-repo/*'
+          cp target/bom.json target/bom.xml release-evidence/sboms/
           cp central-deploy.log release-evidence/central-deploy.log
           printf 'source_commit=%s\n' "$GITHUB_SHA" > release-evidence/release-metadata.txt
       - name: Archive release evidence
@@ -183,6 +197,10 @@ cat >> "${complete_workflow}" <<'YAML'
           gh release edit "${RELEASE_TAG}" --title "${RELEASE_TAG}" --draft=false --prerelease="${is_prerelease}"
 YAML
 assert_accepts "${complete_workflow}"
+for guard in 'needs: approve' 'environment: jfoundry-release-approval' 'python3 scripts/verify-release-sbom.py' 'cp target/bom.json'; do
+    grep -Fv "${guard}" "${complete_workflow}" > "${temp_dir}/missing-guard.yml"
+    assert_rejects "${temp_dir}/missing-guard.yml"
+done
 
 non_main_workflow_source_workflow="${temp_dir}/non-main-workflow-source-release.yml"
 grep -v 'test "${GITHUB_REF}" = "refs/heads/main"' "${complete_workflow}" > "${non_main_workflow_source_workflow}"

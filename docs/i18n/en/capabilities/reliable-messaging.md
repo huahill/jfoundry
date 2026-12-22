@@ -161,7 +161,7 @@ jfoundry/sql/inbox/common/create_inbox_message.sql
 Use [Spring Boot Auto-configuration](../reference/spring-boot-autoconfiguration.md) as the lookup
 for starters, properties, and registration conditions.
 
-## Delivery ownership in 2.0
+## Delivery ownership
 
 Implementations of `OutboxMessageStore` must accept the claim token in both settlement methods.
 The tokenless overloads have been removed. Missing, blank or replaced tokens cannot settle a row.

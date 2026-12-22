@@ -1,11 +1,19 @@
-# Upgrade to 1.9.0
+# Upgrade guide
+
+Find the changes between your installed and target tags in [GitHub Releases](https://github.com/huahill/jfoundry/releases).
+Set `${jfoundry.version}` once for the framework BOM and runtime BOM. Rebuild all modules together.
+Choose the sections below that match your dependencies.
+
+## Domain and test dependencies
+
+- Replace the former `jfoundry-domain` JAR with `jfoundry-domain-core`. The old coordinate now names an aggregator POM.
+- Add `jfoundry-statemachine-core` for direct state machine use. Only applications adopting
+  [workflow](../capabilities/workflow.md) need to install the workflow tables.
+- Replace `jfoundry-architecture-test` with `jfoundry-test-support` in test scope. Keep existing imports.
 
 ## Architecture annotations
 
-Version 1.9.0 removes the 16 jfoundry architecture annotation aliases and the
-`jfoundry-hexagonal`, `jfoundry-onion`, and `jfoundry-cqrs` artifacts without a deprecation release.
-This is a backward-incompatible exception to the normal major-version policy, accepted because
-there are few known consumers. Architecture annotations now come directly from jMolecules.
+Replace the 16 JFoundry aliases with native jMolecules annotations.
 
 1. Replace `io.huahill.jfoundry.architecture.` with `org.jmolecules.architecture.` in Java imports
    and fully qualified annotations. Package tails, simple names, targets, retention, and CQRS
@@ -18,7 +26,7 @@ there are few known consumers. Architecture annotations now come directly from j
 | `io.github.huahill:jfoundry-onion` | `org.jmolecules:jmolecules-onion-architecture` |
 | `io.github.huahill:jfoundry-cqrs` | `org.jmolecules:jmolecules-cqrs-architecture` |
 
-The jfoundry BOM chain manages the replacement versions. Core modules already bring in the native
+The JFoundry BOM chain manages the replacement versions. Core modules already bring in the native
 Onion annotations, so consumers need no extra Onion dependency when it is already available.
 Hexagonal and CQRS remain explicit project choices. Unit annotations such as `@Hexagon`, `@Onion`,
 and `@Module` remain native jMolecules annotations.
@@ -31,29 +39,24 @@ any explicit field reference. Existing rule entry points continue recognizing na
 See [architecture styles](../framework/architecture-styles.md) and
 [architecture rules](../framework/archunit-rules.md) for current usage.
 
-## JPA Inbox claim strategy
+## Inbox, Outbox and JDBC
 
-Version 1.9.0 changes `JpaInboxClaimStrategy.tryClaim`. A `JpaInboxClaimOperations` parameter now
-comes first, before the `EntityManager`:
+Keep your runtime starters and existing tables. For direct dependencies, replace
+`jfoundry-inbox-jpa` or `jfoundry-inbox-mybatis-plus` with `jfoundry-inbox-jdbc`.
+Replace `jfoundry-outbox-jpa` or `jfoundry-outbox-mybatis-plus` with `jfoundry-outbox-jdbc`.
+Remove framework entity scans, mapper registrations and custom JPA claim strategies.
+Register pagination explicitly if business queries require it.
 
-```java
-boolean tryClaim(JpaInboxClaimOperations operations, EntityManager entityManager,
-                 String messageId, String consumerName, String claimToken, Instant now);
-```
-
-1. Add the `operations` parameter before `entityManager`.
-2. Replace `entityManager.createNativeQuery(...)` with
-   `operations.executeNativeUpdate(sql, positionalParameters)`.
-3. Replace a `createQuery` lookup with
-   `operations.single(jpql, resultType, parameterName, parameterValue)`.
-4. Keep `entityManager.persist(...)` as it is.
-
-This applies to every runtime. The built-in PostgreSQL and MySQL strategies already use the new
-signature, so an application that relies on them needs no change.
+- Custom `OutboxMessageStore` implementations must implement `deliveries(eventIds)` and atomically
+  check both the current claim token and `DISPATCHING` when settling a delivery. Update callers of
+  the removed tokenless methods. Test stale claims, retries and rollback against your database.
+- Recompile direct `JdbcDialect` users. Replace enum switches and SQL suffixes as shown in the
+  [dialect guide](../persistence/jdbc-dialects.md). Custom Inbox dialects also need an
+  `InboxInsertStrategy`. See [reliable messaging](../capabilities/reliable-messaging.md).
 
 ## Quarkus JPA repositories
 
-Version 1.9.0 moves the Quarkus line to 4.0.x, which provides Jakarta Persistence 4.0. This version
+Quarkus uses Jakarta Persistence 4.0, which
 declares `find`, `createQuery`, and `createNativeQuery` on `EntityHandler` instead of `EntityManager`.
 A Quarkus `JpaAggregateRepository` subclass must receive the CDI `JpaEntityAccess` bean and pass it to
 the constructor that accepts `JpaEntityAccess`:

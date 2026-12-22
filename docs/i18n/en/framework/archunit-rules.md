@@ -259,7 +259,7 @@ unit stay with those rules and with project rules.
 
 ## Maven Dependency
 
-When upgrading from 1.x to 2.0, replace `jfoundry-architecture-test` with `jfoundry-test-support`. Keep `test` scope and existing Java imports.
+Replace `jfoundry-architecture-test` with `jfoundry-test-support`. Keep `test` scope and existing Java imports.
 
 ```xml
 <dependency>
