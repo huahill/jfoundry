@@ -4,37 +4,52 @@ import io.huahill.jfoundry.application.ApplicationService;
 import io.huahill.jfoundry.application.event.DomainEventDispatcher;
 import io.huahill.jfoundry.autoconfigure.event.DomainEventDispatchAutoConfiguration;
 import org.junit.jupiter.api.Test;
-import org.springframework.aot.generate.ClassNameGenerator;
-import org.springframework.aot.generate.DefaultGenerationContext;
-import org.springframework.aot.generate.InMemoryGeneratedFiles;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.autoconfigure.aop.AopAutoConfiguration;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.aot.ApplicationContextAotGenerator;
+import org.springframework.context.aot.AbstractAotProcessor.Settings;
+import org.springframework.context.aot.ContextAotProcessor;
+import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.javapoet.ClassName;
 
+import java.nio.file.Path;
+
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
 
 class DomainEventDispatchAotTest {
 
     @Test
-    void advisorDiscoveryDoesNotInitializeRuntimeDispatchers() {
-        try (var context = new AnnotationConfigApplicationContext()) {
-            context.register(RuntimeDispatcherConfiguration.class);
-            var generationContext = new DefaultGenerationContext(
-                    new ClassNameGenerator(ClassName.get(DomainEventDispatchAotTest.class)),
-                    new InMemoryGeneratedFiles());
+    void advisorDiscoveryDoesNotInitializeRuntimeDispatchers(@TempDir Path output) {
+        var settings = Settings.builder()
+                .sourceOutput(output.resolve("sources"))
+                .resourceOutput(output.resolve("resources"))
+                .classOutput(output.resolve("classes"))
+                .groupId("io.huahill.jfoundry")
+                .artifactId("domain-event-dispatch-test")
+                .build();
 
-            assertThatCode(() -> new ApplicationContextAotGenerator()
-                    .processAheadOfTime(context, generationContext)).doesNotThrowAnyException();
+        new ContextAotProcessor(RuntimeDispatcherConfiguration.class, settings) {
+            @Override
+            protected GenericApplicationContext prepareApplicationContext(Class<?> applicationClass) {
+                var context = new AnnotationConfigApplicationContext();
+                context.register(applicationClass);
+                return context;
+            }
 
-            assertThat(context.getBeanFactory().containsBeanDefinition("domainEventDispatchAdvisor")).isTrue();
-            assertThat(context.getBeanFactory().containsSingleton("runtimeDispatcher")).isFalse();
-            assertThat(context.getBeanFactory().containsSingleton("domainEventDispatchCoordinator")).isFalse();
-        }
+            @Override
+            protected ClassName performAotProcessing(GenericApplicationContext context) {
+                var initializer = super.performAotProcessing(context);
+                // Inspect singletons before the processor closes the context.
+                var beans = context.getBeanFactory();
+                assertThat(beans.containsBeanDefinition("domainEventDispatchAdvisor")).isTrue();
+                assertThat(beans.containsSingleton("runtimeDispatcher")).isFalse();
+                assertThat(beans.containsSingleton("domainEventDispatchCoordinator")).isFalse();
+                return initializer;
+            }
+        }.process();
     }
 
     @Configuration(proxyBeanMethods = false)
