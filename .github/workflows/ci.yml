@@ -342,6 +342,10 @@ jobs:
       - name: Build and verify MyBatis-Plus Spring Native Image
         run: GRAALVM_HOME="$JAVA_HOME" bash scripts/verify-runtime-ci.sh spring --stage native-mybatis-plus
 
+      - name: Show Native MyBatis-Plus consumer log on failure
+        if: failure()
+        run: cat jfoundry-runtime/jfoundry-spring/jfoundry-spring-integration-tests/target/native-mybatis-plus.log || true
+
   spring-native-jpa:
     name: Spring Native Image (JPA Outbox)
     runs-on: ubuntu-latest
@@ -382,6 +386,9 @@ jobs:
       - name: Build and verify Redisson Spring Native Image
         run: GRAALVM_HOME="$JAVA_HOME" bash scripts/verify-runtime-ci.sh spring --stage native-redisson
 
+      - name: Show Native Redisson consumer log on failure
+        if: failure()
+        run: cat jfoundry-runtime/jfoundry-spring/jfoundry-spring-integration-tests/target/native-redisson.log || true
 
   quarkus-native:
     name: Quarkus Native Image
@@ -419,7 +426,9 @@ jobs:
       - name: Build and verify Redisson Quarkus Native Image
         run: JAVA_25_HOME="$JAVA_HOME" bash scripts/verify-runtime-ci.sh quarkus --stage native-redisson
 
-
+      - name: Show Native Redisson consumer log on failure
+        if: failure()
+        run: cat jfoundry-runtime/jfoundry-quarkus/jfoundry-quarkus-integration-tests/target/native-redisson-quarkus.log || true
 
   helidon-native:
     name: Helidon Native Image
