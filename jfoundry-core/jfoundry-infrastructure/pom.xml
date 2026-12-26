@@ -23,6 +23,7 @@
         <subproject>jfoundry-domain-event-persistence-bridge</subproject>
         <subproject>jfoundry-jdbc</subproject>
         <subproject>jfoundry-inbox-jdbc</subproject>
+        <subproject>jfoundry-idempotency-jdbc</subproject>
         <subproject>jfoundry-outbox-jdbc</subproject>
         <subproject>jfoundry-workflow-jdbc</subproject>
     </subprojects>

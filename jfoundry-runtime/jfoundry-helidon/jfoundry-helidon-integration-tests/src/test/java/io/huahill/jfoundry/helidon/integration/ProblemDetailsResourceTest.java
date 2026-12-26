@@ -64,6 +64,46 @@ class ProblemDetailsResourceTest {
                 .get());
     }
 
+    @Test
+    void rendersIdempotencyExceptionsAsExplicitConflictProblems() {
+        try (Response response = target.path("/jfoundry/problems/idempotency-conflict")
+                .request()
+                .header("Accept-Language", "en")
+                .get()) {
+            assertEquals(409, response.getStatus());
+            assertEquals("application/problem+json", response.getMediaType().toString());
+            JsonObject problem = response.readEntity(JsonObject.class);
+            assertEquals("urn:jfoundry:problem:idempotency-conflict", problem.getString("type"));
+            assertEquals("idempotency.key-conflict", problem.getString("code"));
+            assertFalse(problem.getBoolean("replayable"));
+        }
+
+        try (Response response = target.path("/jfoundry/problems/idempotency-in-progress")
+                .request()
+                .header("Accept-Language", "en")
+                .get()) {
+            assertEquals(409, response.getStatus());
+            JsonObject problem = response.readEntity(JsonObject.class);
+            assertEquals("urn:jfoundry:problem:idempotency-in-progress", problem.getString("type"));
+            assertEquals("idempotency.in-progress", problem.getString("code"));
+            assertEquals(true, problem.getBoolean("inProgress"));
+            assertFalse(problem.getBoolean("replayable"));
+        }
+
+        try (Response response = target.path("/jfoundry/problems/idempotency-outcome-unknown")
+                .request()
+                .header("Accept-Language", "zh-CN")
+                .get()) {
+            assertEquals(409, response.getStatus());
+            JsonObject problem = response.readEntity(JsonObject.class);
+            assertEquals("urn:jfoundry:problem:idempotency-outcome-unknown", problem.getString("type"));
+            assertEquals("幂等执行结果未确认", problem.getString("title"));
+            assertEquals("idempotency.outcome-unknown", problem.getString("code"));
+            assertFalse(problem.getBoolean("replayable"));
+            assertEquals(true, problem.getBoolean("reconciliationRequired"));
+        }
+    }
+
     private static void assertDetailOnlyValidation(Response response) {
         try (response) {
             assertEquals(400, response.getStatus());

@@ -148,6 +148,7 @@
       <dependency><groupId>io.github.huahill</groupId><artifactId>jfoundry-outbox-jpa-helidon</artifactId><version>${project.version}</version></dependency>
 
       <dependency><groupId>io.github.huahill</groupId><artifactId>jfoundry-inbox-jpa-helidon</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>io.github.huahill</groupId><artifactId>jfoundry-idempotency-jpa-helidon</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>io.github.huahill</groupId><artifactId>jfoundry-workflow-jpa-helidon</artifactId><version>${project.version}</version></dependency>
 
       <dependency><groupId>io.github.huahill</groupId><artifactId>jfoundry-messaging-kafka-helidon</artifactId><version>${project.version}</version></dependency>

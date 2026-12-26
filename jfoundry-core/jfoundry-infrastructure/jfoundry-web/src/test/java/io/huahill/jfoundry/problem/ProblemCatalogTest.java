@@ -151,6 +151,44 @@ class ProblemCatalogTest {
         assertThat(problem.extensions()).isEmpty();
     }
 
+    @Test
+    void mapsIdempotencyConflictCodesToDedicatedProblemTypesAcrossRuntimes() {
+        var conflict = new io.huahill.jfoundry.application.exception.ConflictException(
+                "idempotency.key-conflict", "ci.env.update", "k-1");
+        ProblemDescriptor conflictProblem = ProblemCatalog.forException(
+                conflict, java.util.Locale.ENGLISH, ProblemMessageResolver.framework());
+        assertThat(conflictProblem.status()).isEqualTo(409);
+        assertThat(conflictProblem.type()).hasToString("urn:jfoundry:problem:idempotency-conflict");
+        assertThat(conflictProblem.title()).isEqualTo("Idempotency conflict");
+        assertThat(conflictProblem.extensions())
+                .containsEntry("code", "idempotency.key-conflict")
+                .containsEntry("replayable", false);
+
+        var inProgress = new io.huahill.jfoundry.application.exception.ConflictException(
+                "idempotency.in-progress", "ci.release.push", "k-2");
+        ProblemDescriptor inProgressProblem = ProblemCatalog.forException(
+                inProgress, java.util.Locale.ENGLISH, ProblemMessageResolver.framework());
+        assertThat(inProgressProblem.status()).isEqualTo(409);
+        assertThat(inProgressProblem.type()).hasToString("urn:jfoundry:problem:idempotency-in-progress");
+        assertThat(inProgressProblem.extensions())
+                .containsEntry("code", "idempotency.in-progress")
+                .containsEntry("inProgress", true)
+                .containsEntry("replayable", false);
+
+        var unknown = new io.huahill.jfoundry.application.exception.ConflictException(
+                "idempotency.outcome-unknown", "ci.release.push", "k-3");
+        ProblemDescriptor unknownProblem = ProblemCatalog.forException(
+                unknown, java.util.Locale.SIMPLIFIED_CHINESE, ProblemMessageResolver.framework());
+        assertThat(unknownProblem.status()).isEqualTo(409);
+        assertThat(unknownProblem.type()).hasToString("urn:jfoundry:problem:idempotency-outcome-unknown");
+        assertThat(unknownProblem.title()).isEqualTo("幂等执行结果未确认");
+        assertThat(unknownProblem.detail()).contains("禁止自动重放");
+        assertThat(unknownProblem.extensions())
+                .containsEntry("code", "idempotency.outcome-unknown")
+                .containsEntry("replayable", false)
+                .containsEntry("reconciliationRequired", true);
+    }
+
     private static ProblemMessageResolver codedResolver(String prefix) {
         return ProblemMessageResolver.composite(
                 (code, locale, args) -> args.isEmpty()

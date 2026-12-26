@@ -74,6 +74,14 @@ verify_spring_metadata \
     'jfoundry-runtime/jfoundry-spring/autoconfigure/jfoundry-webmvc-spring-boot-autoconfigure' \
     'jfoundry-webmvc-spring-boot-autoconfigure' \
     'jfoundry.web.mvc.logging.level'
+verify_spring_metadata \
+    'jfoundry-runtime/jfoundry-spring/autoconfigure/jfoundry-workflow-spring-boot-autoconfigure' \
+    'jfoundry-workflow-spring-boot-autoconfigure' \
+    'jfoundry.workflow.worker.enabled'
+verify_spring_metadata \
+    'jfoundry-runtime/jfoundry-spring/autoconfigure/jfoundry-idempotency-spring-boot-autoconfigure' \
+    'jfoundry-idempotency-spring-boot-autoconfigure' \
+    'jfoundry.idempotency.table-name'
 
 verify_quarkus_build_steps \
     'jfoundry-runtime/jfoundry-quarkus/deployment/jfoundry-transaction-quarkus-deployment' \
@@ -95,6 +103,14 @@ verify_quarkus_build_steps \
     'jfoundry-runtime/jfoundry-quarkus/deployment/jfoundry-inbox-jpa-quarkus-deployment' \
     'jfoundry-inbox-jpa-quarkus-deployment' \
     'io.huahill.jfoundry.quarkus.inbox.jpa.deployment.InboxJpaProcessor'
+verify_quarkus_build_steps \
+    'jfoundry-runtime/jfoundry-quarkus/deployment/jfoundry-idempotency-jpa-quarkus-deployment' \
+    'jfoundry-idempotency-jpa-quarkus-deployment' \
+    'io.huahill.jfoundry.quarkus.idempotency.jpa.deployment.IdempotencyJpaProcessor'
+verify_quarkus_build_steps \
+    'jfoundry-runtime/jfoundry-quarkus/deployment/jfoundry-workflow-jpa-quarkus-deployment' \
+    'jfoundry-workflow-jpa-quarkus-deployment' \
+    'io.huahill.jfoundry.quarkus.workflow.jpa.deployment.WorkflowJpaProcessor'
 verify_quarkus_build_steps \
     'jfoundry-runtime/jfoundry-quarkus/deployment/jfoundry-messaging-kafka-quarkus-deployment' \
     'jfoundry-messaging-kafka-quarkus-deployment' \

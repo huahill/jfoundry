@@ -86,6 +86,7 @@
         <subproject>jfoundry-outbox-helidon</subproject>
         <subproject>jfoundry-outbox-jpa-helidon</subproject>
         <subproject>jfoundry-inbox-jpa-helidon</subproject>
+        <subproject>jfoundry-idempotency-jpa-helidon</subproject>
         <subproject>jfoundry-workflow-jpa-helidon</subproject>
         <subproject>jfoundry-messaging-kafka-helidon</subproject>
         <subproject>jfoundry-messaging-rabbitmq-helidon</subproject>
