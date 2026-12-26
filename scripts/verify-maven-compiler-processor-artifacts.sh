@@ -78,6 +78,10 @@ verify_spring_metadata \
     'jfoundry-runtime/jfoundry-spring/autoconfigure/jfoundry-workflow-spring-boot-autoconfigure' \
     'jfoundry-workflow-spring-boot-autoconfigure' \
     'jfoundry.workflow.worker.enabled'
+verify_spring_metadata \
+    'jfoundry-runtime/jfoundry-spring/autoconfigure/jfoundry-idempotency-spring-boot-autoconfigure' \
+    'jfoundry-idempotency-spring-boot-autoconfigure' \
+    'jfoundry.idempotency.table-name'
 
 verify_quarkus_build_steps \
     'jfoundry-runtime/jfoundry-quarkus/deployment/jfoundry-transaction-quarkus-deployment' \

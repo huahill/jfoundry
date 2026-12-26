@@ -56,6 +56,7 @@
         <subproject>autoconfigure/jfoundry-observability-spring-boot-autoconfigure</subproject>
         <subproject>autoconfigure/jfoundry-outbox-spring-boot-autoconfigure</subproject>
         <subproject>autoconfigure/jfoundry-inbox-spring-boot-autoconfigure</subproject>
+        <subproject>autoconfigure/jfoundry-idempotency-spring-boot-autoconfigure</subproject>
         <subproject>autoconfigure/jfoundry-workflow-spring-boot-autoconfigure</subproject>
         <subproject>autoconfigure/jfoundry-persistence-spring-boot-autoconfigure</subproject>
         <subproject>autoconfigure/jfoundry-persistence-mybatis-plus-spring-boot-autoconfigure</subproject>
@@ -77,10 +78,13 @@
         <subproject>starters/jfoundry-outbox-mybatis-plus-spring-boot-starter</subproject>
         <subproject>starters/jfoundry-outbox-jpa-spring-boot-starter</subproject>
         <subproject>starters/jfoundry-inbox-spring-boot-starter</subproject>
+        <subproject>starters/jfoundry-idempotency-spring-boot-starter</subproject>
         <subproject>starters/jfoundry-workflow-spring-boot-starter</subproject>
         <subproject>starters/jfoundry-inbox-mybatis-plus-spring-boot-starter</subproject>
+        <subproject>starters/jfoundry-idempotency-mybatis-plus-spring-boot-starter</subproject>
         <subproject>starters/jfoundry-workflow-mybatis-plus-spring-boot-starter</subproject>
         <subproject>starters/jfoundry-inbox-jpa-spring-boot-starter</subproject>
+        <subproject>starters/jfoundry-idempotency-jpa-spring-boot-starter</subproject>
         <subproject>starters/jfoundry-workflow-jpa-spring-boot-starter</subproject>
         <subproject>starters/jfoundry-persistence-mybatis-plus-spring-boot-starter</subproject>
         <subproject>starters/jfoundry-persistence-jpa-spring-boot-starter</subproject>

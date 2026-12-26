@@ -125,6 +125,11 @@
       </dependency>
       <dependency>
         <groupId>io.github.huahill</groupId>
+        <artifactId>jfoundry-idempotency-core</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.github.huahill</groupId>
         <artifactId>jfoundry-infrastructure</artifactId>
         <version>${project.version}</version>
         <type>pom</type>
@@ -162,6 +167,11 @@
       <dependency>
         <groupId>io.github.huahill</groupId>
         <artifactId>jfoundry-inbox-jdbc</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.github.huahill</groupId>
+        <artifactId>jfoundry-idempotency-jdbc</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

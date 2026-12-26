@@ -1,0 +1,31 @@
+{
+  "groups": [
+    {
+      "name": "jfoundry.idempotency",
+      "type": "io.huahill.jfoundry.autoconfigure.idempotency.IdempotencyProperties",
+      "sourceType": "io.huahill.jfoundry.autoconfigure.idempotency.IdempotencyProperties",
+      "description": "Command idempotency and failure-replay configuration."
+    }
+  ],
+  "properties": [
+    {
+      "name": "jfoundry.idempotency.table-name",
+      "type": "java.lang.String",
+      "defaultValue": "jfoundry_idempotency_record",
+      "description": "Physical JDBC table name for idempotency records. Applications must create the table themselves."
+    },
+    {
+      "name": "jfoundry.idempotency.default-lease",
+      "type": "java.time.Duration",
+      "defaultValue": "60s",
+      "description": "Default positive lease duration for IN_PROGRESS idempotency claims."
+    },
+    {
+      "name": "jfoundry.idempotency.default-retention",
+      "type": "java.time.Duration",
+      "defaultValue": "7d",
+      "description": "Default positive retention duration for completed and retryable idempotency records."
+    }
+  ],
+  "hints": []
+}
