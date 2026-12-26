@@ -26,7 +26,8 @@ public class PostgreSqlDataSourceProducer {
         try (var connection = dataSource.getConnection();
              var statement = connection.createStatement()) {
             for (String path : java.util.List.of("workflow/postgresql/create_workflow.sql",
-                    "inbox/common/create_inbox_message.sql", "outbox/postgresql/create_outbox_event.sql")) {
+                    "inbox/common/create_inbox_message.sql", "idempotency/postgresql/create_idempotency_record.sql",
+                    "outbox/postgresql/create_outbox_event.sql")) {
                 try (var in = getClass().getResourceAsStream("/jfoundry/sql/" + path)) {
                     for (var sql : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).replaceAll("(?m)--.*$", "").split(";")) {
                         if (!sql.isBlank()) statement.execute(sql);

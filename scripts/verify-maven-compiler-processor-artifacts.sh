@@ -104,6 +104,14 @@ verify_quarkus_build_steps \
     'jfoundry-inbox-jpa-quarkus-deployment' \
     'io.huahill.jfoundry.quarkus.inbox.jpa.deployment.InboxJpaProcessor'
 verify_quarkus_build_steps \
+    'jfoundry-runtime/jfoundry-quarkus/deployment/jfoundry-idempotency-jpa-quarkus-deployment' \
+    'jfoundry-idempotency-jpa-quarkus-deployment' \
+    'io.huahill.jfoundry.quarkus.idempotency.jpa.deployment.IdempotencyJpaProcessor'
+verify_quarkus_build_steps \
+    'jfoundry-runtime/jfoundry-quarkus/deployment/jfoundry-workflow-jpa-quarkus-deployment' \
+    'jfoundry-workflow-jpa-quarkus-deployment' \
+    'io.huahill.jfoundry.quarkus.workflow.jpa.deployment.WorkflowJpaProcessor'
+verify_quarkus_build_steps \
     'jfoundry-runtime/jfoundry-quarkus/deployment/jfoundry-messaging-kafka-quarkus-deployment' \
     'jfoundry-messaging-kafka-quarkus-deployment' \
     'io.huahill.jfoundry.quarkus.messaging.kafka.deployment.KafkaMessageSenderProcessor'

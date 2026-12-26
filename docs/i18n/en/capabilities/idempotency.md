@@ -5,7 +5,8 @@ guards for both local transactional writes (**Mode A**) and external remote side
 
 ## Install And Assemble
 
-Align coordinates through `jfoundry-dependencies` and `jfoundry-spring-boot-dependencies`:
+Align coordinates through `jfoundry-dependencies` and the matching runtime BOM (`jfoundry-spring-boot-dependencies`,
+`jfoundry-quarkus-dependencies`, or `jfoundry-helidon-dependencies`):
 
 - Core contracts and `IdempotencyExecutor`: `jfoundry-idempotency-core`
 - Runtime-neutral JDBC store sharing the caller's transaction connection: `jfoundry-idempotency-jdbc`
@@ -13,6 +14,8 @@ Align coordinates through `jfoundry-dependencies` and `jfoundry-spring-boot-depe
   - `jfoundry-idempotency-spring-boot-starter` (core + auto-configuration, bring your own `IdempotencyStore`)
   - `jfoundry-idempotency-jpa-spring-boot-starter` (JDBC store on the JPA transaction connection)
   - `jfoundry-idempotency-mybatis-plus-spring-boot-starter` (JDBC store on the MyBatis-Plus transaction connection)
+- Quarkus extension: `jfoundry-idempotency-jpa-quarkus-runtime` (with build-time `jfoundry-idempotency-jpa-quarkus-deployment`)
+- Helidon MP adapter: `jfoundry-idempotency-jpa-helidon` (verified on the JVM with JTA/JPA; see upstream Helidon issue #8863 for native limitations)
 
 JFoundry does not auto-create database tables. Copy the schema template for your database into your
 application's migration tool:
@@ -69,7 +72,9 @@ or `StillUnknown`.
 ## Configuration And Problem Details
 
 Spring Boot binds `jfoundry.idempotency.*` via `@Validated` `IdempotencyProperties` with
-`ignoreUnknownFields = false`:
+`ignoreUnknownFields = false`, Quarkus binds them via SmallRye `@ConfigMapping` (`QuarkusIdempotencyConfig`),
+and Helidon MP validates them at startup via `HelidonIdempotencyConfig`. All three runtimes reject
+invalid values and unknown or flattened keys under `jfoundry.idempotency.*` fail-fast at startup:
 
 | Property | Default | Constraint |
 |---|---|---|
@@ -77,8 +82,9 @@ Spring Boot binds `jfoundry.idempotency.*` via `@Validated` `IdempotencyProperti
 | `jfoundry.idempotency.default-lease` | `60s` | Positive duration |
 | `jfoundry.idempotency.default-retention` | `7d` | Positive duration |
 
-When `jfoundry-web` and `jfoundry-webmvc-spring-boot-starter` are present, `IdempotencyProblemMapper`
-maps idempotency exceptions to RFC 9457 Problem Details:
+When `jfoundry-web` and the matching runtime web module (`jfoundry-webmvc-spring-boot-starter`,
+`jfoundry-web-quarkus-runtime`, or `jfoundry-web-helidon`) are present, idempotency exceptions map to
+identical RFC 9457 Problem Details across all three runtimes:
 
 | Exception | HTTP Status | Problem Type | Key Extensions |
 |---|---|---|---|

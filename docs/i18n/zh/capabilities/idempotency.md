@@ -4,7 +4,7 @@
 
 ## 引入和装配
 
-通过 `jfoundry-dependencies` 与 `jfoundry-spring-boot-dependencies` 对齐版本：
+通过 `jfoundry-dependencies` 与对应运行时 BOM（`jfoundry-spring-boot-dependencies`、`jfoundry-quarkus-dependencies` 或 `jfoundry-helidon-dependencies`）对齐版本：
 
 - 核心契约与 `IdempotencyExecutor`：`jfoundry-idempotency-core`
 - 复用业务事务连接的框架无关 JDBC 存储：`jfoundry-idempotency-jdbc`
@@ -12,6 +12,8 @@
   - `jfoundry-idempotency-spring-boot-starter`（核心与自动装配，由应用提供 `IdempotencyStore`）
   - `jfoundry-idempotency-jpa-spring-boot-starter`（在 JPA 事务连接上装配 JDBC 存储）
   - `jfoundry-idempotency-mybatis-plus-spring-boot-starter`（在 MyBatis-Plus 事务连接上装配 JDBC 存储）
+- Quarkus 扩展：`jfoundry-idempotency-jpa-quarkus-runtime`（配套构建期模块 `jfoundry-idempotency-jpa-quarkus-deployment`）
+- Helidon MP 适配器：`jfoundry-idempotency-jpa-helidon`（JPA 与 JTA 组合在 JVM 上验证，原生镜像限制见上游问题 #8863）
 
 JFoundry 不会自动建表。请将对应数据库的 DDL 模板复制到应用的迁移脚本中执行：
 
@@ -55,7 +57,9 @@ UpdateEnvironmentResult result = idempotency.executeLocal(
 
 ## 配置与 Problem Details 映射
 
-Spring Boot 通过带 `@Validated` 且 `ignoreUnknownFields = false` 的 `IdempotencyProperties` 绑定 `jfoundry.idempotency.*`：
+Spring Boot 通过 `@Validated` 且 `ignoreUnknownFields = false` 的 `IdempotencyProperties` 绑定 `jfoundry.idempotency.*`，
+Quarkus 通过 SmallRye `@ConfigMapping`（`QuarkusIdempotencyConfig`）绑定，Helidon MP 通过 `HelidonIdempotencyConfig`
+在启动期校验。三个运行时均对非法值以及 `jfoundry.idempotency.*` 下的未知键或扁平误配键执行快速失败：
 
 | 配置键 | 默认值 | 校验规则 |
 |---|---|---|
@@ -63,7 +67,7 @@ Spring Boot 通过带 `@Validated` 且 `ignoreUnknownFields = false` 的 `Idempo
 | `jfoundry.idempotency.default-lease` | `60s` | 正时长 |
 | `jfoundry.idempotency.default-retention` | `7d` | 正时长 |
 
-引入 `jfoundry-web` 与 `jfoundry-webmvc-spring-boot-starter` 时，`IdempotencyProblemMapper` 会将幂等异常映射为 RFC 9457 Problem Details：
+引入 `jfoundry-web` 及对应运行时 Web 模块（`jfoundry-webmvc-spring-boot-starter`、`jfoundry-web-quarkus-runtime` 或 `jfoundry-web-helidon`）时，三个运行时均输出一致的 RFC 9457 Problem Details：
 
 | 异常类型 | HTTP 状态码 | Problem Type | 关键扩展字段 |
 |---|---|---|---|
