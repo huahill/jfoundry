@@ -1,34 +1,49 @@
 {
+  "groups": [
+    {
+      "name": "jfoundry.workflow",
+      "type": "io.huahill.jfoundry.autoconfigure.workflow.WorkflowProperties",
+      "sourceType": "io.huahill.jfoundry.autoconfigure.workflow.WorkflowProperties",
+      "description": "Embedded workflow engine and JDBC table configuration."
+    },
+    {
+      "name": "jfoundry.workflow.worker",
+      "type": "io.huahill.jfoundry.autoconfigure.workflow.WorkflowProperties$Worker",
+      "sourceType": "io.huahill.jfoundry.autoconfigure.workflow.WorkflowProperties",
+      "description": "Local polling worker configuration for embedded workflow execution."
+    }
+  ],
   "properties": [
     {
       "name": "jfoundry.workflow.table-prefix",
       "type": "java.lang.String",
       "defaultValue": "jfoundry_",
-      "description": "SQL table prefix for the five workflow tables."
+      "description": "SQL table prefix for the five workflow tables. Must be empty or match [A-Za-z_][A-Za-z_0-9]{0,29}."
     },
     {
       "name": "jfoundry.workflow.lease",
       "type": "java.time.Duration",
       "defaultValue": "60s",
-      "description": "Lease duration for an executing attempt."
+      "description": "Positive lease duration for an executing workflow task attempt."
     },
     {
       "name": "jfoundry.workflow.worker.enabled",
       "type": "java.lang.Boolean",
       "defaultValue": false,
-      "description": "Start a local worker after handler registration."
+      "description": "Start a local polling worker after handler registration."
     },
     {
       "name": "jfoundry.workflow.worker.capacity",
       "type": "java.lang.Integer",
       "defaultValue": 4,
-      "description": "Maximum number of concurrent local executions."
+      "description": "Maximum number of concurrent local workflow executions. Must be at least 1."
     },
     {
       "name": "jfoundry.workflow.worker.interval",
       "type": "java.time.Duration",
       "defaultValue": "1s",
-      "description": "Delay between dispatch scans."
+      "description": "Delay between workflow dispatch scans. Must be at least 1ms."
     }
-  ]
+  ],
+  "hints": []
 }

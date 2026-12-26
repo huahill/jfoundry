@@ -30,7 +30,10 @@ var definition = new WorkflowDefinition("example", WorkflowDefinition.sequence("
 
 设置 `jfoundry.workflow.worker.enabled=true` 开启调度。默认本地容量为 4，轮询间隔为 `PT1S`，
 租约为 `PT1M`。可调整 `jfoundry.workflow.worker.capacity`、`jfoundry.workflow.worker.interval`、
-`jfoundry.workflow.lease` 和 `jfoundry.workflow.table-prefix`。表前缀与迁移脚本须一致。
+`jfoundry.workflow.lease` 和 `jfoundry.workflow.table-prefix`。Spring Boot 通过 `WorkflowProperties`
+在启动期执行快速失败校验：非法值（如非正 `lease`、`worker.capacity < 1`、`worker.interval < 1ms`
+或非法 `table-prefix`）以及 `jfoundry.workflow.*` 下的未知键或扁平误配键（如 `jfoundry.workflow.worker-enabled`）
+都会在启动期直接报错，避免静默回退到默认值。表前缀与迁移脚本须一致。
 滚动升级时保留在途计划的处理器与编解码器。节点跳过不认识的编码，可通过 `unavailableHandlers` 诊断。
 
 ## 事务和恢复
