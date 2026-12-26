@@ -69,8 +69,8 @@ ArchUnit 规则。CQRS 仍是按需使用的局部模式。
 | 领域建模 | 聚合、值对象、领域事件、Repository 契约和领域异常 |
 | 架构 | Hexagonal 和 Onion 语义，以及 ArchUnit 规则 |
 | 应用层 | 应用服务、事务边界、CQRS 和领域事件编排 |
-| [工作流](docs/i18n/zh/capabilities/workflow.md) | 内嵌执行、任务租约、异步等待和基于证据的恢复 |
-| [命令幂等](docs/i18n/zh/capabilities/idempotency.md) | 模式 A 同事务幂等回放与模式 B 远端副作用围栏占位、`OUTCOME_UNKNOWN` 守卫及对账核实 |
+| 工作流 | 内嵌执行、任务租约、异步等待和基于证据的恢复 |
+| 命令幂等 | 模式 A 同事务幂等回放与模式 B 远端副作用围栏占位、`OUTCOME_UNKNOWN` 守卫及对账核实 |
 | 持久化 | 聚合持久化契约，以及 MyBatis-Plus 和 JPA 实现 |
 | Web | 面向 Spring MVC、Quarkus REST 和 Helidon MP JAX-RS 的 RFC 9457 Problem Details 与安全 HTTP 诊断日志，以及 Spring 和 MicroProfile REST Client 日志 |
 | 消息传输 | 运行时无关的出站传输契约，以及显式选择的 Kafka、RabbitMQ、RocketMQ 适配器 |
@@ -182,6 +182,8 @@ public final class Order extends BaseAggregateRoot<Order, OrderId> {
 - [可靠消息：Outbox 与 Inbox](docs/i18n/zh/capabilities/reliable-messaging.md)
 - [应用事务](docs/i18n/zh/capabilities/application-transactions.md)
 - [分布式锁](docs/i18n/zh/capabilities/distributed-locks.md)
+- [工作流](docs/i18n/zh/capabilities/workflow.md)
+- [命令幂等](docs/i18n/zh/capabilities/idempotency.md)
 
 ### 持久化实现
 
