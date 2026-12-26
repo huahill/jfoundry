@@ -31,11 +31,11 @@ var definition = new WorkflowDefinition("example", WorkflowDefinition.sequence("
 Use `jfoundry.workflow.worker.enabled=true` to opt into polling. The defaults are capacity 4,
 interval `PT1S` and lease `PT1M`. Override `jfoundry.workflow.worker.capacity`,
 `jfoundry.workflow.worker.interval`, `jfoundry.workflow.lease` and `jfoundry.workflow.table-prefix`
-as needed. Spring Boot binds these keys through `WorkflowProperties` with fail-fast startup
-validation: invalid values (such as non-positive `lease`, `worker.capacity < 1`,
-`worker.interval < 1ms`, or an invalid `table-prefix`) and unknown or flattened keys under
-`jfoundry.workflow.*` (such as `jfoundry.workflow.worker-enabled`) fail startup instead of silently
-falling back to defaults. Adjust the migration and prefix together. A rolling upgrade must keep handlers and codecs for
+as needed. Spring Boot (`WorkflowProperties`), Quarkus (`QuarkusWorkflowConfig`), and Helidon MP
+(`HelidonWorkflowConfig`) validate these keys fail-fast at startup: invalid values (such as
+non-positive `lease`, `worker.capacity < 1`, `worker.interval < 1ms`, or an invalid `table-prefix`)
+and unknown or flattened keys under `jfoundry.workflow.*` (such as `jfoundry.workflow.worker-enabled`)
+fail startup instead of silently falling back to defaults. Adjust the migration and prefix together. A rolling upgrade must keep handlers and codecs for
 in-flight definitions available. A node skips unknown codes. Diagnose them via `unavailableHandlers`.
 
 ## Transactions and recovery
