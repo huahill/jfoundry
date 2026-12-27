@@ -6,6 +6,7 @@ import io.huahill.jfoundry.application.transaction.TransactionRunner;
 import io.huahill.jfoundry.application.workflow.Handlers;
 import io.huahill.jfoundry.application.workflow.WorkflowEngine;
 import io.huahill.jfoundry.application.workflow.WorkflowEvents;
+import io.huahill.jfoundry.application.workflow.WorkflowObservation;
 import io.huahill.jfoundry.application.workflow.WorkflowRuntime;
 import io.huahill.jfoundry.application.workflow.WorkflowStore;
 import io.huahill.jfoundry.autoconfigure.transaction.TransactionRunnerAutoConfiguration;
@@ -40,6 +41,7 @@ public class WorkflowAutoConfiguration {
     WorkflowEngine workflowEngine(WorkflowStore store, TransactionRunner transactions, Handlers handlers,
                                   ObjectProvider<DomainEventDispatchCoordinator> dispatchers,
                                   ObjectProvider<WorkflowRuntime> worker, ObjectProvider<Clock> clocks,
+                                  ObjectProvider<WorkflowObservation> observations,
                                   WorkflowProperties properties) {
         var clock = clocks.getIfUnique(Clock::systemUTC);
         var coordinator = dispatchers.getIfAvailable(() -> new DefaultDomainEventDispatchCoordinator(List.of()));
@@ -50,7 +52,8 @@ public class WorkflowAutoConfiguration {
                         callback.run();
                     }
                 }), () -> worker.ifAvailable(WorkflowRuntime::wakeUp));
-        return new WorkflowEngine(store, transactions, handlers, clock, properties.getLease(), events);
+        return new WorkflowEngine(store, transactions, handlers, clock, properties.getLease(), events,
+                observations.getIfUnique(() -> WorkflowObservation.NOOP));
     }
 
     @Bean(destroyMethod = "close")

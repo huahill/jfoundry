@@ -76,6 +76,49 @@ class MicrometerJFoundryObservabilityTest {
         assertThat(completed.contexts.toString()).doesNotContain("database password=secret", "event-secret", "orders.secret");
     }
 
+    @Test
+    void observesWorkflowStoreAndWorkflowTaskWithBoundedTagsOnly() {
+        ObservationRegistry registry = ObservationRegistry.create();
+        CompletedObservations completed = new CompletedObservations();
+        registry.observationConfig().observationHandler(completed);
+        MicrometerJFoundryObservability observations = new MicrometerJFoundryObservability(registry);
+
+        var store = observations.observe(new io.huahill.jfoundry.application.workflow.WorkflowStore() {
+            @Override
+            public java.util.Optional<io.huahill.jfoundry.application.workflow.WorkflowSnapshot> find(String id) {
+                return java.util.Optional.empty();
+            }
+
+            @Override
+            public java.util.Optional<io.huahill.jfoundry.application.workflow.WorkflowSnapshot> lock(String id) {
+                return java.util.Optional.empty();
+            }
+
+            @Override
+            public List<String> candidates(Instant now, String after, int limit) {
+                return List.of();
+            }
+
+            @Override
+            public void insert(io.huahill.jfoundry.application.workflow.WorkflowSnapshot snapshot) {}
+
+            @Override
+            public void update(io.huahill.jfoundry.application.workflow.WorkflowSnapshot snapshot) {}
+        });
+
+        store.find("wf-secret-id");
+        store.candidates(Instant.EPOCH, "", 10);
+        observations.workflowObservation().observeOperation("jfoundry.workflow.submit", "order.fulfill", () -> "wf-secret-id");
+        observations.workflowObservation().observeTask("order.fulfill", "secret-task-key", "step.handler", "", () -> "ok");
+
+        assertThat(completed.contexts).extracting(Observation.Context::getName)
+                .containsExactly("jfoundry.workflow.store.find", "jfoundry.workflow.store.candidates",
+                        "jfoundry.workflow.submit", "jfoundry.workflow.task.execute");
+        assertThat(completed.contexts.toString())
+                .contains("order.fulfill", "step.handler")
+                .doesNotContain("wf-secret-id", "secret-task-key");
+    }
+
     private static final class CompletedObservations implements ObservationHandler<Observation.Context> {
 
         private final List<Observation.Context> contexts = new ArrayList<>();
