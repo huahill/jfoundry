@@ -12,7 +12,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 /// Shared row mapping for transaction-bound JPA and MyBatis sessions. The caller owns the transaction.
-public final class JdbcWorkflowStore implements WorkflowStore {
+public class JdbcWorkflowStore implements WorkflowStore {
     private final JdbcConnectionAccess access;
     private final String prefix;
 

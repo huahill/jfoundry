@@ -9,6 +9,7 @@ import org.springframework.aop.support.DefaultBeanFactoryPointcutAdvisor;
 import org.springframework.aop.support.StaticMethodMatcherPointcut;
 
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 
 /// Spring AOP advisor that resolves the Micrometer interceptor lazily from the BeanFactory for
 /// framework operations, including the Outbox dispatch service port.
@@ -27,6 +28,13 @@ public final class MicrometerObservationAdvisor extends DefaultBeanFactoryPointc
         @Override
         public boolean matches(Method method, Class<?> targetClass) {
             if (MicrometerObservedOperation.class.isAssignableFrom(targetClass)) {
+                return false;
+            }
+            // Spring Boot enables class-based (CGLIB) proxying by default, which cannot subclass
+            // concrete final or private target classes (lambdas and JDK proxies use interface proxies).
+            int modifiers = targetClass.getModifiers();
+            if (!targetClass.isSynthetic() && !java.lang.reflect.Proxy.isProxyClass(targetClass)
+                    && (Modifier.isFinal(modifiers) || Modifier.isPrivate(modifiers))) {
                 return false;
             }
             return switch (method.getName()) {

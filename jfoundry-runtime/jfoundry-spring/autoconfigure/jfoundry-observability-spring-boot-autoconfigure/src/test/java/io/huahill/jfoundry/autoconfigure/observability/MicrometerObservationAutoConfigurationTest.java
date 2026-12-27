@@ -197,6 +197,24 @@ class MicrometerObservationAutoConfigurationTest {
         public boolean isWrapperFor(Class<?> iface) { return iface.isInstance(this); }
     }
 
+    @Test
+    void doesNotFailWithCglibWhenTargetImplementationIsFinal() {
+        ObservationRegistry registry = ObservationRegistry.create();
+        FinalWorkflowStore store = new FinalWorkflowStore();
+
+        contextRunner
+                .withPropertyValues("spring.aop.proxy-target-class=true")
+                .withBean(ObservationRegistry.class, () -> registry)
+                .withBean(FinalWorkflowStore.class, () -> store)
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean(FinalWorkflowStore.class)).isSameAs(store);
+                });
+    }
+
+    static final class FinalWorkflowStore extends TestWorkflowStore {
+    }
+
     static class TestWorkflowStore implements io.huahill.jfoundry.application.workflow.WorkflowStore {
         @Override
         public java.util.Optional<io.huahill.jfoundry.application.workflow.WorkflowSnapshot> find(String id) {

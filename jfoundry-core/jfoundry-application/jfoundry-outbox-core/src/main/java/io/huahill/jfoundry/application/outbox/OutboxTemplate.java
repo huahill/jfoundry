@@ -9,7 +9,7 @@ import java.util.Objects;
 /// <p>
 /// The template serializes and appends within the caller's transaction. It does not translate domain
 /// events, start a transaction, or publish to a broker.
-public final class OutboxTemplate implements OutboxRecorder {
+public class OutboxTemplate implements OutboxRecorder {
 
     private final OutboxMessageStore store;
     private final PayloadSerializer serializer;

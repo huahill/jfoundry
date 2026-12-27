@@ -12,7 +12,7 @@ import java.time.Instant;
 import java.util.Objects;
 
 /// Executes Inbox handlers with explicit ownership and transaction boundaries.
-public final class InboxTemplate implements InboxMessageProcessor {
+public class InboxTemplate implements InboxMessageProcessor {
 
     private static final Duration DEFAULT_LEASE_DURATION = Duration.ofMinutes(5);
 
