@@ -4,6 +4,7 @@ import io.huahill.jfoundry.application.inbox.InboxMessageProcessor;
 import io.huahill.jfoundry.application.lock.LockExecutor;
 import io.huahill.jfoundry.application.outbox.OutboxDispatcher;
 import io.huahill.jfoundry.application.outbox.OutboxRecorder;
+import io.huahill.jfoundry.application.workflow.WorkflowStore;
 import org.springframework.aop.support.DefaultBeanFactoryPointcutAdvisor;
 import org.springframework.aop.support.StaticMethodMatcherPointcut;
 
@@ -33,6 +34,8 @@ public final class MicrometerObservationAdvisor extends DefaultBeanFactoryPointc
                 case "dispatch" -> OutboxDispatcher.class.isAssignableFrom(targetClass);
                 case "executeOnce" -> InboxMessageProcessor.class.isAssignableFrom(targetClass);
                 case "execute" -> LockExecutor.class.isAssignableFrom(targetClass);
+                case "find", "lock", "candidates", "insert", "update" ->
+                        WorkflowStore.class.isAssignableFrom(targetClass);
                 default -> false;
             };
         }

@@ -85,6 +85,31 @@ class OpenTelemetryJFoundryObservabilityTest {
                 .doesNotContain("database password=secret", "event-secret", "orders.secret");
     }
 
+    @Test
+    void propagatesW3cTraceParentAcrossAsyncWorkflowTaskBoundary() {
+        InMemorySpanExporter spanExporter = InMemorySpanExporter.create();
+        InMemoryMetricReader metricReader = InMemoryMetricReader.create();
+        OpenTelemetry telemetry = telemetry(spanExporter, metricReader);
+        OpenTelemetryJFoundryObservability observations = new OpenTelemetryJFoundryObservability(telemetry);
+        var workflowObservation = observations.workflowObservation();
+
+        String capturedTraceParent = workflowObservation.observeOperation(
+                "jfoundry.workflow.submit", "ci.env.create",
+                () -> workflowObservation.currentTraceParent().orElseThrow());
+
+        // Simulate background worker thread with empty current context
+        workflowObservation.observeTask("ci.env.create", "secret-task-id", "CI_ENV_MKS_INSTALL",
+                capturedTraceParent, () -> "ok");
+
+        var spans = spanExporter.getFinishedSpanItems();
+        assertThat(spans).hasSize(2);
+        assertThat(spans.get(0).getName()).isEqualTo("jfoundry.workflow.submit");
+        assertThat(spans.get(1).getName()).isEqualTo("jfoundry.workflow.task.execute");
+        assertThat(spans.get(1).getTraceId()).isEqualTo(spans.get(0).getTraceId());
+        assertThat(spans.get(1).getParentSpanId()).isEqualTo(spans.get(0).getSpanId());
+        assertThat(spans.toString()).doesNotContain("secret-task-id");
+    }
+
     private static OpenTelemetry telemetry(InMemorySpanExporter spanExporter, InMemoryMetricReader metricReader) {
         SdkTracerProvider tracerProvider = SdkTracerProvider.builder()
                 .addSpanProcessor(SimpleSpanProcessor.create(spanExporter))

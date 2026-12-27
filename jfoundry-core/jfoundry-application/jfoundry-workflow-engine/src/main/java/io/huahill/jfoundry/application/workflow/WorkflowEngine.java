@@ -24,6 +24,9 @@ import static io.huahill.jfoundry.domain.workflow.WorkflowStatus.*;
 
 /// Embedded command facade. Dispatch and reconciliation are driven by the runtime.
 public final class WorkflowEngine {
+    /// Reserved context key used to propagate W3C traceparent across asynchronous persistence boundaries.
+    public static final ContextKey<String> TRACEPARENT_KEY = ContextKey.stringKey("_jfoundry.traceparent");
+
     private static final TransactionOptions SHORT = TransactionOptions.builder().propagation(REQUIRES_NEW).build();
     private static final TransactionOptions OUTSIDE = TransactionOptions.builder().propagation(NOT_SUPPORTED).build();
     private final WorkflowStore store;
@@ -32,19 +35,26 @@ public final class WorkflowEngine {
     private final Clock clock;
     private final Duration lease;
     private final Consumer<List<? extends DomainEvent>> publish;
+    private final WorkflowObservation observation;
 
     public WorkflowEngine(WorkflowStore store, TransactionRunner transactions, Handlers handlers,
                           Clock clock, Duration lease) {
-        this(store, transactions, handlers, clock, lease, events -> {});
+        this(store, transactions, handlers, clock, lease, events -> {}, WorkflowObservation.NOOP);
     }
 
     public WorkflowEngine(WorkflowStore store, TransactionRunner transactions, Handlers handlers,
                           Clock clock, Duration lease, WorkflowEvents events) {
-        this(store, transactions, handlers, clock, lease, events::publish);
+        this(store, transactions, handlers, clock, lease, events::publish, WorkflowObservation.NOOP);
+    }
+
+    public WorkflowEngine(WorkflowStore store, TransactionRunner transactions, Handlers handlers,
+                          Clock clock, Duration lease, WorkflowEvents events, WorkflowObservation observation) {
+        this(store, transactions, handlers, clock, lease, events::publish, observation);
     }
 
     private WorkflowEngine(WorkflowStore store, TransactionRunner transactions, Handlers handlers,
-                           Clock clock, Duration lease, Consumer<List<? extends DomainEvent>> publish) {
+                           Clock clock, Duration lease, Consumer<List<? extends DomainEvent>> publish,
+                           WorkflowObservation observation) {
         this.store = Objects.requireNonNull(store);
         this.transactions = Objects.requireNonNull(transactions);
         this.handlers = Objects.requireNonNull(handlers);
@@ -52,6 +62,7 @@ public final class WorkflowEngine {
         if (!lease.isPositive()) throw new IllegalArgumentException("Non-positive lease");
         this.lease = lease;
         this.publish = publish;
+        this.observation = Objects.requireNonNull(observation);
     }
 
     public String submit(WorkflowDefinition definition) {
@@ -60,12 +71,22 @@ public final class WorkflowEngine {
 
     public String submit(WorkflowDefinition definition, WorkflowContext initial) {
         handlers.validate(definition);
-        return transactions.call(() -> {
-            var workflow = Workflow.submit(UUID.randomUUID().toString(), definition, initial);
-            var snapshot = WorkflowRevision.create(workflow, clock.instant());
-            store.insert(snapshot);
-            publish.accept(snapshot.events());
-            return workflow.id();
+        return observation.observeOperation("jfoundry.workflow.submit", definition.code(), () -> {
+            var enriched = initial;
+            if (!enriched.encoded().containsKey(TRACEPARENT_KEY.name())) {
+                var traceParent = observation.currentTraceParent().map(String::strip).filter(s -> !s.isEmpty());
+                if (traceParent.isPresent()) {
+                    enriched = enriched.with(TRACEPARENT_KEY, traceParent.get());
+                }
+            }
+            var initialContext = enriched;
+            return transactions.call(() -> {
+                var workflow = Workflow.submit(UUID.randomUUID().toString(), definition, initialContext);
+                var snapshot = WorkflowRevision.create(workflow, clock.instant());
+                store.insert(snapshot);
+                publish.accept(snapshot.events());
+                return workflow.id();
+            });
         });
     }
 
@@ -235,7 +256,7 @@ public final class WorkflowEngine {
             revision.tasks.put(key, claimed);
             revision.advance(WorkflowContext.empty(), now);
             save(revision);
-            return new Dispatch(true, Optional.of(new Claim(id, path.get(path.size() - 2).key(),
+            return new Dispatch(true, Optional.of(new Claim(id, definition.code(), path.get(path.size() - 2).key(),
                     claimed, workflow.context(), workflow.round())));
         }
         return Dispatch.idle();
@@ -244,7 +265,7 @@ public final class WorkflowEngine {
     @FunctionalInterface
     interface Heartbeats { Runnable start(Claim claim); }
 
-    record Claim(String workflowId, String stageId, Task task, WorkflowContext context, int round) {
+    record Claim(String workflowId, String workflowCode, String stageId, Task task, WorkflowContext context, int round) {
         String key() { return task.step().key(); }
         String attempt() { return task.latest().id(); }
         String worker() { return task.latest().worker(); }
@@ -252,14 +273,17 @@ public final class WorkflowEngine {
 
     private void execute(Claim claim) {
         var context = new Execution(claim);
-        var handler = handlers.find(claim.task.step().handler()).orElseThrow();
+        var handlerCode = claim.task.step().handler();
+        var handler = handlers.find(handlerCode).orElseThrow();
+        var parentTraceParent = claim.context.encoded().getOrDefault(TRACEPARENT_KEY.name(), "");
         if (claim.task.step().policy().transactionMode() == LOCAL) {
             try {
                 transactions.run(SHORT, () -> {
                     context.requireCurrent();
                     TaskResult result;
                     try {
-                        result = Objects.requireNonNull(handler.execute(context));
+                        result = observation.observeTask(claim.workflowCode, claim.key(), handlerCode,
+                                parentTraceParent, () -> Objects.requireNonNull(handler.execute(context)));
                     } catch (RuntimeException error) {
                         throw new BusinessFailure(TaskResult.failure("LOCAL_HANDLER_FAILED"), error);
                     }
@@ -283,7 +307,8 @@ public final class WorkflowEngine {
         var result = transactions.call(OUTSIDE, () -> {
             context.requireCurrent();
             try {
-                return Objects.requireNonNull(handler.execute(context));
+                return observation.observeTask(claim.workflowCode, claim.key(), handlerCode,
+                        parentTraceParent, () -> Objects.requireNonNull(handler.execute(context)));
             } catch (RuntimeException failure) {
                 return new TaskResult.Failure("EXECUTION_UNCONFIRMED", true, OutcomeCertainty.UNKNOWN);
             }
