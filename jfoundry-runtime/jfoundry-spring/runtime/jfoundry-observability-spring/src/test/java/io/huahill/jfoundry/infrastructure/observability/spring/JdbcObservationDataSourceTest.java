@@ -111,6 +111,18 @@ class JdbcObservationDataSourceTest {
     }
 
     @Test
+    void summarizesSqlWithRepeatedCommentsInLinearTime() {
+        String repeatedComments = "/* a */".repeat(100) + "\n-- line comment\n  select * from workflow_event";
+        JdbcObservationDataSource.SqlSummary summary = JdbcObservationDataSource.summarize(repeatedComments, false);
+        assertThat(summary.operation()).isEqualTo("SELECT");
+        assertThat(summary.table()).isEqualTo("workflow_event");
+        assertThat(summary.contextualName()).isEqualTo("JDBC SELECT workflow_event");
+
+        JdbcObservationDataSource.SqlSummary unclosed = JdbcObservationDataSource.summarize("/* " + "*//*".repeat(50), false);
+        assertThat(unclosed.operation()).isEqualTo("SQL");
+    }
+
+    @Test
     void supportsUnwrapToUnderlyingDataSource() throws Exception {
         StubDataSource raw = new StubDataSource("MySQL");
         JdbcObservationDataSource observed = new JdbcObservationDataSource(raw, ObservationRegistry.NOOP);

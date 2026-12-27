@@ -46,7 +46,6 @@ public final class JdbcObservationDataSource implements DataSource {
     private static final String ERROR = "error";
     private static final int MAX_TABLE_LENGTH = 64;
 
-    private static final Pattern FIRST_WORD = Pattern.compile("^\\s*(?:/\\*.*?\\*/\\s*)*([A-Za-z]+)", Pattern.DOTALL);
     private static final Pattern TABLE_PATTERN = Pattern.compile(
             "(?i)\\b(?:from|into|update|join)\\s+[`\"]?([A-Za-z0-9_.$]+)[`\"]?");
 
@@ -186,8 +185,7 @@ public final class JdbcObservationDataSource implements DataSource {
             String op = batch ? "BATCH" : "SQL";
             return new SqlSummary(op, "unknown", "JDBC " + op);
         }
-        Matcher verbMatcher = FIRST_WORD.matcher(sql);
-        String verb = verbMatcher.find() ? verbMatcher.group(1).toUpperCase(Locale.ROOT) : "SQL";
+        String verb = extractLeadingVerb(sql);
         Matcher tableMatcher = TABLE_PATTERN.matcher(sql);
         String table = "unknown";
         if (tableMatcher.find()) {
@@ -199,6 +197,40 @@ public final class JdbcObservationDataSource implements DataSource {
         String op = batch ? "BATCH_" + verb : verb;
         String name = batch ? ("JDBC BATCH " + verb + " " + table) : ("JDBC " + verb + " " + table);
         return new SqlSummary(op, table, name);
+    }
+
+    private static String extractLeadingVerb(String sql) {
+        int length = sql.length();
+        int i = 0;
+        while (i < length) {
+            char c = sql.charAt(i);
+            if (Character.isWhitespace(c)) {
+                i++;
+            } else if (c == '/' && i + 1 < length && sql.charAt(i + 1) == '*') {
+                int end = sql.indexOf("*/", i + 2);
+                if (end < 0) {
+                    return "SQL";
+                }
+                i = end + 2;
+            } else if (c == '-' && i + 1 < length && sql.charAt(i + 1) == '-') {
+                int end = sql.indexOf('\n', i + 2);
+                if (end < 0) {
+                    return "SQL";
+                }
+                i = end + 1;
+            } else {
+                break;
+            }
+        }
+        int start = i;
+        while (i < length && isAsciiLetter(sql.charAt(i))) {
+            i++;
+        }
+        return i > start ? sql.substring(start, i).toUpperCase(Locale.ROOT) : "SQL";
+    }
+
+    private static boolean isAsciiLetter(char c) {
+        return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
     }
 
     record SqlSummary(String operation, String table, String contextualName) {}
