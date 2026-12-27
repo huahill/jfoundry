@@ -8,10 +8,52 @@ import io.huahill.jfoundry.domain.workflow.WorkflowDefinition.Step;
 import org.jspecify.annotations.Nullable;
 
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.ConcurrentModificationException;
+import java.util.HashMap;
+import java.util.List;
 import java.util.UUID;
 
 record WorkflowWriter(Statements sql) {
+    private static final String INSERT_STAGE = """
+            INSERT INTO #workflow_stage (id,workflow_id,parent_stage_id,stage_key,order_num,
+                execution_mode,failure_policy,condition_code,stage_status,row_version)
+            VALUES (?,?,?,?,?,?,?,?,?,?)
+            """;
+
+    private static final String INSERT_TASK = """
+            INSERT INTO #workflow_task (id,stage_id,task_key,order_num,handler_code,condition_code,
+                payload_json,checkpoint_json,task_status,transaction_mode,replay_policy,max_attempts,
+                backoff_duration,exponential,execution_timeout,attempt_count,lease_until,timeout_at,
+                external_system,external_task_ref,cancellation_reason)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+            """;
+
+    private static final String INSERT_ATTEMPT = """
+            INSERT INTO #workflow_task_attempt (id,task_id,attempt_no,worker_id,started_at,finished_at,
+                outcome,certainty,error_message) VALUES (?,?,?,?,?,?,?,?,?)
+            """;
+
+    private static final String UPDATE_STAGE = """
+            UPDATE #workflow_stage SET stage_status=?,row_version=?
+            WHERE workflow_id=? AND stage_key=? AND row_version<?
+            """;
+
+    private static final String UPDATE_TASK = """
+            UPDATE #workflow_task SET task_status=?,attempt_count=?,checkpoint_json=?,lease_until=?,
+                timeout_at=?,external_system=?,external_task_ref=?,cancellation_reason=? WHERE id=?
+            """;
+
+    private static final String UPDATE_ATTEMPT = """
+            UPDATE #workflow_task_attempt SET finished_at=?,outcome=?,certainty=?,error_message=?
+            WHERE id=? AND task_id=? AND outcome IN ('RUNNING','WAITING_ASYNC')
+            """;
+
+    private static final String INSERT_EVENT = """
+            INSERT INTO #workflow_event (id,workflow_id,event_no,event_type,occurred_at,round_no)
+            VALUES (?,?,?,?,?,?)
+            """;
+
     void insert(WorkflowSnapshot snapshot) throws SQLException {
         var flow = snapshot.workflow();
         var definition = flow.definition();
@@ -21,46 +63,50 @@ record WorkflowWriter(Statements sql) {
                 VALUES (?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
                 """, flow.id(), definition.code(), flow.status(), definition.maxParallelism(), snapshot.version(),
                 flow.round(), WorkflowJson.encode(flow.context().encoded()), WorkflowJson.encode(snapshot.conditions()));
-        insertGroup(snapshot, definition.root(), null, 1);
-        appendEvents(snapshot);
+        var stageRows = new ArrayList<@Nullable Object[]>();
+        var taskRows = new ArrayList<@Nullable Object[]>();
+        var attemptRows = new ArrayList<@Nullable Object[]>();
+        collectGroup(snapshot, definition.root(), null, 1, stageRows, taskRows, attemptRows);
+        sql.writeBatch(INSERT_STAGE, stageRows);
+        sql.writeBatch(INSERT_TASK, taskRows);
+        sql.writeBatch(INSERT_ATTEMPT, attemptRows);
+        insertEvents(flow.id(), snapshot.events(), 0L);
     }
 
-    private void insertGroup(WorkflowSnapshot snapshot, Group group, @Nullable String parent, int order)
-            throws SQLException {
+    private void collectGroup(WorkflowSnapshot snapshot, Group group, @Nullable String parent, int order,
+                              List<@Nullable Object[]> stageRows, List<@Nullable Object[]> taskRows,
+                              List<@Nullable Object[]> attemptRows) {
         var flow = snapshot.workflow();
         var stage = flow.stages().get(group.key());
         String id = UUID.randomUUID().toString();
-        sql.write("""
-                INSERT INTO #workflow_stage (id,workflow_id,parent_stage_id,stage_key,order_num,
-                    execution_mode,failure_policy,condition_code,stage_status,row_version)
-                VALUES (?,?,?,?,?,?,?,?,?,?)
-                """, id, flow.id(), parent, group.key(), order, group.mode(), group.policy(), group.condition(),
-                stage.status(), stage.version());
+        stageRows.add(new @Nullable Object[] {
+                id, flow.id(), parent, group.key(), order, group.mode(), group.policy(), group.condition(),
+                stage.status(), stage.version()
+        });
         int index = 0;
         for (var child : group.children()) {
             index++;
             switch (child) {
-                case Group nested -> insertGroup(snapshot, nested, id, index);
-                case Step step -> insertTask(snapshot.tasks().get(step.key()), id, index);
+                case Group nested -> collectGroup(snapshot, nested, id, index, stageRows, taskRows, attemptRows);
+                case Step step -> collectTask(snapshot.tasks().get(step.key()), id, index, taskRows, attemptRows);
             }
         }
     }
 
-    private void insertTask(Task task, String stage, int order) throws SQLException {
+    private void collectTask(Task task, String stage, int order, List<@Nullable Object[]> taskRows,
+                             List<@Nullable Object[]> attemptRows) {
         var step = task.step();
         var policy = step.policy();
-        sql.write("""
-                INSERT INTO #workflow_task (id,stage_id,task_key,order_num,handler_code,condition_code,
-                    payload_json,checkpoint_json,task_status,transaction_mode,replay_policy,max_attempts,
-                    backoff_duration,exponential,execution_timeout,attempt_count,lease_until,timeout_at,
-                    external_system,external_task_ref,cancellation_reason)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-                """, task.id(), stage, step.key(), order, step.handler(), step.condition(), step.input(),
+        taskRows.add(new @Nullable Object[] {
+                task.id(), stage, step.key(), order, step.handler(), step.condition(), step.input(),
                 task.checkpoint(), task.status(), policy.transactionMode(), policy.replay(), policy.maxAttempts(),
                 policy.backoff().toString(), policy.exponential(), policy.executionTimeout().toString(),
                 task.attemptsInRound(), task.leaseUntil(), task.deadline(), task.system(), task.reference(),
-                task.cancellation().orElse(null));
-        for (int i = 0; i < task.attempts().size(); i++) insertAttempt(task.id(), i + 1, task.attempts().get(i));
+                task.cancellation().orElse(null)
+        });
+        for (int i = 0; i < task.attempts().size(); i++) {
+            attemptRows.add(attemptInsertRow(task.id(), i + 1, task.attempts().get(i)));
+        }
     }
 
     void update(WorkflowSnapshot snapshot) throws SQLException {
@@ -71,55 +117,91 @@ record WorkflowWriter(Statements sql) {
                 """, flow.status(), snapshot.version(), flow.round(), WorkflowJson.encode(flow.context().encoded()),
                 WorkflowJson.encode(snapshot.conditions()), flow.id(), snapshot.version() - 1);
         if (changed != 1) throw new ConcurrentModificationException(flow.id());
+
+        var stageRows = new ArrayList<@Nullable Object[]>(flow.stages().size());
         for (var stage : flow.stages().values()) {
-            sql.write("""
-                    UPDATE #workflow_stage SET stage_status=?,row_version=?
-                    WHERE workflow_id=? AND stage_key=? AND row_version<?
-                    """, stage.status(), stage.version(), flow.id(), stage.id(), stage.version());
+            stageRows.add(new @Nullable Object[] {
+                    stage.status(), stage.version(), flow.id(), stage.id(), stage.version()
+            });
         }
-        for (var task : snapshot.tasks().values()) updateTask(task);
+        sql.writeBatch(UPDATE_STAGE, stageRows);
+
+        var taskRows = new ArrayList<@Nullable Object[]>(snapshot.tasks().size());
+        var tasksWithAttempts = new ArrayList<Task>();
+        for (var task : snapshot.tasks().values()) {
+            taskRows.add(new @Nullable Object[] {
+                    task.status(), task.attemptsInRound(), task.checkpoint(), task.leaseUntil(),
+                    task.deadline(), task.system(), task.reference(), task.cancellation().orElse(null), task.id()
+            });
+            if (!task.attempts().isEmpty()) tasksWithAttempts.add(task);
+        }
+        sql.writeBatch(UPDATE_TASK, taskRows);
+
+        syncAttempts(flow.id(), tasksWithAttempts);
         appendEvents(snapshot);
     }
 
-    private void updateTask(Task task) throws SQLException {
-        sql.write("""
-                UPDATE #workflow_task SET task_status=?,attempt_count=?,checkpoint_json=?,lease_until=?,
-                    timeout_at=?,external_system=?,external_task_ref=?,cancellation_reason=? WHERE id=?
-                """, task.status(), task.attemptsInRound(), task.checkpoint(), task.leaseUntil(), task.deadline(),
-                task.system(), task.reference(), task.cancellation().orElse(null), task.id());
-        if (task.attempts().isEmpty()) return;
-        var last = task.latest();
-        var existing = sql.query("SELECT outcome FROM #workflow_task_attempt WHERE id=? AND task_id=?",
-                row -> row.getString(1), last.id(), task.id());
-        if (existing.isEmpty()) {
-            insertAttempt(task.id(), task.attempts().size(), last);
-        } else if (!existing.getFirst().equals(last.outcome().name())) {
-            int changed = sql.write("""
-                    UPDATE #workflow_task_attempt SET finished_at=?,outcome=?,certainty=?,error_message=?
-                    WHERE id=? AND task_id=? AND outcome IN ('RUNNING','WAITING_ASYNC')
-                    """, last.finished(), last.outcome(), last.certainty(), last.detail(), last.id(), task.id());
-            if (changed != 1) throw new ConcurrentModificationException(last.id());
+    private void syncAttempts(String workflowId, List<Task> tasksWithAttempts) throws SQLException {
+        if (tasksWithAttempts.isEmpty()) return;
+        var existingOutcomes = new HashMap<String, String>();
+        sql.query("""
+                SELECT a.task_id, a.id, a.outcome
+                FROM #workflow_task_attempt a
+                JOIN #workflow_task t ON t.id = a.task_id
+                JOIN #workflow_stage s ON s.id = t.stage_id
+                WHERE s.workflow_id = ?
+                """, row -> existingOutcomes.put(
+                        attemptKey(row.getString(1), row.getString(2)), row.getString(3)), workflowId);
+
+        var insertRows = new ArrayList<@Nullable Object[]>();
+        var updateRows = new ArrayList<@Nullable Object[]>();
+        var updatedAttemptIds = new ArrayList<String>();
+        for (var task : tasksWithAttempts) {
+            var last = task.latest();
+            var existing = existingOutcomes.get(attemptKey(task.id(), last.id()));
+            if (existing == null) {
+                insertRows.add(attemptInsertRow(task.id(), task.attempts().size(), last));
+            } else if (!existing.equals(last.outcome().name())) {
+                updateRows.add(new @Nullable Object[] {
+                        last.finished(), last.outcome(), last.certainty(), last.detail(), last.id(), task.id()
+                });
+                updatedAttemptIds.add(last.id());
+            }
+        }
+        sql.writeBatch(INSERT_ATTEMPT, insertRows);
+        int[] counts = sql.writeBatch(UPDATE_ATTEMPT, updateRows);
+        for (int i = 0; i < counts.length; i++) {
+            if (counts[i] == 0) throw new ConcurrentModificationException(updatedAttemptIds.get(i));
         }
     }
 
-    private void insertAttempt(String taskId, int order, TaskAttempt attempt) throws SQLException {
-        sql.write("""
-                INSERT INTO #workflow_task_attempt (id,task_id,attempt_no,worker_id,started_at,finished_at,
-                    outcome,certainty,error_message) VALUES (?,?,?,?,?,?,?,?,?)
-                """, attempt.id(), taskId, order, attempt.worker(), attempt.started(), attempt.finished(),
-                attempt.outcome(), attempt.certainty(), attempt.detail());
+    private static String attemptKey(String taskId, String attemptId) {
+        return taskId + "\0" + attemptId;
+    }
+
+    private static @Nullable Object[] attemptInsertRow(String taskId, int order, TaskAttempt attempt) {
+        return new @Nullable Object[] {
+                attempt.id(), taskId, order, attempt.worker(), attempt.started(), attempt.finished(),
+                attempt.outcome(), attempt.certainty(), attempt.detail()
+        };
     }
 
     private void appendEvents(WorkflowSnapshot snapshot) throws SQLException {
         var id = snapshot.workflow().id();
         var current = sql.query("SELECT MAX(event_no) FROM #workflow_event WHERE workflow_id=?",
                 row -> row.getLong(1), id).getFirst();
-        for (var event : snapshot.events()) {
-            if (event.number() <= current) continue;
-            sql.write("""
-                    INSERT INTO #workflow_event (id,workflow_id,event_no,event_type,occurred_at,round_no)
-                    VALUES (?,?,?,?,?,?)
-                    """, UUID.randomUUID().toString(), id, event.number(), event.kind(), event.occurredAt(), event.round());
+        insertEvents(id, snapshot.events(), current);
+    }
+
+    private void insertEvents(String id, List<io.huahill.jfoundry.application.workflow.WorkflowEvent> events,
+                              long afterEventNo) throws SQLException {
+        var rows = new ArrayList<@Nullable Object[]>();
+        for (var event : events) {
+            if (event.number() <= afterEventNo) continue;
+            rows.add(new @Nullable Object[] {
+                    UUID.randomUUID().toString(), id, event.number(), event.kind(), event.occurredAt(), event.round()
+            });
         }
+        sql.writeBatch(INSERT_EVENT, rows);
     }
 }
