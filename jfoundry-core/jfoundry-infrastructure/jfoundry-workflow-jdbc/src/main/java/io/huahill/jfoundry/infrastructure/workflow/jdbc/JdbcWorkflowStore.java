@@ -1,5 +1,6 @@
 package io.huahill.jfoundry.infrastructure.workflow.jdbc;
 
+import io.huahill.jfoundry.application.workflow.TransientWorkflowStoreException;
 import io.huahill.jfoundry.application.workflow.WorkflowSnapshot;
 import io.huahill.jfoundry.application.workflow.WorkflowStore;
 import io.huahill.jfoundry.domain.workflow.WorkflowStatus;
@@ -28,10 +29,36 @@ public class JdbcWorkflowStore implements WorkflowStore {
     private interface Operation<T> { T apply(Statements sql) throws SQLException; }
 
     private <T> T execute(boolean write, Operation<T> action) {
-        return access.execute(jdbc -> {
-            if (write) jdbc.requireTransaction();
-            return action.apply(new Statements(jdbc, prefix));
-        });
+        try {
+            return access.execute(jdbc -> {
+                if (write) jdbc.requireTransaction();
+                return action.apply(new Statements(jdbc, prefix));
+            });
+        } catch (RuntimeException failure) {
+            if (isTransientContention(failure)) {
+                throw new TransientWorkflowStoreException("Transient workflow store contention", failure);
+            }
+            throw failure;
+        }
+    }
+
+    static boolean isTransientContention(Throwable failure) {
+        Throwable cursor = failure;
+        while (cursor != null) {
+            if (cursor instanceof SQLException sql) {
+                SQLException next = sql;
+                while (next != null) {
+                    String state = next.getSQLState();
+                    int code = next.getErrorCode();
+                    if ("40001".equals(state) || "40P01".equals(state) || code == 1213 || code == 1205) {
+                        return true;
+                    }
+                    next = next.getNextException();
+                }
+            }
+            cursor = cursor.getCause();
+        }
+        return false;
     }
 
     @Override
