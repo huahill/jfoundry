@@ -27,8 +27,10 @@ For older versions, see [GitHub Releases](https://github.com/huahill/jfoundry/re
 ### Fixed
 
 - Workflow submissions generate monotonic RFC 9562 UUIDv7 identifiers and
-  `WorkflowRuntime` advances a round-robin scan cursor across ticks, eliminating
-  lexicographical ID starvation under backlogged worker capacity.
+  `WorkflowRuntime` dispatches oldest claimable workflows first in FIFO order
+  (paging past currently claimed workflows within the tick), eliminating
+  lexicographical starvation without interleaving multi-step workflows into
+  lock-step latency inflation.
 - `BaseDomainEvent`, Outbox fallback event IDs, Inbox records, Idempotency
   records, and Workflow tables generate time-ordered UUIDv7 primary keys via
   `UuidV7` to improve database B-tree insert locality while keeping random
