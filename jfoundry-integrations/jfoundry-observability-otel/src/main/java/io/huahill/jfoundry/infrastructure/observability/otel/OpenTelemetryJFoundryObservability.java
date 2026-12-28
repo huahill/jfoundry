@@ -132,9 +132,20 @@ public final class OpenTelemetryJFoundryObservability {
             }
 
             @Override
+            public Optional<WorkflowSnapshot> tryLock(String id) {
+                return observeUnchecked(WORKFLOW_STORE_LOCK, ignored -> SUCCESS, () -> delegate.tryLock(id));
+            }
+
+            @Override
             public List<String> candidates(Instant now, String after, int limit) {
                 return observeUnchecked(WORKFLOW_STORE_CANDIDATES, ignored -> SUCCESS,
                         () -> delegate.candidates(now, after, limit));
+            }
+
+            @Override
+            public List<String> expiredCandidates(Instant now, String after, int limit) {
+                return observeUnchecked(WORKFLOW_STORE_CANDIDATES, ignored -> SUCCESS,
+                        () -> delegate.expiredCandidates(now, after, limit));
             }
 
             @Override
@@ -149,6 +160,14 @@ public final class OpenTelemetryJFoundryObservability {
             public void update(WorkflowSnapshot snapshot) {
                 observeUnchecked(WORKFLOW_STORE_UPDATE, ignored -> SUCCESS, () -> {
                     delegate.update(snapshot);
+                    return null;
+                });
+            }
+
+            @Override
+            public void update(WorkflowSnapshot previous, WorkflowSnapshot next) {
+                observeUnchecked(WORKFLOW_STORE_UPDATE, ignored -> SUCCESS, () -> {
+                    delegate.update(previous, next);
                     return null;
                 });
             }

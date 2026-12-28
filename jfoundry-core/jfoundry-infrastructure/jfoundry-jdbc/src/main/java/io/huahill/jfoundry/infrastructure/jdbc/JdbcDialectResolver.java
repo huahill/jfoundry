@@ -71,8 +71,26 @@ public final class JdbcDialectResolver {
         }
 
         @Override
+        public JdbcQuery limitForUpdateSkipLocked(JdbcQuery query, int rows) {
+            var limited = limit(query, rows);
+            if ("mysql".equals(id) || "postgresql".equals(id)) {
+                return new JdbcQuery(limited.sql() + " FOR UPDATE SKIP LOCKED", limited.parameters());
+            }
+            return limited;
+        }
+
+        @Override
         public String selectForUpdate(String columns, String table, String predicate) {
             return "SELECT " + columns + " FROM " + table + " WHERE " + predicate + " FOR UPDATE";
+        }
+
+        @Override
+        public String selectForUpdateSkipLocked(String columns, String table, String predicate) {
+            String base = selectForUpdate(columns, table, predicate);
+            if ("mysql".equals(id) || "postgresql".equals(id)) {
+                return base + " SKIP LOCKED";
+            }
+            return base;
         }
     }
 }

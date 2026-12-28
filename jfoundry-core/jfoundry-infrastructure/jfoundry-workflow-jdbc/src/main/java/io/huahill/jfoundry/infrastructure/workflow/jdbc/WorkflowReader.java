@@ -13,6 +13,8 @@ import static io.huahill.jfoundry.domain.workflow.WorkflowDefinition.*;
 import static io.huahill.jfoundry.infrastructure.workflow.jdbc.Statements.*;
 
 final class WorkflowReader {
+    enum LockMode { NONE, FOR_UPDATE, SKIP_LOCKED }
+
     private final Statements sql;
 
     WorkflowReader(Statements sql) { this.sql = sql; }
@@ -37,10 +39,13 @@ final class WorkflowReader {
         }
     }
 
-    Optional<WorkflowSnapshot> read(String id, boolean lock) throws SQLException {
-        String select = lock
-                ? sql.jdbc().dialect().selectForUpdate("*", sql.prefix() + "workflow", "id = ?")
-                : "SELECT * FROM " + sql.prefix() + "workflow WHERE id = ?";
+    Optional<WorkflowSnapshot> read(String id, LockMode lockMode) throws SQLException {
+        String select = switch (lockMode) {
+            case NONE -> "SELECT * FROM " + sql.prefix() + "workflow WHERE id = ?";
+            case FOR_UPDATE -> sql.jdbc().dialect().selectForUpdate("*", sql.prefix() + "workflow", "id = ?");
+            case SKIP_LOCKED -> sql.jdbc().dialect().selectForUpdateSkipLocked("*", sql.prefix() + "workflow", "id = ?");
+        };
+        boolean locked = lockMode != LockMode.NONE;
         var headers = sql.jdbc().query(select, this::header, id);
         if (headers.isEmpty()) return Optional.empty();
         var h = headers.getFirst();
@@ -90,8 +95,10 @@ final class WorkflowReader {
                         row.getInt("round_no")), id);
         var definition = new WorkflowDefinition(h.code, root.tree(groups, leaves), h.capacity);
         var workflow = new Workflow(id, definition, h.status, stages, h.context, h.round);
-        var versions = sql.query("SELECT row_version FROM #workflow WHERE id = ?", row -> row.getLong(1), id);
-        if (versions.isEmpty() || versions.getFirst() != h.version) throw new ConcurrentModificationException(id);
+        if (!locked) {
+            var versions = sql.query("SELECT row_version FROM #workflow WHERE id = ?", row -> row.getLong(1), id);
+            if (versions.isEmpty() || versions.getFirst() != h.version) throw new ConcurrentModificationException(id);
+        }
         return Optional.of(new WorkflowSnapshot(workflow, h.version, tasks, h.conditions, events));
     }
 

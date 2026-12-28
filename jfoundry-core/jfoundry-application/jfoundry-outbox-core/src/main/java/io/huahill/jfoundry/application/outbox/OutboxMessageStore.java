@@ -100,4 +100,12 @@ public interface OutboxMessageStore {
     /// @param batchSize maximum number of records deleted per batch
     /// @return accumulated number of deleted records, or 0 when no records match
     int deleteByStatusAndOccurredAtBefore(OutboxMessageStatus status, Instant cutoff, int batchSize);
+
+    /// Deletes at most {@code batchSize} terminal records by status and occurrence time in a single batch.
+    /// <p>
+    /// Returning fewer than {@code batchSize} records indicates no matching records remain.
+    /// Stores that do not override this method fall back to {@link #deleteByStatusAndOccurredAtBefore}.
+    default int deleteBatchByStatusAndOccurredAtBefore(OutboxMessageStatus status, Instant cutoff, int batchSize) {
+        return deleteByStatusAndOccurredAtBefore(status, cutoff, batchSize);
+    }
 }

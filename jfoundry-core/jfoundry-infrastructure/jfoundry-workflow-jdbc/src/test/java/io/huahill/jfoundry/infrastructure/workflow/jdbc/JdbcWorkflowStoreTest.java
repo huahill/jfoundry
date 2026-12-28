@@ -99,11 +99,92 @@ class JdbcWorkflowStoreTest {
             var updated = new WorkflowSnapshot(active, 1, tasks, Map.of(), List.of(created, started));
 
             statements.set(0);
-            store.update(updated);
+            store.update(snapshot, updated);
             raw.commit();
-            assertTrue(statements.get() <= 7,
-                    "Expected batched update (<= 7 prepared statements for 5 stages + 6 tasks), got " + statements.get());
+            assertTrue(statements.get() <= 5,
+                    "Expected diff-based batched update (<= 5 prepared statements), got " + statements.get());
             assertEquals(updated, store.find("wf-batch").orElseThrow());
+        }
+    }
+
+    @Test
+    void separatesDispatchableCandidatesFromExpiredActiveWorkflows() throws Exception {
+        for (var dialect : List.of("mysql", "postgresql")) {
+            try (var connection = DriverManager.getConnection("jdbc:h2:mem:" + UUID.randomUUID()
+                    + ";MODE=" + dialect)) {
+                install(connection, dialect);
+                connection.setAutoCommit(false);
+                var store = store(connection);
+                var now = Instant.parse("2026-01-01T00:00:00Z");
+
+                // 1. Sequential workflow with 2 steps: while step 1 is RUNNING or WAITING_ASYNC,
+                // step 2 is WAITING but not claimable, so candidates() must exclude it.
+                var seqDef = new WorkflowDefinition("seq",
+                        sequence("root", task("t1", "h1"), task("t2", "h2")), 1);
+                var seqFlow = Workflow.submit("wf-seq", seqDef);
+                var seqTasks = new LinkedHashMap<String, Task>();
+                for (var step : seqDef.tasks()) seqTasks.put(step.key(), Task.create("seq-" + step.key(), step));
+                var seqCreated = new WorkflowEvent("wf-seq", 1, WorkflowEvent.Kind.CREATED, now, 1);
+                var seqSnap = new WorkflowSnapshot(seqFlow, 0, seqTasks, Map.of(), List.of(seqCreated));
+                store.insert(seqSnap);
+                connection.commit();
+
+                assertEquals(List.of("wf-seq"), store.candidates(now, "", 10));
+                assertTrue(store.expiredCandidates(now, "", 10).isEmpty());
+
+                // Claim step 1 with 10s lease -> running, not expired yet
+                var runningT1 = seqTasks.get("t1").claim("a1", "w1", now, java.time.Duration.ofSeconds(10));
+                var seqTasksRun = new LinkedHashMap<>(seqTasks);
+                seqTasksRun.put("t1", runningT1);
+                var seqStatusesRun = Map.of("t1", runningT1.status(), "t2", TaskStatus.WAITING);
+                var seqRunSnap = new WorkflowSnapshot(seqFlow.begin().advance(seqStatusesRun, WorkflowContext.empty()),
+                        1, seqTasksRun, Map.of(), List.of(seqCreated));
+                store.update(seqSnap, seqRunSnap);
+                connection.commit();
+
+                assertTrue(store.candidates(now.plusSeconds(5), "", 10).isEmpty(),
+                        "Busy sequential workflow must not be returned by candidates()");
+                assertTrue(store.expiredCandidates(now.plusSeconds(5), "", 10).isEmpty());
+                assertEquals(List.of("wf-seq"), store.expiredCandidates(now.plusSeconds(11), "", 10),
+                        "Expired lease must be returned by expiredCandidates()");
+
+                // Move step 1 to WAITING_ASYNC with 30s timeout -> still not claimable until signaled
+                var waitingT1 = runningT1.await("a1", "w1", now.plusSeconds(1), "mks", "job-1",
+                        java.time.Duration.ofSeconds(30));
+                var seqTasksWait = new LinkedHashMap<>(seqTasksRun);
+                seqTasksWait.put("t1", waitingT1);
+                var seqStatusesWait = Map.of("t1", waitingT1.status(), "t2", TaskStatus.WAITING);
+                var seqWaitSnap = new WorkflowSnapshot(seqRunSnap.workflow().advance(seqStatusesWait, WorkflowContext.empty()),
+                        2, seqTasksWait, Map.of(), List.of(seqCreated));
+                store.update(seqRunSnap, seqWaitSnap);
+                connection.commit();
+
+                assertTrue(store.candidates(now.plusSeconds(10), "", 10).isEmpty(),
+                        "Sequential workflow waiting on async callback must not be returned by candidates()");
+                assertTrue(store.expiredCandidates(now.plusSeconds(10), "", 10).isEmpty());
+                assertEquals(List.of("wf-seq"), store.expiredCandidates(now.plusSeconds(35), "", 10));
+
+                // 2. Parallel workflow with max_parallelism=2 and 1 RUNNING + 1 WAITING must still be claimable
+                var parDef = new WorkflowDefinition("par",
+                        parallel("root", task("p1", "h1"), task("p2", "h2")), 2);
+                var parFlow = Workflow.submit("wf-par", parDef);
+                var parTasks = new LinkedHashMap<String, Task>();
+                for (var step : parDef.tasks()) parTasks.put(step.key(), Task.create("par-" + step.key(), step));
+                var parCreated = new WorkflowEvent("wf-par", 1, WorkflowEvent.Kind.CREATED, now, 1);
+                var parSnap = new WorkflowSnapshot(parFlow, 0, parTasks, Map.of(), List.of(parCreated));
+                store.insert(parSnap);
+                var parP1Run = parTasks.get("p1").claim("pa1", "w1", now, java.time.Duration.ofSeconds(10));
+                var parTasksRun = new LinkedHashMap<>(parTasks);
+                parTasksRun.put("p1", parP1Run);
+                var parRunSnap = new WorkflowSnapshot(
+                        parFlow.begin().advance(Map.of("p1", parP1Run.status(), "p2", TaskStatus.WAITING), WorkflowContext.empty()),
+                        1, parTasksRun, Map.of(), List.of(parCreated));
+                store.update(parSnap, parRunSnap);
+                connection.commit();
+
+                assertEquals(List.of("wf-par"), store.candidates(now.plusSeconds(1), "", 10),
+                        "Parallel workflow below max_parallelism must remain claimable");
+            }
         }
     }
 

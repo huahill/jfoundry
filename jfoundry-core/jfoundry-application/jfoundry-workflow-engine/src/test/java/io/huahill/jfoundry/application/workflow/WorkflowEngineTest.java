@@ -265,16 +265,73 @@ class WorkflowEngineTest {
         assertFalse(engine.dispatch("worker"));
     }
 
+    @Test
+    void runtimeTickAssignsDistinctCandidatesWithoutRedundantLocks() throws Exception {
+        var started = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        var done = new java.util.concurrent.CountDownLatch(1);
+        handlers.register("slow", ignored -> {
+            started.countDown();
+            try {
+                assertTrue(release.await(5, java.util.concurrent.TimeUnit.SECONDS));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            done.countDown();
+            return TaskResult.success();
+        });
+        var id = engine.submit(new WorkflowDefinition("job", sequence("root", task("a", "slow")), 1));
+        store.expiredOnly = true;
+        store.locks.set(0);
+        try (var runtime = new WorkflowRuntime(engine, "pod", 8, error -> fail(error))) {
+            runtime.start(Duration.ofSeconds(10));
+            assertTrue(started.await(5, java.util.concurrent.TimeUnit.SECONDS));
+            // With 8 slots and 1 ready workflow, only 1 lock call should happen for claiming.
+            assertEquals(1, store.locks.get());
+            release.countDown();
+            assertTrue(done.await(5, java.util.concurrent.TimeUnit.SECONDS));
+        }
+        assertEquals(SUCCEEDED, store.read(id).workflow().status());
+    }
+
+    @Test
+    void recoverExpiredUsesExpiredCandidatesInsteadOfDispatchCandidates() {
+        handlers.register("wait", ignored -> TaskResult.await("remote", "ref-1", Duration.ofSeconds(30)));
+        var id = engine.submit(new WorkflowDefinition("job",
+                sequence("root", task("a", "wait"), task("b", "wait")), 1));
+        assertTrue(engine.dispatch("pod"));
+        store.locks.set(0);
+        store.expiredOnly = true;
+        assertFalse(engine.recoverExpired());
+        assertEquals(0, store.locks.get(), "Non-expired active workflow must not be locked during recovery");
+    }
+
     static class Memory implements WorkflowStore, TransactionRunner {
         Map<String, WorkflowSnapshot> data = new HashMap<>();
         boolean active;
+        boolean expiredOnly;
+        final AtomicInteger locks = new AtomicInteger();
         Runnable rollback = () -> {};
 
         WorkflowSnapshot read(String id) { return find(id).orElseThrow(); }
         public Optional<WorkflowSnapshot> find(String id) { return Optional.ofNullable(data.get(id)); }
-        public Optional<WorkflowSnapshot> lock(String id) { return find(id); }
+        public Optional<WorkflowSnapshot> lock(String id) {
+            locks.incrementAndGet();
+            return find(id);
+        }
         public List<String> candidates(Instant now, String after, int limit) {
             return data.keySet().stream().filter(k -> k.compareTo(after) > 0).sorted().limit(limit).toList();
+        }
+        public List<String> expiredCandidates(Instant now, String after, int limit) {
+            if (expiredOnly) {
+                return data.values().stream()
+                        .filter(s -> s.workflow().id().compareTo(after) > 0)
+                        .filter(s -> s.workflow().status() == RUNNING)
+                        .filter(s -> s.tasks().values().stream().anyMatch(t -> t.status().active() && t.due(now)))
+                        .map(s -> s.workflow().id())
+                        .sorted().limit(limit).toList();
+            }
+            return candidates(now, after, limit);
         }
         public void insert(WorkflowSnapshot next) { assertNull(data.put(next.workflow().id(), next)); }
         public void update(WorkflowSnapshot next) {

@@ -20,11 +20,13 @@ final class WorkflowRevision {
     final long version;
     final Map<String, Task> tasks;
     final Map<String, Boolean> conditions;
+    private final WorkflowSnapshot previousSnapshot;
     private final List<WorkflowEvent> history;
     private final int previousSize;
     private final Map<String, Task> previousTasks;
 
     WorkflowRevision(WorkflowSnapshot snapshot) {
+        previousSnapshot = snapshot;
         workflow = snapshot.workflow();
         version = snapshot.version();
         previousTasks = snapshot.tasks();
@@ -32,6 +34,10 @@ final class WorkflowRevision {
         conditions = new LinkedHashMap<>(snapshot.conditions());
         history = new ArrayList<>(snapshot.events());
         previousSize = history.size();
+    }
+
+    WorkflowSnapshot previous() {
+        return previousSnapshot;
     }
 
     static WorkflowSnapshot create(Workflow workflow, Instant now) {

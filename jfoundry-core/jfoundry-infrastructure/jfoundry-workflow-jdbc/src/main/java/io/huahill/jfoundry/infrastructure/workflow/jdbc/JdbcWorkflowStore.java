@@ -63,12 +63,17 @@ public class JdbcWorkflowStore implements WorkflowStore {
 
     @Override
     public Optional<WorkflowSnapshot> find(String id) {
-        return execute(false, sql -> new WorkflowReader(sql).read(id, false));
+        return execute(false, sql -> new WorkflowReader(sql).read(id, WorkflowReader.LockMode.NONE));
     }
 
     @Override
     public Optional<WorkflowSnapshot> lock(String id) {
-        return execute(true, sql -> new WorkflowReader(sql).read(id, true));
+        return execute(true, sql -> new WorkflowReader(sql).read(id, WorkflowReader.LockMode.FOR_UPDATE));
+    }
+
+    @Override
+    public Optional<WorkflowSnapshot> tryLock(String id) {
+        return execute(true, sql -> new WorkflowReader(sql).read(id, WorkflowReader.LockMode.SKIP_LOCKED));
     }
 
     @Override
@@ -77,11 +82,43 @@ public class JdbcWorkflowStore implements WorkflowStore {
         return execute(false, sql -> sql.jdbc().queryLimited("""
                 SELECT w.id FROM #workflow w
                  WHERE w.id > ? AND w.workflow_status IN (?, ?)
-                   AND EXISTS (SELECT 1 FROM #workflow_stage s JOIN #workflow_task t ON t.stage_id = s.id
-                                WHERE s.workflow_id = w.id AND (t.task_status = 'WAITING'
-                                    OR t.lease_until <= ? OR t.timeout_at <= ?))
+                   AND EXISTS (
+                       SELECT 1 FROM #workflow_stage s JOIN #workflow_task t ON t.stage_id = s.id
+                        WHERE s.workflow_id = w.id
+                          AND (t.task_status = 'WAITING' OR (t.task_status = 'RETRY_WAIT' AND t.timeout_at <= ?))
+                   )
+                   AND (
+                       NOT EXISTS (
+                           SELECT 1 FROM #workflow_stage s JOIN #workflow_task t ON t.stage_id = s.id
+                            WHERE s.workflow_id = w.id
+                              AND (t.task_status IN ('RUNNING', 'WAITING_ASYNC')
+                                   OR (t.task_status = 'RETRY_WAIT' AND t.timeout_at > ?))
+                       )
+                       OR (
+                           EXISTS (SELECT 1 FROM #workflow_stage s
+                                    WHERE s.workflow_id = w.id AND s.execution_mode = 'PARALLEL')
+                           AND (SELECT COUNT(*) FROM #workflow_stage s JOIN #workflow_task t ON t.stage_id = s.id
+                                 WHERE s.workflow_id = w.id AND t.task_status = 'RUNNING') < w.max_parallelism
+                       )
+                   )
                  ORDER BY w.id""".replace("#", prefix), limit,
                  row -> row.getString(1), after, WorkflowStatus.WAITING, WorkflowStatus.RUNNING, now, now));
+    }
+
+    @Override
+    public List<String> expiredCandidates(Instant now, String after, int limit) {
+        if (limit <= 0) throw new IllegalArgumentException("Invalid page size");
+        return execute(false, sql -> sql.jdbc().queryLimited("""
+                SELECT w.id FROM #workflow w
+                 WHERE w.id > ? AND w.workflow_status = ?
+                   AND EXISTS (
+                       SELECT 1 FROM #workflow_stage s JOIN #workflow_task t ON t.stage_id = s.id
+                        WHERE s.workflow_id = w.id
+                          AND ((t.task_status = 'RUNNING' AND (t.lease_until <= ? OR t.timeout_at <= ?))
+                            OR (t.task_status = 'WAITING_ASYNC' AND t.timeout_at <= ?))
+                   )
+                 ORDER BY w.id""".replace("#", prefix), limit,
+                 row -> row.getString(1), after, WorkflowStatus.RUNNING, now, now, now));
     }
 
     @Override
@@ -91,6 +128,11 @@ public class JdbcWorkflowStore implements WorkflowStore {
 
     @Override
     public void update(WorkflowSnapshot snapshot) {
-        execute(true, sql -> { new WorkflowWriter(sql).update(snapshot); return true; });
+        execute(true, sql -> { new WorkflowWriter(sql).update(null, snapshot); return true; });
+    }
+
+    @Override
+    public void update(WorkflowSnapshot previous, WorkflowSnapshot next) {
+        execute(true, sql -> { new WorkflowWriter(sql).update(previous, next); return true; });
     }
 }

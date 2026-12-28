@@ -61,6 +61,30 @@ class DefaultOutboxMaintenanceTest {
     }
 
     @Test
+    void cleanUpTerminalMessagesCommitsEachBatchInSeparateTransaction() {
+        RecordingStore store = new RecordingStore();
+        store.deleteResults.add(2);
+        store.deleteResults.add(2);
+        store.deleteResults.add(1);
+        store.deleteResults.add(0);
+        CountingTransactionRunner transactionRunner = new CountingTransactionRunner();
+        DefaultOutboxMaintenance maintenance = new DefaultOutboxMaintenance(store, transactionRunner);
+
+        int deleted = maintenance.cleanUpTerminalMessages(7, 30, 2);
+
+        assertThat(deleted).isEqualTo(5);
+        assertThat(store.deletedStatuses).containsExactly(
+                OutboxMessageStatus.PUBLISHED,
+                OutboxMessageStatus.PUBLISHED,
+                OutboxMessageStatus.PUBLISHED,
+                OutboxMessageStatus.DEAD_LETTERED);
+        assertThat(transactionRunner.options).hasSize(4).allSatisfy(options -> {
+            assertThat(options.name()).isEmpty();
+            assertThat(options.propagation()).isEqualTo(TransactionPropagation.REQUIRES_NEW);
+        });
+    }
+
+    @Test
     void cleanUpTerminalMessagesRejectsInvalidConfiguration() {
         DefaultOutboxMaintenance maintenance = new DefaultOutboxMaintenance(new RecordingStore(), new CountingTransactionRunner());
 
