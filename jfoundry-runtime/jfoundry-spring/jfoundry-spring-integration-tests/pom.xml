@@ -384,6 +384,12 @@
         </profile>
         <profile>
             <id>native</id>
+            <dependencies>
+                <dependency>
+                    <groupId>io.github.huahill</groupId>
+                    <artifactId>jfoundry-domain-core</artifactId>
+                </dependency>
+            </dependencies>
             <build>
                 <plugins>
                     <plugin>
@@ -611,6 +617,10 @@
         <profile>
             <id>native-redisson</id>
             <dependencies>
+                <dependency>
+                    <groupId>io.github.huahill</groupId>
+                    <artifactId>jfoundry-domain-core</artifactId>
+                </dependency>
                 <dependency>
                     <groupId>io.github.huahill</groupId>
                     <artifactId>jfoundry-lock-redisson-spring-boot-starter</artifactId>

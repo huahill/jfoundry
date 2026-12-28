@@ -3,6 +3,7 @@ package io.huahill.jfoundry.infrastructure.inbox.jdbc;
 import io.huahill.jfoundry.application.inbox.InboxClaim;
 import io.huahill.jfoundry.application.inbox.InboxClaimSource;
 import io.huahill.jfoundry.application.inbox.InboxMessageStore;
+import io.huahill.jfoundry.domain.identifier.UuidV7;
 import io.huahill.jfoundry.infrastructure.jdbc.JdbcConnectionAccess;
 import org.jspecify.annotations.Nullable;
 
@@ -37,7 +38,7 @@ public final class JdbcInboxMessageStore implements InboxMessageStore {
     public InboxClaim claim(String messageId, String consumerName, Instant now, Duration leaseDuration) {
         return access.execute(sql -> {
             String token = UUID.randomUUID().toString();
-            String id = UUID.randomUUID().toString();
+            String id = UuidV7.generateString();
             var strategy = strategies.get(sql.dialect().id());
             if (strategy == null) {
                 throw new IllegalStateException("Missing InboxInsertStrategy for " + sql.dialect().id());

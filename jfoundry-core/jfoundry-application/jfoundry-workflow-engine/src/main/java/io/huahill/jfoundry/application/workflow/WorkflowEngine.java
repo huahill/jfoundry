@@ -4,6 +4,7 @@ import org.jmolecules.event.types.DomainEvent;
 
 import io.huahill.jfoundry.application.transaction.TransactionOptions;
 import io.huahill.jfoundry.application.transaction.TransactionRunner;
+import io.huahill.jfoundry.domain.identifier.UuidV7;
 import io.huahill.jfoundry.domain.workflow.*;
 
 import java.time.Clock;
@@ -13,7 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -40,6 +40,7 @@ public final class WorkflowEngine {
     private final Duration lease;
     private final Consumer<List<? extends DomainEvent>> publish;
     private final WorkflowObservation observation;
+    private final UuidV7.Generator ids;
 
     public WorkflowEngine(WorkflowStore store, TransactionRunner transactions, Handlers handlers,
                           Clock clock, Duration lease) {
@@ -63,6 +64,7 @@ public final class WorkflowEngine {
         this.transactions = Objects.requireNonNull(transactions);
         this.handlers = Objects.requireNonNull(handlers);
         this.clock = Objects.requireNonNull(clock);
+        this.ids = UuidV7.withClock(this.clock);
         if (!lease.isPositive()) throw new IllegalArgumentException("Non-positive lease");
         this.lease = lease;
         this.publish = publish;
@@ -85,7 +87,7 @@ public final class WorkflowEngine {
             }
             var initialContext = enriched;
             return transactions.call(() -> {
-                var workflow = Workflow.submit(UUID.randomUUID().toString(), definition, initialContext);
+                var workflow = Workflow.submit(ids.nextString(), definition, initialContext);
                 var snapshot = WorkflowRevision.create(workflow, clock.instant());
                 store.insert(snapshot);
                 publish.accept(snapshot.events());
@@ -214,9 +216,9 @@ public final class WorkflowEngine {
         }
     }
 
-    List<String> claimableCandidates(int limit) {
+    List<String> claimableCandidates(String after, int limit) {
         int pageSize = Math.max(limit, 64);
-        return retryTransient(() -> transactions.call(SHORT, () -> store.candidates(clock.instant(), "", pageSize)));
+        return retryTransient(() -> transactions.call(SHORT, () -> store.candidates(clock.instant(), after, pageSize)));
     }
 
     boolean dispatch(String worker) {
@@ -266,7 +268,7 @@ public final class WorkflowEngine {
             if (!task.due(now)) continue;
             var path = WorkflowRevision.path(definition.root(), key);
             if (!path.stream().allMatch(handlers::supports)) continue;
-            var attempt = UUID.randomUUID().toString();
+            var attempt = ids.nextString();
             boolean matches;
             try {
                 matches = revision.matches(path, handlers);
