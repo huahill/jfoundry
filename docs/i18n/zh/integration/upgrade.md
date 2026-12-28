@@ -1,6 +1,6 @@
 # 升级指南
 
-在 [GitHub Releases](https://github.com/huahill/jfoundry/releases) 查看当前标签与目标标签之间的变更。
+在[变更日志](../../../../CHANGELOG.md)中查看当前版本与目标版本之间的变化。较早版本的记录见 [GitHub Releases](https://github.com/huahill/jfoundry/releases)。
 框架和运行时的依赖管理统一使用 `${jfoundry.version}`，升级后重新构建所有模块。按项目实际使用的能力选择迁移步骤。
 
 ## 领域与测试依赖

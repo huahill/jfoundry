@@ -68,6 +68,17 @@ upstream Native limitation explicitly instead of treating it as supported; Helid
 JPA are currently accepted exceptions, tracked with reproducible evidence in
 [Helidon issue #8863](https://github.com/helidon-io/helidon/issues/8863#issuecomment-5078931015).
 
+## Changelog
+
+Record notable user-facing changes in English in [CHANGELOG.md](CHANGELOG.md)
+under `Unreleased` in the same change. Use only populated sections in this order:
+`Security`, `Removed`, `Changed`, `Deprecated`, `Fixed`, `Added`. Describe the effect
+on users, mark incompatible entries with **Breaking:** and link substantial
+migration steps. Omit internal work and routine dependency updates unless users
+need to act. Run `python3 scripts/changelog.py check` before submitting.
+
+Prepare Release archives the entries. Keep detailed migration steps in the upgrade guide.
+
 ## Documentation Sync
 
 When changing framework behavior, public APIs, module boundaries, starter dependencies, auto-configuration, configuration properties, SQL templates, architecture rules, compatibility baselines, or user-facing workflows, check whether README, `docs/i18n/en/`, `docs/i18n/zh/`, and `skills/maintain-jfoundry-framework` need matching updates. Documentation updates should describe the current behavior, not historical implementation details. If an English user-facing doc is updated and a corresponding Chinese doc exists, update both or state why only one language is affected.
@@ -100,7 +111,7 @@ to keep `main` linear. The squash commit subject is the pull request title, so k
 Commit form. Do not use merge commits or rebase-merge. Local verification accelerates feedback but does not
 replace the server-side merge gate.
 
-Documentation-only changes are explicitly limited to `README.md`, `README_ZH.md`, `AGENTS.md`,
+Documentation-only changes are explicitly limited to `README.md`, `README_ZH.md`, `CHANGELOG.md`, `AGENTS.md`,
 `docs/**`, and `skills/**`. These paths run documentation checks and the merge gate, but skip
 repository metadata, Dependency Review, Java, runtime, Native Image, Maven compatibility, and CodeQL
 checks. Changes to workflows, scripts, POMs, or source code remain full-validation changes. A pull

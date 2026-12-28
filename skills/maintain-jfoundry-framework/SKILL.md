@@ -117,6 +117,12 @@ Prefer current repository documents and code over memory:
 - top-level `pom.xml` and module POMs
 - nearby tests in the module being changed
 
+## Changelog
+
+Follow the repository changelog policy for user-facing changes. Record the affected
+capability, compatibility impact and an upgrade link when needed in
+[Unreleased](../../CHANGELOG.md#unreleased). Leave version assignment to release preparation.
+
 ## Output Discipline
 
 When reporting a framework change, include:

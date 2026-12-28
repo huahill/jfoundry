@@ -52,7 +52,7 @@ jobs:
           run_full=false
           while IFS= read -r changed_path; do
             case "$changed_path" in
-              README.md|README_ZH.md|AGENTS.md|docs/*|skills/*)
+              README.md|README_ZH.md|CHANGELOG.md|AGENTS.md|docs/*|skills/*)
                 ;;
               *)
                 run_full=true
@@ -71,7 +71,10 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Verify documentation
-        run: bash scripts/verify-docs.sh
+        run: |
+          bash scripts/verify-docs.sh
+          python3 scripts/changelog.py check
+          python3 -B scripts/test_changelog.py
 
   metadata:
     name: Repository metadata checks

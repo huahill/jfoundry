@@ -2,6 +2,8 @@
 
 English | [中文](README_ZH.md)
 
+[![Changelog](https://img.shields.io/badge/Keep_a_Changelog-2.0.0-E05735)](CHANGELOG.md) [Changelog](CHANGELOG.md)
+
 ---
 
 `jfoundry` is a practical DDD framework for Java, built on jMolecules and designed for Hexagonal Architecture and Onion Architecture.

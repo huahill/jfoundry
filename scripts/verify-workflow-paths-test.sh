@@ -17,13 +17,13 @@ import sys
 from pathlib import Path
 path = Path(sys.argv[1])
 content = path.read_text()
-old = "README.md|README_ZH.md|AGENTS.md|docs/*|skills/*)"
+old = "README.md|README_ZH.md|CHANGELOG.md|AGENTS.md|docs/*|skills/*)"
 if old not in content:
     raise SystemExit("Expected CI whitelist marker")
-path.write_text(content.replace(old, "README.md|README_ZH.md|docs/*)", 1))
+path.write_text(content.replace(old, "README.md|README_ZH.md|AGENTS.md|docs/*)", 1))
 PY
 if bash "${verify_script}" "${temp_dir}" >/dev/null 2>&1; then
-    echo "Expected workflow path verification to reject a CI whitelist without AGENTS.md." >&2
+    echo "Expected workflow path verification to reject a CI whitelist without CHANGELOG.md." >&2
     exit 1
 fi
 
