@@ -137,7 +137,7 @@ public final class WorkflowEngine {
     }
 
     private void save(WorkflowRevision revision) {
-        store.update(revision.snapshot());
+        store.update(revision.previous(), revision.snapshot());
         publish.accept(revision.changes(clock.instant()));
     }
 
@@ -191,14 +191,32 @@ public final class WorkflowEngine {
     }
 
     private boolean scan(Predicate<String> visit) {
+        return scanPages((now, after, limit) -> store.candidates(now, after, limit), visit);
+    }
+
+    private boolean scanExpired(Predicate<String> visit) {
+        return scanPages((now, after, limit) -> store.expiredCandidates(now, after, limit), visit);
+    }
+
+    @FunctionalInterface
+    private interface CandidatePage {
+        List<String> fetch(Instant now, String after, int limit);
+    }
+
+    private boolean scanPages(CandidatePage source, Predicate<String> visit) {
         String cursor = "";
         while (true) {
             var after = cursor;
-            var page = retryTransient(() -> transactions.call(SHORT, () -> store.candidates(clock.instant(), after, 64)));
+            var page = retryTransient(() -> transactions.call(SHORT, () -> source.fetch(clock.instant(), after, 64)));
             for (var id : page) if (visit.test(id)) return true;
             if (page.size() < 64) return false;
             cursor = page.getLast();
         }
+    }
+
+    List<String> claimableCandidates(int limit) {
+        int pageSize = Math.max(limit, 64);
+        return retryTransient(() -> transactions.call(SHORT, () -> store.candidates(clock.instant(), "", pageSize)));
     }
 
     boolean dispatch(String worker) {
@@ -206,18 +224,25 @@ public final class WorkflowEngine {
     }
 
     boolean dispatch(String worker, Heartbeats heartbeats) {
-        return scan(id -> {
-            var step = retryTransient(() -> transactions.call(SHORT, () -> claim(id, worker)));
-            step.claim().ifPresent(claim -> {
-                var stop = heartbeats.start(claim);
-                try {
-                    execute(claim);
-                } finally {
-                    stop.run();
-                }
-            });
-            return step.progress();
+        return scan(id -> dispatchWorkflow(id, worker, heartbeats, () -> {}));
+    }
+
+    boolean dispatchWorkflow(String id, String worker, Heartbeats heartbeats, Runnable afterClaim) {
+        Dispatch step;
+        try {
+            step = retryTransient(() -> transactions.call(SHORT, () -> claim(id, worker)));
+        } finally {
+            afterClaim.run();
+        }
+        step.claim().ifPresent(claim -> {
+            var stop = heartbeats.start(claim);
+            try {
+                execute(claim);
+            } finally {
+                stop.run();
+            }
         });
+        return step.progress();
     }
 
     private record Dispatch(boolean progress, Optional<Claim> claim) {
@@ -356,7 +381,7 @@ public final class WorkflowEngine {
     }
 
     boolean recoverExpired() {
-        return scan(id -> retryTransient(() -> transactions.call(SHORT, () -> {
+        return scanExpired(id -> retryTransient(() -> transactions.call(SHORT, () -> {
             var revision = locked(id);
             if (revision.workflow.status() != RUNNING) return false;
             var now = clock.instant();

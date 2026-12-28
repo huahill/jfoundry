@@ -113,7 +113,7 @@ record WorkflowWriter(Statements sql) {
         }
     }
 
-    void update(WorkflowSnapshot snapshot) throws SQLException {
+    void update(@Nullable WorkflowSnapshot previous, WorkflowSnapshot snapshot) throws SQLException {
         var flow = snapshot.workflow();
         int changed = sql.write("""
                 UPDATE #workflow SET workflow_status=?,row_version=?,round_no=?,context_json=?,decisions_json=?,
@@ -122,8 +122,11 @@ record WorkflowWriter(Statements sql) {
                 WorkflowJson.encode(snapshot.conditions()), flow.id(), snapshot.version() - 1);
         if (changed != 1) throw new ConcurrentModificationException(flow.id());
 
+        var previousStages = previous == null ? null : previous.workflow().stages();
         var stageRows = new ArrayList<@Nullable Object[]>(flow.stages().size());
         for (var stage : flow.stages().values()) {
+            if (stage.version() <= 0) continue;
+            if (previousStages != null && stage.equals(previousStages.get(stage.id()))) continue;
             stageRows.add(new @Nullable Object[] {
                     stage.status(), stage.version(), flow.id(), stage.id(), stage.version()
             });
@@ -131,33 +134,49 @@ record WorkflowWriter(Statements sql) {
         stageRows.sort(Comparator.comparing(row -> String.valueOf(row[3])));
         sql.writeBatch(UPDATE_STAGE, stageRows);
 
+        var previousTasks = previous == null ? null : previous.tasks();
         var taskRows = new ArrayList<@Nullable Object[]>(snapshot.tasks().size());
         var tasksWithAttempts = new ArrayList<Task>();
-        for (var task : snapshot.tasks().values()) {
-            taskRows.add(new @Nullable Object[] {
-                    task.status(), task.attemptsInRound(), task.checkpoint(), task.leaseUntil(),
-                    task.deadline(), task.system(), task.reference(), task.cancellation().orElse(null), task.id()
-            });
-            if (!task.attempts().isEmpty()) tasksWithAttempts.add(task);
+        for (var entry : snapshot.tasks().entrySet()) {
+            var task = entry.getValue();
+            var prior = previousTasks == null ? null : previousTasks.get(entry.getKey());
+            if (prior == null || !task.equals(prior)) {
+                taskRows.add(new @Nullable Object[] {
+                        task.status(), task.attemptsInRound(), task.checkpoint(), task.leaseUntil(),
+                        task.deadline(), task.system(), task.reference(), task.cancellation().orElse(null), task.id()
+                });
+            }
+            if (!task.attempts().isEmpty() && (prior == null || !task.attempts().equals(prior.attempts()))) {
+                tasksWithAttempts.add(task);
+            }
         }
         taskRows.sort(Comparator.comparing(row -> String.valueOf(row[8])));
         sql.writeBatch(UPDATE_TASK, taskRows);
 
-        syncAttempts(flow.id(), tasksWithAttempts);
-        appendEvents(snapshot);
+        syncAttempts(flow.id(), previous, tasksWithAttempts);
+        appendEvents(previous, snapshot);
     }
 
-    private void syncAttempts(String workflowId, List<Task> tasksWithAttempts) throws SQLException {
+    private void syncAttempts(String workflowId, @Nullable WorkflowSnapshot previous,
+                              List<Task> tasksWithAttempts) throws SQLException {
         if (tasksWithAttempts.isEmpty()) return;
         var existingOutcomes = new HashMap<String, String>();
-        sql.query("""
-                SELECT a.task_id, a.id, a.outcome
-                FROM #workflow_task_attempt a
-                JOIN #workflow_task t ON t.id = a.task_id
-                JOIN #workflow_stage s ON s.id = t.stage_id
-                WHERE s.workflow_id = ?
-                """, row -> existingOutcomes.put(
-                        attemptKey(row.getString(1), row.getString(2)), row.getString(3)), workflowId);
+        if (previous != null) {
+            for (var priorTask : previous.tasks().values()) {
+                for (var attempt : priorTask.attempts()) {
+                    existingOutcomes.put(attemptKey(priorTask.id(), attempt.id()), attempt.outcome().name());
+                }
+            }
+        } else {
+            sql.query("""
+                    SELECT a.task_id, a.id, a.outcome
+                    FROM #workflow_task_attempt a
+                    JOIN #workflow_task t ON t.id = a.task_id
+                    JOIN #workflow_stage s ON s.id = t.stage_id
+                    WHERE s.workflow_id = ?
+                    """, row -> existingOutcomes.put(
+                            attemptKey(row.getString(1), row.getString(2)), row.getString(3)), workflowId);
+        }
 
         var insertRows = new ArrayList<@Nullable Object[]>();
         var updateEntries = new ArrayList<Map.Entry<String, @Nullable Object[]>>();
@@ -196,10 +215,17 @@ record WorkflowWriter(Statements sql) {
         };
     }
 
-    private void appendEvents(WorkflowSnapshot snapshot) throws SQLException {
+    private void appendEvents(@Nullable WorkflowSnapshot previous, WorkflowSnapshot snapshot) throws SQLException {
         var id = snapshot.workflow().id();
-        var current = sql.query("SELECT MAX(event_no) FROM #workflow_event WHERE workflow_id=?",
-                row -> row.getLong(1), id).getFirst();
+        long current;
+        if (previous != null) {
+            var priorEvents = previous.events();
+            current = priorEvents.isEmpty() ? 0L : priorEvents.getLast().number();
+            if (snapshot.events().size() <= priorEvents.size()) return;
+        } else {
+            current = sql.query("SELECT MAX(event_no) FROM #workflow_event WHERE workflow_id=?",
+                    row -> row.getLong(1), id).getFirst();
+        }
         insertEvents(id, snapshot.events(), current);
     }
 

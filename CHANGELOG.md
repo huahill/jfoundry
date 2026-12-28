@@ -10,7 +10,17 @@ For older versions, see [GitHub Releases](https://github.com/huahill/jfoundry/re
 
 ### Changed
 
-- The JDBC workflow store batches writes for stages, tasks, attempts and events.
+- The JDBC workflow store batches writes for stages, tasks, attempts and events,
+  persists only changed stage, task and attempt rows on updates, and separates
+  dispatchable workflow candidate scans from expired lease/deadline recovery.
+- Workflow SQL templates include task status, lease and timeout indexes to avoid
+  full-table task scans during worker polling.
+
+### Fixed
+
+- Workflow workers assign distinct candidate workflows per slot during runtime
+  ticks instead of dispatching all idle slots against the same candidate list,
+  eliminating thundering-herd row-lock contention on active workflows.
 
 ### Added
 

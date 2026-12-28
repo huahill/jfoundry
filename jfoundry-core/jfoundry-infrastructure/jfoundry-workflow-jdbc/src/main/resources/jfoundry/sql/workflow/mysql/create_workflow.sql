@@ -52,6 +52,9 @@ CREATE TABLE jfoundry_workflow_task (
     UNIQUE (stage_id, task_key),
     FOREIGN KEY (stage_id) REFERENCES jfoundry_workflow_stage(id)
 );
+CREATE INDEX jfoundry_workflow_task_stage_status ON jfoundry_workflow_task (stage_id, task_status);
+CREATE INDEX jfoundry_workflow_task_status_lease ON jfoundry_workflow_task (task_status, lease_until);
+CREATE INDEX jfoundry_workflow_task_status_timeout ON jfoundry_workflow_task (task_status, timeout_at);
 CREATE TABLE jfoundry_workflow_task_attempt (
     id VARCHAR(64) PRIMARY KEY,
     task_id VARCHAR(64) NOT NULL,

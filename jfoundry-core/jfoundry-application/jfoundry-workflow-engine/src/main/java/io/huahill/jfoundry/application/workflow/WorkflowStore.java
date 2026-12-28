@@ -10,6 +10,17 @@ public interface WorkflowStore {
     Optional<WorkflowSnapshot> find(String id);
     Optional<WorkflowSnapshot> lock(String id);
     List<String> candidates(Instant now, String after, int limit);
+
+    /// Returns active workflows with expired leases or wait deadlines after the given cursor.
+    default List<String> expiredCandidates(Instant now, String after, int limit) {
+        return candidates(now, after, limit);
+    }
+
     void insert(WorkflowSnapshot snapshot);
     void update(WorkflowSnapshot snapshot);
+
+    /// Updates a workflow from its previously locked snapshot so stores can persist only changed rows.
+    default void update(WorkflowSnapshot previous, WorkflowSnapshot next) {
+        update(next);
+    }
 }

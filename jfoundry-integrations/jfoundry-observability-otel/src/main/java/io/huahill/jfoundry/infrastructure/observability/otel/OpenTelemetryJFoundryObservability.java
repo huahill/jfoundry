@@ -138,6 +138,12 @@ public final class OpenTelemetryJFoundryObservability {
             }
 
             @Override
+            public List<String> expiredCandidates(Instant now, String after, int limit) {
+                return observeUnchecked(WORKFLOW_STORE_CANDIDATES, ignored -> SUCCESS,
+                        () -> delegate.expiredCandidates(now, after, limit));
+            }
+
+            @Override
             public void insert(WorkflowSnapshot snapshot) {
                 observeUnchecked(WORKFLOW_STORE_INSERT, ignored -> SUCCESS, () -> {
                     delegate.insert(snapshot);
@@ -149,6 +155,14 @@ public final class OpenTelemetryJFoundryObservability {
             public void update(WorkflowSnapshot snapshot) {
                 observeUnchecked(WORKFLOW_STORE_UPDATE, ignored -> SUCCESS, () -> {
                     delegate.update(snapshot);
+                    return null;
+                });
+            }
+
+            @Override
+            public void update(WorkflowSnapshot previous, WorkflowSnapshot next) {
+                observeUnchecked(WORKFLOW_STORE_UPDATE, ignored -> SUCCESS, () -> {
+                    delegate.update(previous, next);
                     return null;
                 });
             }

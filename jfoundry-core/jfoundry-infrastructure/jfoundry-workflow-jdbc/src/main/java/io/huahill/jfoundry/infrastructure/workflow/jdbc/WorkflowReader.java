@@ -90,8 +90,10 @@ final class WorkflowReader {
                         row.getInt("round_no")), id);
         var definition = new WorkflowDefinition(h.code, root.tree(groups, leaves), h.capacity);
         var workflow = new Workflow(id, definition, h.status, stages, h.context, h.round);
-        var versions = sql.query("SELECT row_version FROM #workflow WHERE id = ?", row -> row.getLong(1), id);
-        if (versions.isEmpty() || versions.getFirst() != h.version) throw new ConcurrentModificationException(id);
+        if (!lock) {
+            var versions = sql.query("SELECT row_version FROM #workflow WHERE id = ?", row -> row.getLong(1), id);
+            if (versions.isEmpty() || versions.getFirst() != h.version) throw new ConcurrentModificationException(id);
+        }
         return Optional.of(new WorkflowSnapshot(workflow, h.version, tasks, h.conditions, events));
     }
 
