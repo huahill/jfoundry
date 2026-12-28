@@ -91,6 +91,7 @@
         <subproject>jfoundry-integrations/jfoundry-messaging-jackson</subproject>
         <subproject>jfoundry-integrations/jfoundry-observability-otel</subproject>
         <subproject>jfoundry-integrations/jfoundry-lock-redisson</subproject>
+        <subproject>jfoundry-integrations/jfoundry-schema-migrator-jdbc</subproject>
         <subproject>jfoundry-testing/jfoundry-test-support</subproject>
         <subproject>jfoundry-testing/jfoundry-jdbc-tck</subproject>
         <subproject>jfoundry-runtime/jfoundry-jakarta</subproject>
