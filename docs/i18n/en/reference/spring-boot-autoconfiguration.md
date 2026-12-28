@@ -35,7 +35,14 @@ technology-specific setup, use the [implementation guides](../runtimes/spring-bo
 |----------|---------|--------|
 | `jfoundry.lock.annotation.enabled` | `true` | Enables `@DistributedLock` advisor when a `DistributedLockClient` bean exists. |
 | `jfoundry.domain.event.dispatch.outbox.enabled` | `false` | Enables Outbox-backed domain event dispatch when a `DomainEventOutboxRecorder` bean exists. |
-| `jfoundry.outbox.table-name` | `jfoundry_outbox_event` | Physical JDBC table name. Applications create this table. |
+| `jfoundry.outbox.table-prefix` | `jfoundry_` | Table prefix for the JDBC Outbox table (`<prefix>outbox_event`). Replaces removed `jfoundry.outbox.table-name`. |
+| `jfoundry.inbox.table-prefix` | `jfoundry_` | Table prefix for the JDBC Inbox table (`<prefix>inbox_message`). |
+| `jfoundry.idempotency.table-prefix` | `jfoundry_` | Table prefix for the JDBC Idempotency table (`<prefix>idempotency_record`). |
+| `jfoundry.schema.migration.mode` | `MANUAL` | Global framework schema mode: `MANUAL` (read-only), `AUTO_SAFE`, or `AUTO` (requires optional `jfoundry-schema-migrator-jdbc`). |
+| `jfoundry.schema.validation.fail-on-recommended` | `false` | Whether missing `RECOMMENDED` schema objects (such as Workflow `V002` task indexes) block startup. |
+| `jfoundry.schema.lock.timeout` | `30s` | Maximum wait duration for database advisory lock acquisition during migration. |
+| `jfoundry.schema.capabilities.<cap>.migration.mode` | Global mode | Per-capability tightening-only override (`workflow`, `outbox`, `inbox`, `idempotency`). |
+| `jfoundry.schema.capabilities.<cap>.validation.fail-on-recommended` | Global setting | Per-capability tightening-only strictness override. |
 | `jfoundry.web.rest-client.logging.level` | `NONE` | Selects `NONE`, `BASIC`, `HEADERS`, or `FULL` logging for Spring Boot-managed outbound `RestClient.Builder` instances. |
 | `jfoundry.web.rest-client.logging.format` | `HUMAN` | Selects `HUMAN` Feign-style `-->` / `<--` lines with bodies on one line and `END HTTP` closers, or `INLINE` one-line `key=value` events, for outbound `RestClient` logs. |
 | `jfoundry.web.rest-client.logging.included-headers` | `accept`, `authorization`, `content-type`, `content-length`, `location`, `x-request-id` | Header names included in outbound `RestClient` logs at `HEADERS` or `FULL`. A configured list replaces the default. Use `*` to include every header after redaction. |
@@ -83,6 +90,7 @@ bean into the default recorder. Applications normally provide these mappings wit
 | `OutboxJdbcAutoConfiguration` | `JdbcOutboxMessageStore` | JDBC store artifact and connection access are available, with no user store. |
 | `InboxJdbcAutoConfiguration` | `JdbcInboxMessageStore` | JDBC store artifact and connection access are available, with no user store. |
 | `WorkflowJdbcAutoConfiguration` | `JdbcWorkflowStore` | JDBC store artifact and connection access are available, with no user store. |
+| `SchemaAutoConfiguration` | `SchemaManager`, `SchemaStatusRegistry`, `SchemaStartupVerifier`, optional `JdbcSchemaMigrator`, optional `HealthIndicator` & Micrometer `MeterBinder` | Single candidate `DataSource` and at least one `SchemaContractProvider` bean exist; verification runs after `DataSource`, Flyway, Liquibase, and Spring SQL initialization and before Workflow/Outbox workers start. |
 | `OutboxDispatcherAutoConfiguration` | `BackoffStrategy`, `OutboxDispatcher`, `DefaultOutboxMaintenance`, `JdkOutboxWorker` | An Outbox store, message sender, and `TransactionRunner` exist. The worker starts unless `jfoundry.outbox.dispatcher.enabled=false`. |
 | `InboxAutoConfiguration` | `InboxTemplate` | `InboxTemplate` is on the classpath and `InboxMessageStore` plus `TransactionRunner` beans exist. |
 | `WebMvcProblemDetailAutoConfiguration` | `ProblemDetailsExceptionHandler` | Servlet Web MVC application and handler class are present; no existing JFoundry handler. It runs before Spring Boot Web MVC auto-configuration, causing Boot's generic problem-details handler to back off. |

@@ -6,7 +6,11 @@ Align all workflow modules through the JFoundry BOM. Replace the former `jfoundr
 Add `jfoundry-statemachine-core` for direct state machine use. `jfoundry-workflow-core` contains the
 domain model and `jfoundry-workflow-engine` runs it. Use `jfoundry-workflow-jdbc` with the current transaction connection. Install the five tables from
 `jfoundry/sql/workflow/{mysql,postgresql}/create_workflow.sql` through your migration tool.
-The service owns its schema. The default table prefix is `jfoundry_`.
+For databases upgraded from 2.0.0 without the task dispatch/lease/timeout indexes, apply the
+immutable incremental script under `jfoundry/sql/workflow/{mysql,postgresql}/migrations/V002__add_workflow_task_indexes.sql`
+or opt into online migration as described in [Framework Schema Management](../persistence/schema-management.md).
+The service owns its schema. The default table prefix is `jfoundry_`. Startup verification runs read-only
+before the workflow worker begins polling.
 
 Spring Boot applications can select `jfoundry-workflow-jpa-spring-boot-starter` or
 `jfoundry-workflow-mybatis-plus-spring-boot-starter`. Quarkus uses `jfoundry-workflow-jpa-quarkus-runtime`

@@ -79,9 +79,12 @@ Spring Boot 运行时的派发使用三个独立的短数据库事务：领取�
 
 Inbox 在消息处于 `PROCESSING` 时持久化租约（`claimed_at`）和不透明的领取令牌（`claim_token`）。处理器所有者必须携带该令牌，才能记录 `PROCESSED` 或 `FAILED`，从而防止租约过期的处理器覆盖新所有者的结果。重投递会立即领取 `FAILED` 记录；仍在租约内的 `PROCESSING` 记录会被跳过，租约过期后才能以新令牌重新领取。处理器失败会记录为 `FAILED`，再重新抛出原始异常，因此消息代理仍可控制其重试、否定确认和死信策略。应用迁移必须为表增加 `claimed_at`、`claim_token` 以及 `(status, claimed_at)` 查询索引。
 
-## SQL 模板
+## SQL 模板与启动期校验
 
-SQL 仅作为可复制模板提供，jfoundry 从不自动执行。`jfoundry-outbox-core` 拥有规范 Outbox 路径，`jfoundry-inbox-core` 拥有规范 Inbox 路径。将需要的模板复制进业务应用的迁移流程：
+全量建表模板位于 `jfoundry/sql/`（`jfoundry-outbox-core` 拥有 Outbox 路径，`jfoundry-inbox-core` 拥有通用 Inbox 路径）。
+在默认 `MANUAL` 模式下，JFoundry 仅执行无 DDL 权限的启动期只读表结构校验，从不自动建表。请将模板复制到业务应用的迁移流程中，
+或按[框架表结构管理](../persistence/schema-management.md)显式引入 `jfoundry-schema-migrator-jdbc`。两项存储均通过
+`jfoundry.outbox.table-prefix` 与 `jfoundry.inbox.table-prefix`（默认 `jfoundry_`）派生表名：
 
 ```text
 jfoundry/sql/outbox/mysql/create_outbox_event.sql

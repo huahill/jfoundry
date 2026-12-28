@@ -136,11 +136,15 @@ then rethrown so the broker's retry, negative-acknowledgement, and dead-letter p
 control. The table change requires application migrations to add `claimed_at`, `claim_token`, and
 the `(status, claimed_at)` lookup index.
 
-## SQL Templates
+## SQL Templates And Schema Verification
 
-SQL is supplied only as a copyable template and is never run by jfoundry. `jfoundry-outbox-core`
-owns the canonical Outbox paths and `jfoundry-inbox-core` owns the canonical Inbox path. Copy the
-needed template into the application's migration process:
+Full creation templates are packaged under `jfoundry/sql/` (`jfoundry-outbox-core` owns Outbox paths
+and `jfoundry-inbox-core` owns the common Inbox path). In the default `MANUAL` mode, JFoundry runs
+read-only startup schema verification without DDL privileges and never auto-creates tables. Copy the
+needed template into the application's migration process, or opt into `jfoundry-schema-migrator-jdbc`
+as described in [Framework Schema Management](../persistence/schema-management.md). Both stores derive
+their physical table names from `jfoundry.outbox.table-prefix` and `jfoundry.inbox.table-prefix`
+(default `jfoundry_`):
 
 ```text
 jfoundry/sql/outbox/mysql/create_outbox_event.sql

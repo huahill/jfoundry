@@ -8,6 +8,14 @@ For older versions, see [GitHub Releases](https://github.com/huahill/jfoundry/re
 
 ## [Unreleased]
 
+### Removed
+
+- **Breaking:** Remove `jfoundry.outbox.table-name`, `jfoundry.idempotency.table-name`,
+  and the full-table-name constructors on `JdbcOutboxMessageStore` and
+  `JdbcIdempotencyStore`. Configure the unified `table-prefix` property
+  (`jfoundry.{workflow,outbox,inbox,idempotency}.table-prefix`, default `jfoundry_`)
+  instead. See the [upgrade guide](docs/i18n/en/integration/upgrade.md).
+
 ### Changed
 
 - The JDBC workflow store batches writes for stages, tasks, attempts and events,
@@ -39,6 +47,15 @@ For older versions, see [GitHub Releases](https://github.com/huahill/jfoundry/re
 
 ### Added
 
+- Runtime-neutral framework schema inspection, policy, and planning
+  (`jfoundry-schema-jdbc`) with automatic read-only startup verification across
+  Spring Boot, Quarkus, and Helidon MP (`MANUAL` mode by default, requiring no
+  DDL privileges), unified `table-prefix` configuration across Workflow, Outbox,
+  Inbox, and Idempotency, immutable Workflow `V002` online task-index migration
+  scripts, text/JSON/DBA-SQL plan rendering (`SchemaReportRenderer`), Spring
+  Boot `HealthIndicator` and Micrometer gauges, and an optional pure-JDBC
+  migrator (`jfoundry-schema-migrator-jdbc`) with advisory locking and
+  `<prefix>schema_history` for MySQL 8.0+ and PostgreSQL 14+.
 - Add `io.huahill.jfoundry.domain.identifier.UuidV7` in `jfoundry-domain-core`
   for generating monotonic RFC 9562 UUIDv7 identifiers (system UTC or explicit
   `Clock`) and extracting embedded timestamps.

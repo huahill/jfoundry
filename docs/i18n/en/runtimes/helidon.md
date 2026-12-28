@@ -86,7 +86,10 @@ Hibernate connection and query-timeout failure translation to `ExternalAccessExc
 `EntityManager` is supplied by the Helidon application.
 
 The JPA adapter resolves the entity manager delegate inside the current JTA transaction.
-Outbox and Inbox use JDBC. Migrate the tables as described in [reliable messaging](../capabilities/reliable-messaging.md).
+Outbox, Inbox, Workflow, and Idempotency use JDBC and automatically include `jfoundry-schema-helidon`
+for read-only startup schema verification (`MANUAL` mode by default) before background workers start.
+Migrate the tables as described in [reliable messaging](../capabilities/reliable-messaging.md) and
+[Framework Schema Management](../persistence/schema-management.md).
 
 `jfoundry-outbox-helidon` produces the `OutboxDispatcher` service port and starts `JdkOutboxWorker`
 when the store and broker sender are available. The worker is on by default; set

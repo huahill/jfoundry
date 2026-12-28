@@ -15,7 +15,9 @@
 - Quarkus 扩展：`jfoundry-idempotency-jpa-quarkus-runtime`（配套构建期模块 `jfoundry-idempotency-jpa-quarkus-deployment`）
 - Helidon MP 适配器：`jfoundry-idempotency-jpa-helidon`（JPA 与 JTA 组合在 JVM 上验证，原生镜像限制见上游问题 #8863）
 
-JFoundry 不会自动建表。请将对应数据库的 DDL 模板复制到应用的迁移脚本中执行：
+JFoundry 默认在启动期以只读方式校验 `<prefix>idempotency_record` 表、主键及 `(scope, idempotency_key)`
+唯一约束（默认 `MANUAL` 模式，无需 DDL 权限）。请将对应数据库的 DDL 模板复制到应用的迁移脚本中执行，
+或按[框架表结构管理](../persistence/schema-management.md)显式引入 `jfoundry-schema-migrator-jdbc`：
 
 - `jfoundry/sql/idempotency/mysql/create_idempotency_record.sql`
 - `jfoundry/sql/idempotency/postgresql/create_idempotency_record.sql`
@@ -63,7 +65,7 @@ Quarkus 通过 SmallRye `@ConfigMapping`（`QuarkusIdempotencyConfig`）绑定�
 
 | 配置键 | 默认值 | 校验规则 |
 |---|---|---|
-| `jfoundry.idempotency.table-name` | `jfoundry_idempotency_record` | 匹配 `[A-Za-z_][A-Za-z_0-9]{0,63}` |
+| `jfoundry.idempotency.table-prefix` | `jfoundry_` | 匹配 `(?:[A-Za-z_][A-Za-z_0-9]{0,29})?`（派生 `<prefix>idempotency_record`） |
 | `jfoundry.idempotency.default-lease` | `60s` | 正时长 |
 | `jfoundry.idempotency.default-retention` | `7d` | 正时长 |
 

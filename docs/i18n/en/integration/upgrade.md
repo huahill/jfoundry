@@ -76,3 +76,29 @@ public final class OrderRepository
 A repository built with the `EntityManager`-only constructor still runs on the JVM, but Native Image
 analysis cannot resolve those calls and the native build fails. Spring Boot and Helidon repository
 assembly is unchanged.
+
+## Unified Table Prefix And Startup Schema Verification
+
+All four JDBC storage capabilities (`workflow`, `outbox`, `inbox`, and `idempotency`) now derive
+their physical table names from a unified `table-prefix` property (default `jfoundry_`) and run
+read-only startup schema verification by default:
+
+1. **Replace removed `table-name` configuration**:
+   - Replace `jfoundry.outbox.table-name` with `jfoundry.outbox.table-prefix` (physical table
+     `<prefix>outbox_event`).
+   - Replace `jfoundry.idempotency.table-name` with `jfoundry.idempotency.table-prefix` (physical
+     table `<prefix>idempotency_record`).
+   - If you previously used an arbitrary table name that does not follow `<prefix><suffix>`, rename
+     the table in your migration or align the prefix before upgrading.
+2. **Update direct JDBC store constructors**:
+   - `JdbcOutboxMessageStore` and `JdbcIdempotencyStore` now accept a `tablePrefix` instead of a
+     full table name (for example, `new JdbcOutboxMessageStore(access, "app_")`).
+3. **Verify existing tables before startup**:
+   - In the default `MANUAL` mode, startup fails immediately when any active store's `REQUIRED`
+     tables, columns, primary keys, or unique constraints are missing. No DDL privileges are needed.
+   - Databases upgraded from 2.0.0 with `jfoundry_workflow_task` missing the three `V002` task
+     indexes still start with a persistent `WARN` unless
+     `jfoundry.schema.validation.fail-on-recommended=true` is enabled. Apply
+     `jfoundry/sql/workflow/{mysql,postgresql}/migrations/V002__add_workflow_task_indexes.sql`
+     through your migration tool or opt into `jfoundry-schema-migrator-jdbc` as described in
+     [Framework Schema Management](../persistence/schema-management.md).

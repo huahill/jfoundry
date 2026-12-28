@@ -351,7 +351,11 @@ The default CDI bean `JdbcInboxMessageStore` uses the JPA transaction connection
 The default `InboxTemplate` uses `TransactionRunner` for claim, processing and failure transactions.
 
 The application remains responsible for copying the Inbox SQL template into its migration process
-and maintaining the `jfoundry_inbox_message` table. This capability assembles persistence only. It
+and maintaining the `<prefix>inbox_message` table. Adding any JPA store extension
+(`jfoundry-{workflow,outbox,inbox,idempotency}-jpa-quarkus-runtime`) automatically includes
+`jfoundry-schema-quarkus-runtime` for read-only startup schema verification (`MANUAL` mode by
+default) and Native Image SQL resource registration; see
+[Framework Schema Management](../persistence/schema-management.md). This capability assembles persistence only. It
 does not provide a dispatcher, scheduler, serializer, automatic event externalization, or a starter.
 
 ## Problem Details (RFC 9457)
