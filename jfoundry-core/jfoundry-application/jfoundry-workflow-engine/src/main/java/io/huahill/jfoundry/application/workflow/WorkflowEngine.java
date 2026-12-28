@@ -14,8 +14,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
 import static io.huahill.jfoundry.application.transaction.TransactionPropagation.*;
@@ -29,6 +31,8 @@ public final class WorkflowEngine {
 
     private static final TransactionOptions SHORT = TransactionOptions.builder().propagation(REQUIRES_NEW).build();
     private static final TransactionOptions OUTSIDE = TransactionOptions.builder().propagation(NOT_SUPPORTED).build();
+    private static final int MAX_TRANSIENT_ATTEMPTS = 3;
+    private static final long BASE_RETRY_BACKOFF_MS = 15L;
     private final WorkflowStore store;
     private final TransactionRunner transactions;
     private final Handlers handlers;
@@ -190,7 +194,7 @@ public final class WorkflowEngine {
         String cursor = "";
         while (true) {
             var after = cursor;
-            var page = transactions.call(SHORT, () -> store.candidates(clock.instant(), after, 64));
+            var page = retryTransient(() -> transactions.call(SHORT, () -> store.candidates(clock.instant(), after, 64)));
             for (var id : page) if (visit.test(id)) return true;
             if (page.size() < 64) return false;
             cursor = page.getLast();
@@ -203,7 +207,7 @@ public final class WorkflowEngine {
 
     boolean dispatch(String worker, Heartbeats heartbeats) {
         return scan(id -> {
-            var step = transactions.call(SHORT, () -> claim(id, worker));
+            var step = retryTransient(() -> transactions.call(SHORT, () -> claim(id, worker)));
             step.claim().ifPresent(claim -> {
                 var stop = heartbeats.start(claim);
                 try {
@@ -299,7 +303,10 @@ public final class WorkflowEngine {
                     }
                 });
             } catch (BusinessFailure failure) {
-                transactions.run(SHORT, () -> settle(claim, failure.result));
+                retryTransient(() -> {
+                    transactions.run(SHORT, () -> settle(claim, failure.result));
+                    return null;
+                });
             }
             return;
         }
@@ -313,7 +320,10 @@ public final class WorkflowEngine {
                 return new TaskResult.Failure("EXECUTION_UNCONFIRMED", true, OutcomeCertainty.UNKNOWN);
             }
         });
-        transactions.run(SHORT, () -> settle(claim, result));
+        retryTransient(() -> {
+            transactions.run(SHORT, () -> settle(claim, result));
+            return null;
+        });
     }
 
     private static final class BusinessFailure extends RuntimeException {
@@ -346,7 +356,7 @@ public final class WorkflowEngine {
     }
 
     boolean recoverExpired() {
-        return scan(id -> transactions.call(SHORT, () -> {
+        return scan(id -> retryTransient(() -> transactions.call(SHORT, () -> {
             var revision = locked(id);
             if (revision.workflow.status() != RUNNING) return false;
             var now = clock.instant();
@@ -359,7 +369,7 @@ public final class WorkflowEngine {
                 }
             }
             return false;
-        }));
+        })));
     }
 
     void renew(Claim claim) {
@@ -367,13 +377,47 @@ public final class WorkflowEngine {
     }
 
     private Task changeAttempt(Claim claim, UnaryOperator<Task> update) {
-        return transactions.call(SHORT, () -> {
+        return retryTransient(() -> transactions.call(SHORT, () -> {
             var revision = locked(claim.workflowId());
             var changed = update.apply(revision.tasks.get(claim.key()));
             revision.tasks.put(claim.key(), changed);
             save(revision);
             return changed;
-        });
+        }));
+    }
+
+    private static <T> T retryTransient(Supplier<T> action) {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                return action.get();
+            } catch (RuntimeException failure) {
+                if (attempt >= MAX_TRANSIENT_ATTEMPTS || !isTransient(failure)) {
+                    throw failure;
+                }
+                sleepBeforeRetry(attempt);
+            }
+        }
+    }
+
+    private static boolean isTransient(Throwable failure) {
+        Throwable cursor = failure;
+        while (cursor != null) {
+            if (cursor instanceof TransientWorkflowStoreException) {
+                return true;
+            }
+            cursor = cursor.getCause();
+        }
+        return false;
+    }
+
+    private static void sleepBeforeRetry(int attempt) {
+        long delayMs = BASE_RETRY_BACKOFF_MS * (1L << (attempt - 1))
+                + ThreadLocalRandom.current().nextLong(BASE_RETRY_BACKOFF_MS);
+        try {
+            Thread.sleep(delayMs);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private final class Execution implements TaskContext {

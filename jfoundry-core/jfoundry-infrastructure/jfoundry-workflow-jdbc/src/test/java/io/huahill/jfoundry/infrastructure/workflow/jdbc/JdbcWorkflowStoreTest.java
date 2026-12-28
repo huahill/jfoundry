@@ -107,6 +107,27 @@ class JdbcWorkflowStoreTest {
         }
     }
 
+    @Test
+    void detectsAndTranslatesSqlDeadlockIntoTransientWorkflowStoreException() {
+        var mysqlDeadlock = new java.sql.BatchUpdateException(
+                "Deadlock found when trying to get lock", "40001", 1213, new int[0],
+                new java.sql.SQLException("Deadlock", "40001", 1213));
+        assertTrue(JdbcWorkflowStore.isTransientContention(
+                new IllegalStateException("JDBC store operation failed", mysqlDeadlock)));
+        assertTrue(JdbcWorkflowStore.isTransientContention(
+                new java.sql.SQLException("deadlock detected", "40P01", 0)));
+        assertFalse(JdbcWorkflowStore.isTransientContention(
+                new java.sql.SQLException("syntax error", "42000", 1064)));
+
+        var failingStore = new JdbcWorkflowStore(new JdbcConnectionAccess() {
+            @Override
+            public <T> T connected(java.util.function.Function<Connection, T> work) {
+                throw new IllegalStateException("JDBC store operation failed", mysqlDeadlock);
+            }
+        }, "");
+        assertThrows(TransientWorkflowStoreException.class, () -> failingStore.find("wf-1"));
+    }
+
     private static JdbcWorkflowStore store(Connection connection) {
         return new JdbcWorkflowStore(JdbcConnectionAccess.borrowed(connection), "");
     }
