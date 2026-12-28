@@ -326,30 +326,29 @@ class WorkflowEngineTest {
     }
 
     @Test
-    void runtimeTickRotatesCursorSoHighIdsAreNotStarved() throws Exception {
+    void runtimeTickPrioritizesOldestWorkflowAcrossStepsToMinimizeInFlightLatency() throws Exception {
         var executed = new java.util.concurrent.CopyOnWriteArrayList<String>();
-        var allDone = new java.util.concurrent.CountDownLatch(3);
-        var def = new WorkflowDefinition("fair", sequence("root", task("a", "work")), 1);
-        handlers.register("work", ctx -> {
-            executed.add(ctx.workflowId());
-            if ("00-first".equals(ctx.workflowId())) {
-                // Insert a new lexicographically smaller workflow while ff-high is waiting.
-                var cutIn = Workflow.submit("00-cut-in", def);
-                store.insert(WorkflowRevision.create(cutIn, clock.instant()));
-            }
+        var allDone = new java.util.concurrent.CountDownLatch(4);
+        var def = new WorkflowDefinition("fifo", sequence("root", task("a", "step-a"), task("b", "step-b")), 1);
+        handlers.register("step-a", ctx -> {
+            executed.add(ctx.workflowId() + ":a");
             allDone.countDown();
             return TaskResult.success();
         });
-        for (var id : List.of("00-first", "ff-high")) {
-            store.insert(WorkflowRevision.create(Workflow.submit(id, def), clock.instant()));
-        }
+        handlers.register("step-b", ctx -> {
+            executed.add(ctx.workflowId() + ":b");
+            allDone.countDown();
+            return TaskResult.success();
+        });
+        String first = engine.submit(def);
+        String second = engine.submit(def);
         store.expiredOnly = true;
         try (var runtime = new WorkflowRuntime(engine, "pod", 1, error -> fail(error))) {
             runtime.start(Duration.ofMillis(20));
             assertTrue(allDone.await(5, java.util.concurrent.TimeUnit.SECONDS));
         }
-        // Round-robin cursor advances past 00-first to ff-high before wrapping back to 00-cut-in.
-        assertEquals(List.of("00-first", "ff-high", "00-cut-in"), executed);
+        // Monotonic UUIDv7 ordering completes the oldest workflow end-to-end before starting newer ones.
+        assertEquals(List.of(first + ":a", first + ":b", second + ":a", second + ":b"), executed);
     }
 
     static class Memory implements WorkflowStore, TransactionRunner {
@@ -366,7 +365,11 @@ class WorkflowEngineTest {
             return find(id);
         }
         public List<String> candidates(Instant now, String after, int limit) {
-            return data.keySet().stream().filter(k -> k.compareTo(after) > 0).sorted().limit(limit).toList();
+            return data.values().stream()
+                    .filter(s -> s.workflow().status() == WAITING || s.workflow().status() == RUNNING)
+                    .map(s -> s.workflow().id())
+                    .filter(k -> k.compareTo(after) > 0)
+                    .sorted().limit(limit).toList();
         }
         public List<String> expiredCandidates(Instant now, String after, int limit) {
             if (expiredOnly) {
