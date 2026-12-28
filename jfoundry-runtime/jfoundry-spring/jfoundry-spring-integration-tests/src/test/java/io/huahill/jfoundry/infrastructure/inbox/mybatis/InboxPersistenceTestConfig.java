@@ -9,7 +9,10 @@ import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseType;
 import javax.sql.DataSource;
 
 @SpringBootConfiguration
-@EnableAutoConfiguration
+@EnableAutoConfiguration(excludeName = {
+        "io.huahill.jfoundry.autoconfigure.outbox.persistence.OutboxJdbcAutoConfiguration",
+        "io.huahill.jfoundry.autoconfigure.idempotency.IdempotencyJdbcAutoConfiguration"
+})
 public class InboxPersistenceTestConfig {
 
     @Bean

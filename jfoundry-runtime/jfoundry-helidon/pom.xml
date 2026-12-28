@@ -81,6 +81,7 @@
         <subproject>jfoundry-domain-event-outbox-helidon</subproject>
         <subproject>jfoundry-persistence-helidon</subproject>
         <subproject>jfoundry-persistence-jpa-helidon</subproject>
+        <subproject>jfoundry-schema-helidon</subproject>
         <subproject>jfoundry-web-helidon</subproject>
         <subproject>jfoundry-restclient-helidon</subproject>
         <subproject>jfoundry-outbox-helidon</subproject>

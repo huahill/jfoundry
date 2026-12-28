@@ -133,6 +133,12 @@
 
       <dependency>
         <groupId>io.github.huahill</groupId>
+        <artifactId>jfoundry-schema-helidon</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+
+      <dependency>
+        <groupId>io.github.huahill</groupId>
         <artifactId>jfoundry-restclient-helidon</artifactId>
         <version>${project.version}</version>
       </dependency>

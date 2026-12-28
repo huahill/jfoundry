@@ -27,7 +27,7 @@ public final class QuarkusJpaIdempotencyProducer {
     @Produces
     @DefaultBean
     @Singleton
-    IdempotencyStore idempotencyStore(EntityManager entityManager, QuarkusIdempotencyConfig config) {
+    JdbcIdempotencyStore idempotencyStore(EntityManager entityManager, QuarkusIdempotencyConfig config) {
         QuarkusIdempotencyConfig.validate(config);
         return new JdbcIdempotencyStore(new JpaConnectionAccess(entityManager), config.tablePrefix());
     }

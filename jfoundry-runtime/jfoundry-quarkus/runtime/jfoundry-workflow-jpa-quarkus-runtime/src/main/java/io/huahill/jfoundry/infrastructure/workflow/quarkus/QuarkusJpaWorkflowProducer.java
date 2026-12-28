@@ -31,7 +31,7 @@ import java.util.UUID;
 public class QuarkusJpaWorkflowProducer {
     @Produces
     @Singleton
-    WorkflowStore workflowStore(EntityManager manager, QuarkusWorkflowConfig config) {
+    JdbcWorkflowStore workflowStore(EntityManager manager, QuarkusWorkflowConfig config) {
         QuarkusWorkflowConfig.validate(config);
         return new JdbcWorkflowStore(new JpaConnectionAccess(manager), config.tablePrefix());
     }

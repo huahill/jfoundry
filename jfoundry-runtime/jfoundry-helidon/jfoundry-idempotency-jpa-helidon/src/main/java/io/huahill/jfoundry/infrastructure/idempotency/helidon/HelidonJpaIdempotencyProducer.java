@@ -31,7 +31,7 @@ public class HelidonJpaIdempotencyProducer {
 
     @Produces
     @Singleton
-    IdempotencyStore idempotencyStore(Config config) {
+    JdbcIdempotencyStore idempotencyStore(Config config) {
         var settings = HelidonIdempotencyConfig.from(config);
         // The Helidon JTA wrapper does not implement the JPA 3.2 connection callback.
         return new JdbcIdempotencyStore(

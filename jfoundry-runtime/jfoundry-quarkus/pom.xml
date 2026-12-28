@@ -42,6 +42,7 @@
         <subproject>runtime/jfoundry-idempotency-jpa-quarkus-runtime</subproject>
         <subproject>runtime/jfoundry-workflow-jpa-quarkus-runtime</subproject>
         <subproject>runtime/jfoundry-persistence-jpa-quarkus-runtime</subproject>
+        <subproject>runtime/jfoundry-schema-quarkus-runtime</subproject>
         <subproject>runtime/jfoundry-lock-redisson-quarkus-runtime</subproject>
         <subproject>deployment/jfoundry-transaction-quarkus-deployment</subproject>
         <subproject>deployment/jfoundry-domain-event-quarkus-deployment</subproject>
@@ -58,6 +59,7 @@
         <subproject>deployment/jfoundry-idempotency-jpa-quarkus-deployment</subproject>
         <subproject>deployment/jfoundry-workflow-jpa-quarkus-deployment</subproject>
         <subproject>deployment/jfoundry-persistence-jpa-quarkus-deployment</subproject>
+        <subproject>deployment/jfoundry-schema-quarkus-deployment</subproject>
         <subproject>deployment/jfoundry-lock-redisson-quarkus-deployment</subproject>
         <subproject>jfoundry-quarkus-integration-tests</subproject>
     </subprojects>

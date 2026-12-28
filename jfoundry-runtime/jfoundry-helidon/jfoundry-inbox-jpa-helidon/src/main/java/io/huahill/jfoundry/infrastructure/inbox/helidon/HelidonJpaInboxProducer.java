@@ -19,7 +19,7 @@ public final class HelidonJpaInboxProducer {
     static final String TABLE_PREFIX_KEY = "jfoundry.inbox.table-prefix";
 
     @Produces
-    InboxMessageStore inboxMessageStore(EntityManager entityManager, Config config) {
+    JdbcInboxMessageStore inboxMessageStore(EntityManager entityManager, Config config) {
         return new JdbcInboxMessageStore(
                 new JpaConnectionAccess(() -> (EntityManager) entityManager.getDelegate()),
                 resolveTablePrefix(config));

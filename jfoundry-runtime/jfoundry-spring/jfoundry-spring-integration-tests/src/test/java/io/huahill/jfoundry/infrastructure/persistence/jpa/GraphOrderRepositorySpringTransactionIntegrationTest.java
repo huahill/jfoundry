@@ -44,7 +44,11 @@ class GraphOrderRepositorySpringTransactionIntegrationTest {
     }
 
     @SpringBootConfiguration(proxyBeanMethods = false)
-    @EnableAutoConfiguration
+    @EnableAutoConfiguration(excludeName = {
+            "io.huahill.jfoundry.autoconfigure.outbox.persistence.OutboxJdbcAutoConfiguration",
+            "io.huahill.jfoundry.autoconfigure.inbox.InboxJdbcAutoConfiguration",
+            "io.huahill.jfoundry.autoconfigure.idempotency.IdempotencyJdbcAutoConfiguration"
+    })
     @EntityScan(basePackageClasses = GraphOrderEntity.class)
     static class TestApplication {
 

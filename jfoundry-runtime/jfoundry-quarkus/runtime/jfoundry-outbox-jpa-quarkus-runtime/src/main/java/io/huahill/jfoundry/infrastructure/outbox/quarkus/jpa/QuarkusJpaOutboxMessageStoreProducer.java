@@ -19,7 +19,7 @@ public final class QuarkusJpaOutboxMessageStoreProducer {
 
     @Produces
     @DefaultBean
-    OutboxMessageStore outboxMessageStore(EntityManager entityManager, Config config) {
+    JdbcOutboxMessageStore outboxMessageStore(EntityManager entityManager, Config config) {
         return new JdbcOutboxMessageStore(new JpaConnectionAccess(entityManager), resolveTablePrefix(config));
     }
 

@@ -17,7 +17,7 @@ public final class HelidonJpaOutboxMessageStoreProducer {
     static final String REMOVED_TABLE_NAME_KEY = "jfoundry.outbox.table-name";
 
     @Produces
-    OutboxMessageStore outboxMessageStore(EntityManager entityManager, Config config) {
+    JdbcOutboxMessageStore outboxMessageStore(EntityManager entityManager, Config config) {
         return new JdbcOutboxMessageStore(
                 new JpaConnectionAccess(() -> (EntityManager) entityManager.getDelegate()),
                 resolveTablePrefix(config));

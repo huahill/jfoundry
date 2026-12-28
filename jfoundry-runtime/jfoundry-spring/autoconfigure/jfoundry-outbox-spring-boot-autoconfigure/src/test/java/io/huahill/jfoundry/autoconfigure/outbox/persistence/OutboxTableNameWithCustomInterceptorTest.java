@@ -26,10 +26,9 @@ import static org.assertj.core.api.Assertions.assertThat;
                 "jfoundry.outbox.dispatcher.enabled=false",
                 "spring.autoconfigure.exclude=io.huahill.jfoundry.autoconfigure.outbox.dispatcher.OutboxDispatcherAutoConfiguration",
                 "spring.datasource.url=jdbc:h2:mem:jfoundry-custom-interceptor;DB_CLOSE_DELAY=-1",
-                "spring.sql.init.schema-locations=classpath:outbox_event.sql"
+                "spring.sql.init.schema-locations=classpath:outbox_event.sql,classpath:outbox_custom_table.sql,classpath:jfoundry/sql/inbox/common/create_inbox_message.sql"
         }
 )
-@Sql(scripts = "classpath:outbox_custom_table.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
 class OutboxTableNameWithCustomInterceptorTest {
 
     @SpringBootConfiguration

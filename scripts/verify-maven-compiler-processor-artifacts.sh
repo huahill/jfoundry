@@ -86,6 +86,10 @@ verify_spring_metadata \
     'jfoundry-runtime/jfoundry-spring/autoconfigure/jfoundry-idempotency-spring-boot-autoconfigure' \
     'jfoundry-idempotency-spring-boot-autoconfigure' \
     'jfoundry.idempotency.table-prefix'
+verify_spring_metadata \
+    'jfoundry-runtime/jfoundry-spring/autoconfigure/jfoundry-schema-spring-boot-autoconfigure' \
+    'jfoundry-schema-spring-boot-autoconfigure' \
+    'jfoundry.schema.migration.mode'
 
 verify_quarkus_build_steps \
     'jfoundry-runtime/jfoundry-quarkus/deployment/jfoundry-transaction-quarkus-deployment' \
@@ -143,5 +147,9 @@ verify_quarkus_build_steps \
     'jfoundry-runtime/jfoundry-quarkus/deployment/jfoundry-lock-redisson-quarkus-deployment' \
     'jfoundry-lock-redisson-quarkus-deployment' \
     'io.huahill.jfoundry.quarkus.lock.redisson.deployment.RedissonLockProcessor'
+verify_quarkus_build_steps \
+    'jfoundry-runtime/jfoundry-quarkus/deployment/jfoundry-schema-quarkus-deployment' \
+    'jfoundry-schema-quarkus-deployment' \
+    'io.huahill.jfoundry.quarkus.schema.deployment.SchemaProcessor'
 
 echo "Maven compiler processor artifact verification passed."

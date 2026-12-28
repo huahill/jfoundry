@@ -29,7 +29,11 @@ import java.util.Map;
 /// Mirrors the OutboxPersistenceTestConfig pattern in jfoundry-outbox-mybatis-plus:
 /// embedded H2 plus explicit @SpringBootConfiguration and @MapperScan.
 @SpringBootConfiguration
-@EnableAutoConfiguration
+@EnableAutoConfiguration(excludeName = {
+        "io.huahill.jfoundry.autoconfigure.outbox.persistence.OutboxJdbcAutoConfiguration",
+        "io.huahill.jfoundry.autoconfigure.inbox.InboxJdbcAutoConfiguration",
+        "io.huahill.jfoundry.autoconfigure.idempotency.IdempotencyJdbcAutoConfiguration"
+})
 @MapperScan(basePackageClasses = TestOrderMapper.class)
 class PersistenceTestConfig {
 

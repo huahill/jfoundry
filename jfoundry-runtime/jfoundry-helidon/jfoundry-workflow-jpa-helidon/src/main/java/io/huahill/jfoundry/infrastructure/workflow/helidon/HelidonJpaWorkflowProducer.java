@@ -37,7 +37,7 @@ public class HelidonJpaWorkflowProducer {
 
     @Produces
     @Singleton
-    WorkflowStore workflowStore(Config config) {
+    JdbcWorkflowStore workflowStore(Config config) {
         var settings = HelidonWorkflowConfig.from(config);
         // The Helidon JTA wrapper does not implement the JPA 3.2 connection callback.
         return new JdbcWorkflowStore(

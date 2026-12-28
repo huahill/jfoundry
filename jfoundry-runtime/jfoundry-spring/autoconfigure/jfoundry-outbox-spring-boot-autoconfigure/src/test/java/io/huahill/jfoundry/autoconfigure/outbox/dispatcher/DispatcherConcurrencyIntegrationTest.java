@@ -46,7 +46,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         "jfoundry.outbox.dispatcher.enabled=false",
         "jfoundry.outbox.dispatcher.batch-size=100",
         "spring.datasource.url=jdbc:h2:mem:jfoundry-dispatcher-concurrency-test;DB_CLOSE_DELAY=-1",
-        "spring.sql.init.schema-locations=classpath:outbox_event.sql"
+        "spring.sql.init.schema-locations=classpath:outbox_event.sql,classpath:jfoundry/sql/inbox/common/create_inbox_message.sql"
 })
 class DispatcherConcurrencyIntegrationTest {
 

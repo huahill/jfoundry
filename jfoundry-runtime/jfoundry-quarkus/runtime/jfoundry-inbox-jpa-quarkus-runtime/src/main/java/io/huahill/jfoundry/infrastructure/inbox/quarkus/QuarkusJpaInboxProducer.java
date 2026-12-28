@@ -21,7 +21,7 @@ public final class QuarkusJpaInboxProducer {
 
     @Produces
     @DefaultBean
-    InboxMessageStore inboxMessageStore(EntityManager entityManager, Config config) {
+    JdbcInboxMessageStore inboxMessageStore(EntityManager entityManager, Config config) {
         return new JdbcInboxMessageStore(new JpaConnectionAccess(entityManager), resolveTablePrefix(config));
     }
 
