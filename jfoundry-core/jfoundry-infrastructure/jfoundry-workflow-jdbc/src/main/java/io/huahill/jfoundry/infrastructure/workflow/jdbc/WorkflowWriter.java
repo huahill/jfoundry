@@ -9,9 +9,11 @@ import org.jspecify.annotations.Nullable;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.ConcurrentModificationException;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 record WorkflowWriter(Statements sql) {
@@ -67,6 +69,8 @@ record WorkflowWriter(Statements sql) {
         var taskRows = new ArrayList<@Nullable Object[]>();
         var attemptRows = new ArrayList<@Nullable Object[]>();
         collectGroup(snapshot, definition.root(), null, 1, stageRows, taskRows, attemptRows);
+        taskRows.sort(Comparator.comparing(row -> String.valueOf(row[0])));
+        attemptRows.sort(Comparator.comparing(row -> String.valueOf(row[0])));
         sql.writeBatch(INSERT_STAGE, stageRows);
         sql.writeBatch(INSERT_TASK, taskRows);
         sql.writeBatch(INSERT_ATTEMPT, attemptRows);
@@ -124,6 +128,7 @@ record WorkflowWriter(Statements sql) {
                     stage.status(), stage.version(), flow.id(), stage.id(), stage.version()
             });
         }
+        stageRows.sort(Comparator.comparing(row -> String.valueOf(row[3])));
         sql.writeBatch(UPDATE_STAGE, stageRows);
 
         var taskRows = new ArrayList<@Nullable Object[]>(snapshot.tasks().size());
@@ -135,6 +140,7 @@ record WorkflowWriter(Statements sql) {
             });
             if (!task.attempts().isEmpty()) tasksWithAttempts.add(task);
         }
+        taskRows.sort(Comparator.comparing(row -> String.valueOf(row[8])));
         sql.writeBatch(UPDATE_TASK, taskRows);
 
         syncAttempts(flow.id(), tasksWithAttempts);
@@ -154,24 +160,28 @@ record WorkflowWriter(Statements sql) {
                         attemptKey(row.getString(1), row.getString(2)), row.getString(3)), workflowId);
 
         var insertRows = new ArrayList<@Nullable Object[]>();
-        var updateRows = new ArrayList<@Nullable Object[]>();
-        var updatedAttemptIds = new ArrayList<String>();
+        var updateEntries = new ArrayList<Map.Entry<String, @Nullable Object[]>>();
         for (var task : tasksWithAttempts) {
             var last = task.latest();
             var existing = existingOutcomes.get(attemptKey(task.id(), last.id()));
             if (existing == null) {
                 insertRows.add(attemptInsertRow(task.id(), task.attempts().size(), last));
             } else if (!existing.equals(last.outcome().name())) {
-                updateRows.add(new @Nullable Object[] {
+                updateEntries.add(Map.entry(last.id(), new @Nullable Object[] {
                         last.finished(), last.outcome(), last.certainty(), last.detail(), last.id(), task.id()
-                });
-                updatedAttemptIds.add(last.id());
+                }));
             }
+        }
+        insertRows.sort(Comparator.comparing(row -> String.valueOf(row[0])));
+        updateEntries.sort(Comparator.comparing(Map.Entry::getKey));
+        var updateRows = new ArrayList<@Nullable Object[]>(updateEntries.size());
+        for (var entry : updateEntries) {
+            updateRows.add(entry.getValue());
         }
         sql.writeBatch(INSERT_ATTEMPT, insertRows);
         int[] counts = sql.writeBatch(UPDATE_ATTEMPT, updateRows);
         for (int i = 0; i < counts.length; i++) {
-            if (counts[i] == 0) throw new ConcurrentModificationException(updatedAttemptIds.get(i));
+            if (counts[i] == 0) throw new ConcurrentModificationException(updateEntries.get(i).getKey());
         }
     }
 
@@ -196,7 +206,9 @@ record WorkflowWriter(Statements sql) {
     private void insertEvents(String id, List<io.huahill.jfoundry.application.workflow.WorkflowEvent> events,
                               long afterEventNo) throws SQLException {
         var rows = new ArrayList<@Nullable Object[]>();
-        for (var event : events) {
+        var sorted = new ArrayList<>(events);
+        sorted.sort(Comparator.comparingLong(io.huahill.jfoundry.application.workflow.WorkflowEvent::number));
+        for (var event : sorted) {
             if (event.number() <= afterEventNo) continue;
             rows.add(new @Nullable Object[] {
                     UUID.randomUUID().toString(), id, event.number(), event.kind(), event.occurredAt(), event.round()
