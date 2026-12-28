@@ -1,5 +1,6 @@
 package io.huahill.jfoundry.application.workflow;
 
+import io.huahill.jfoundry.application.exception.ExternalAccessException;
 import io.huahill.jfoundry.application.transaction.TransactionCallback;
 import io.huahill.jfoundry.application.transaction.TransactionOptions;
 import io.huahill.jfoundry.application.transaction.TransactionRunner;
@@ -67,7 +68,13 @@ class WorkflowTransientRetryTest {
 
         engine.submit(new WorkflowDefinition("order.exhaust", sequence("root", task("step-1", "step.one")), 1));
         assertThatThrownBy(() -> engine.dispatch("worker-1"))
-                .isInstanceOf(TransientWorkflowStoreException.class);
+                .isInstanceOf(TransientWorkflowStoreException.class)
+                .isInstanceOf(ExternalAccessException.class)
+                .satisfies(failure -> {
+                    var external = (ExternalAccessException) failure;
+                    assertThat(external.publicDetail()).isEmpty();
+                    assertThat(external.publicDetailCode()).isEmpty();
+                });
         assertThat(updateCalls.get()).isEqualTo(3);
     }
 
