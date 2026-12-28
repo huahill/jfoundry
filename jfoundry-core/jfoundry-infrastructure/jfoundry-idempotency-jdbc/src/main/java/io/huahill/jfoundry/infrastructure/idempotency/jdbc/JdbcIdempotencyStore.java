@@ -16,6 +16,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -317,14 +318,14 @@ public final class JdbcIdempotencyStore implements IdempotencyStore {
                     batchSize,
                     row -> row.getString(1),
                     now);
-            int deleted = 0;
-            for (String id : ids) {
-                deleted += sql.write(
-                        "DELETE FROM " + tableName
-                                + " WHERE id = ? AND status IN ('COMPLETED', 'FAILED_RETRYABLE')",
-                        id);
+            if (ids.isEmpty()) {
+                return 0;
             }
-            return deleted;
+            String placeholders = String.join(",", Collections.nCopies(ids.size(), "?"));
+            return sql.write(
+                    "DELETE FROM " + tableName
+                            + " WHERE id IN (" + placeholders + ") AND status IN ('COMPLETED', 'FAILED_RETRYABLE')",
+                    ids.toArray());
         });
     }
 

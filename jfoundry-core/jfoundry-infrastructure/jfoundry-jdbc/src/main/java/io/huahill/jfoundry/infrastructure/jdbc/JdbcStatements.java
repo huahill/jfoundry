@@ -65,6 +65,13 @@ public final class JdbcStatements {
         return query(limited.sql(), reader, limited.parameters().toArray());
     }
 
+    public <T> List<T> queryLimitedForUpdateSkipLocked(String sql, int rows, Read<T> reader, @Nullable Object... args)
+            throws SQLException {
+        if (rows <= 0) throw new IllegalArgumentException("Row limit must be positive");
+        var limited = dialect.limitForUpdateSkipLocked(new JdbcQuery(sql, Arrays.asList(args)), rows);
+        return query(limited.sql(), reader, limited.parameters().toArray());
+    }
+
     public int write(String sql, @Nullable Object... args) throws SQLException {
         try (var statement = prepare(sql, args)) {
             return statement.executeUpdate();

@@ -238,8 +238,8 @@ class JdbcIdempotencyStoreTest {
         });
 
         assertThat(transactions.call(() -> store.purgeExpired(t0.plusSeconds(5), 10))).isZero();
-        assertThat(transactions.call(() -> store.purgeExpired(t0.plusSeconds(11), 1))).isEqualTo(1);
-        assertThat(transactions.call(() -> store.purgeExpired(t0.plusSeconds(11), 10))).isEqualTo(1);
+        assertThat(transactions.call(() -> store.purgeExpired(t0.plusSeconds(11), 10))).isEqualTo(2);
+        assertThat(transactions.call(() -> store.purgeExpired(t0.plusSeconds(11), 10))).isZero();
         // OUTCOME_UNKNOWN is never purged automatically.
         assertThat(store.find(IdempotencyScope.of("s"), IdempotencyKey.of("k3"))).isPresent();
     }

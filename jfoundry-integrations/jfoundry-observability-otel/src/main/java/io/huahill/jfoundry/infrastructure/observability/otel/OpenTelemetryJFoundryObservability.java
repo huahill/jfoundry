@@ -132,6 +132,11 @@ public final class OpenTelemetryJFoundryObservability {
             }
 
             @Override
+            public Optional<WorkflowSnapshot> tryLock(String id) {
+                return observeUnchecked(WORKFLOW_STORE_LOCK, ignored -> SUCCESS, () -> delegate.tryLock(id));
+            }
+
+            @Override
             public List<String> candidates(Instant now, String after, int limit) {
                 return observeUnchecked(WORKFLOW_STORE_CANDIDATES, ignored -> SUCCESS,
                         () -> delegate.candidates(now, after, limit));

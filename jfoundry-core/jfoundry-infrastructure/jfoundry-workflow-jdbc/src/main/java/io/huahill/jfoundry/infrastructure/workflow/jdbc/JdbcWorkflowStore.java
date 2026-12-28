@@ -63,12 +63,17 @@ public class JdbcWorkflowStore implements WorkflowStore {
 
     @Override
     public Optional<WorkflowSnapshot> find(String id) {
-        return execute(false, sql -> new WorkflowReader(sql).read(id, false));
+        return execute(false, sql -> new WorkflowReader(sql).read(id, WorkflowReader.LockMode.NONE));
     }
 
     @Override
     public Optional<WorkflowSnapshot> lock(String id) {
-        return execute(true, sql -> new WorkflowReader(sql).read(id, true));
+        return execute(true, sql -> new WorkflowReader(sql).read(id, WorkflowReader.LockMode.FOR_UPDATE));
+    }
+
+    @Override
+    public Optional<WorkflowSnapshot> tryLock(String id) {
+        return execute(true, sql -> new WorkflowReader(sql).read(id, WorkflowReader.LockMode.SKIP_LOCKED));
     }
 
     @Override

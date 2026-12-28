@@ -9,6 +9,13 @@ import java.util.Optional;
 public interface WorkflowStore {
     Optional<WorkflowSnapshot> find(String id);
     Optional<WorkflowSnapshot> lock(String id);
+
+    /// Attempts to lock a workflow without waiting when the underlying store supports skip-locked reads.
+    /// Returns empty when the workflow is missing or locked by another worker.
+    default Optional<WorkflowSnapshot> tryLock(String id) {
+        return lock(id);
+    }
+
     List<String> candidates(Instant now, String after, int limit);
 
     /// Returns active workflows with expired leases or wait deadlines after the given cursor.

@@ -251,7 +251,9 @@ public final class WorkflowEngine {
     }
 
     private Dispatch claim(String id, String worker) {
-        var revision = locked(id);
+        var found = store.tryLock(id);
+        if (found.isEmpty()) return Dispatch.idle();
+        var revision = new WorkflowRevision(found.get());
         var workflow = revision.workflow;
         if (workflow.status() != WAITING && workflow.status() != RUNNING) return Dispatch.idle();
         var definition = workflow.definition();
@@ -382,7 +384,9 @@ public final class WorkflowEngine {
 
     boolean recoverExpired() {
         return scanExpired(id -> retryTransient(() -> transactions.call(SHORT, () -> {
-            var revision = locked(id);
+            var found = store.tryLock(id);
+            if (found.isEmpty()) return false;
+            var revision = new WorkflowRevision(found.get());
             if (revision.workflow.status() != RUNNING) return false;
             var now = clock.instant();
             for (var task : revision.tasks.values()) {
