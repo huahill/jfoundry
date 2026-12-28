@@ -18,9 +18,9 @@ For older versions, see [GitHub Releases](https://github.com/huahill/jfoundry/re
   scans from expired lease/deadline recovery.
 - Workflow SQL templates include task status, lease and timeout indexes to avoid
   full-table task scans during worker polling.
-- The JDBC Outbox store claims batches with `FOR UPDATE SKIP LOCKED` (on MySQL
-  and PostgreSQL) and a single batch `UPDATE`, and Outbox maintenance commits
-  each terminal cleanup batch in its own short transaction.
+- The JDBC Outbox store claims batches with a single batch `UPDATE` (with
+  cursor fallback on contention), and Outbox maintenance commits each terminal
+  cleanup batch in its own short transaction.
 - The JDBC Idempotency store deletes expired records in a single batch `DELETE`
   statement per call instead of one statement per row.
 

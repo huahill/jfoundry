@@ -153,11 +153,12 @@ public final class JdbcOutboxMessageStore implements OutboxMessageStore {
             OutboxMessage last = null;
             while (claimed.size() < limit) {
                 int remaining = limit - claimed.size();
-                // Lock and skip rows held by concurrent dispatchers when the dialect supports SKIP LOCKED;
-                // always advance the cursor past lost CAS races under repeatable-read snapshots.
+                // Always advance past lost CAS races, even under repeatable-read snapshots.
+                // Avoid FOR UPDATE SKIP LOCKED on the multi-status ORDER BY scan because MySQL locks
+                // every row examined before filesort + LIMIT, which can starve concurrent claimers.
                 var page = last == null
-                        ? sql.queryLimitedForUpdateSkipLocked(select + order, remaining, JdbcOutboxMessageStore::read, now)
-                        : sql.queryLimitedForUpdateSkipLocked(
+                        ? sql.queryLimited(select + order, remaining, JdbcOutboxMessageStore::read, now)
+                        : sql.queryLimited(
                                 select + " AND (occurred_at > ? OR (occurred_at = ? AND event_id > ?))" + order,
                                 remaining, JdbcOutboxMessageStore::read, now, last.getOccurredAt(),
                                 last.getOccurredAt(), last.getEventId());
