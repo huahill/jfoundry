@@ -2,7 +2,7 @@
 
 中文 | [English](README.md)
 
-[![变更日志](https://img.shields.io/badge/Keep_a_Changelog-2.0.0-E05735)](CHANGELOG.md) [变更日志](CHANGELOG.md)
+[![变更日志](https://img.shields.io/badge/Keep_a_Changelog-2.0.0-E05735)](CHANGELOG.md)
 
 ---
 
