@@ -11,6 +11,7 @@ import io.huahill.jfoundry.application.idempotency.IdempotencyStore;
 import io.huahill.jfoundry.domain.identifier.UuidV7;
 import io.huahill.jfoundry.infrastructure.jdbc.JdbcConnectionAccess;
 import io.huahill.jfoundry.infrastructure.jdbc.JdbcStatements;
+import io.huahill.jfoundry.infrastructure.jdbc.TablePrefix;
 import org.jspecify.annotations.Nullable;
 
 import java.sql.ResultSet;
@@ -24,7 +25,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.regex.Pattern;
 
 /// Runtime-neutral JDBC {@link IdempotencyStore} sharing the caller's transaction-bound connection.
 ///
@@ -32,9 +32,9 @@ import java.util.regex.Pattern;
 /// {@code jfoundry/sql/idempotency/{mysql,postgresql}/create_idempotency_record.sql}.
 public final class JdbcIdempotencyStore implements IdempotencyStore {
 
-    public static final String DEFAULT_TABLE_NAME = "jfoundry_idempotency_record";
+    public static final String LOGICAL_TABLE = "idempotency_record";
+    public static final String DEFAULT_TABLE_PREFIX = TablePrefix.DEFAULT;
 
-    private static final Pattern TABLE_NAME_PATTERN = Pattern.compile("[A-Za-z_][A-Za-z_0-9]{0,63}");
     private static final String LEASE_EXPIRED_CODE = "LEASE_EXPIRED";
     private static final String LEASE_EXPIRED_MESSAGE =
             "Previous remote execution lease expired before settlement";
@@ -45,25 +45,24 @@ public final class JdbcIdempotencyStore implements IdempotencyStore {
             """;
 
     private final JdbcConnectionAccess access;
+    private final String tablePrefix;
     private final String tableName;
     private final Map<String, IdempotencyInsertStrategy> strategies;
 
     public JdbcIdempotencyStore(JdbcConnectionAccess access) {
-        this(access, DEFAULT_TABLE_NAME, IdempotencyInsertSql.discover());
+        this(access, DEFAULT_TABLE_PREFIX, IdempotencyInsertSql.discover());
     }
 
-    public JdbcIdempotencyStore(JdbcConnectionAccess access, String tableName) {
-        this(access, tableName, IdempotencyInsertSql.discover());
+    public JdbcIdempotencyStore(JdbcConnectionAccess access, String tablePrefix) {
+        this(access, tablePrefix, IdempotencyInsertSql.discover());
     }
 
     /// Uses only the supplied insert strategies without {@link java.util.ServiceLoader} discovery.
-    public JdbcIdempotencyStore(JdbcConnectionAccess access, String tableName,
+    public JdbcIdempotencyStore(JdbcConnectionAccess access, String tablePrefix,
                                 IdempotencyInsertStrategy... strategies) {
         this.access = Objects.requireNonNull(access, "access must not be null");
-        if (tableName == null || !TABLE_NAME_PATTERN.matcher(tableName).matches()) {
-            throw new IllegalArgumentException("Invalid idempotency table name: " + tableName);
-        }
-        this.tableName = tableName;
+        this.tablePrefix = TablePrefix.validate(tablePrefix);
+        this.tableName = TablePrefix.table(this.tablePrefix, LOGICAL_TABLE);
         var byId = new HashMap<String, IdempotencyInsertStrategy>();
         for (var strategy : strategies) {
             String id = strategy.dialectId();
@@ -74,6 +73,12 @@ public final class JdbcIdempotencyStore implements IdempotencyStore {
         this.strategies = Map.copyOf(byId);
     }
 
+    /// Returns the configured SQL table prefix.
+    public String tablePrefix() {
+        return tablePrefix;
+    }
+
+    /// Returns the resolved physical idempotency table name.
     public String tableName() {
         return tableName;
     }

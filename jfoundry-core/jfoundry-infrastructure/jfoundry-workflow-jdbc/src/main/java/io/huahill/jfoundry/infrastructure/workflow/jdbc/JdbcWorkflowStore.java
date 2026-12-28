@@ -5,6 +5,7 @@ import io.huahill.jfoundry.application.workflow.WorkflowSnapshot;
 import io.huahill.jfoundry.application.workflow.WorkflowStore;
 import io.huahill.jfoundry.domain.workflow.WorkflowStatus;
 import io.huahill.jfoundry.infrastructure.jdbc.JdbcConnectionAccess;
+import io.huahill.jfoundry.infrastructure.jdbc.TablePrefix;
 
 import java.sql.SQLException;
 import java.time.Instant;
@@ -17,12 +18,18 @@ public class JdbcWorkflowStore implements WorkflowStore {
     private final JdbcConnectionAccess access;
     private final String prefix;
 
+    public JdbcWorkflowStore(JdbcConnectionAccess access) {
+        this(access, TablePrefix.DEFAULT);
+    }
+
     public JdbcWorkflowStore(JdbcConnectionAccess access, String prefix) {
         this.access = Objects.requireNonNull(access);
-        if (!prefix.matches("(?:[A-Za-z_][A-Za-z_0-9]{0,29})?")) {
-            throw new IllegalArgumentException("Invalid workflow table prefix");
-        }
-        this.prefix = prefix;
+        this.prefix = TablePrefix.validate(prefix);
+    }
+
+    /// Returns the configured SQL table prefix for the five workflow tables.
+    public String tablePrefix() {
+        return prefix;
     }
 
     @FunctionalInterface

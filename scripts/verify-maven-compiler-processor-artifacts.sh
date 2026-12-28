@@ -65,7 +65,11 @@ verify_quarkus_build_steps() {
 verify_spring_metadata \
     'jfoundry-runtime/jfoundry-spring/autoconfigure/jfoundry-outbox-spring-boot-autoconfigure' \
     'jfoundry-outbox-spring-boot-autoconfigure' \
-    'jfoundry.outbox.table-name'
+    'jfoundry.outbox.table-prefix'
+verify_spring_metadata \
+    'jfoundry-runtime/jfoundry-spring/autoconfigure/jfoundry-inbox-spring-boot-autoconfigure' \
+    'jfoundry-inbox-spring-boot-autoconfigure' \
+    'jfoundry.inbox.table-prefix'
 verify_spring_metadata \
     'jfoundry-runtime/jfoundry-spring/autoconfigure/jfoundry-restclient-spring-boot-autoconfigure' \
     'jfoundry-restclient-spring-boot-autoconfigure' \
@@ -81,7 +85,7 @@ verify_spring_metadata \
 verify_spring_metadata \
     'jfoundry-runtime/jfoundry-spring/autoconfigure/jfoundry-idempotency-spring-boot-autoconfigure' \
     'jfoundry-idempotency-spring-boot-autoconfigure' \
-    'jfoundry.idempotency.table-name'
+    'jfoundry.idempotency.table-prefix'
 
 verify_quarkus_build_steps \
     'jfoundry-runtime/jfoundry-quarkus/deployment/jfoundry-transaction-quarkus-deployment' \

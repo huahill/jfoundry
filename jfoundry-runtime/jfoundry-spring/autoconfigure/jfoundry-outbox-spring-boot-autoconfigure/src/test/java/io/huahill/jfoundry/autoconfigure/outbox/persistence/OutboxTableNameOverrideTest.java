@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(
         classes = OutboxTableNameOverrideTest.TestApp.class,
         properties = {
-                "jfoundry.outbox.table-name=custom_outbox",
+                "jfoundry.outbox.table-prefix=custom_",
                 // Disable the JDK worker so this test exercises only the persistence
                 // layer (append → TableNameHandler → custom_outbox). Otherwise the full
                 // autoconfig chain starts a JdkOutboxWorker whose polling may
@@ -60,7 +60,7 @@ class OutboxTableNameOverrideTest {
         // DB_CLOSE_DELAY=-1 keeps H2 data across tests, so @BeforeEach must clear both tables.
         // Otherwise evt-custom written by appendWritesToCustomTable pollutes the next test's
         // claim/assertion.
-        jdbc.update("DELETE FROM custom_outbox");
+        jdbc.update("DELETE FROM custom_outbox_event");
         jdbc.update("DELETE FROM jfoundry_outbox_event");
     }
 
@@ -71,7 +71,7 @@ class OutboxTableNameOverrideTest {
         repository.append(entry);
 
         Integer count = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM custom_outbox WHERE event_id = ?",
+                "SELECT COUNT(*) FROM custom_outbox_event WHERE event_id = ?",
                 Integer.class, "evt-custom");
         assertThat(count).isEqualTo(1);
 
@@ -88,8 +88,8 @@ class OutboxTableNameOverrideTest {
     /// otherwise traffic goes to the default table and silently claims no records.
     @Test
     void claimDispatchableReadsFromCustomTable() {
-        appendPending("evt-claim-1", "custom_outbox");
-        appendPending("evt-claim-2", "custom_outbox");
+        appendPending("evt-claim-1", "custom_outbox_event");
+        appendPending("evt-claim-2", "custom_outbox_event");
 
         List<OutboxMessage> claimed = repository.claimDispatchable(10, "pod-custom");
 
@@ -98,7 +98,7 @@ class OutboxTableNameOverrideTest {
 
         // Confirm both sides: custom_outbox status changed to DISPATCHING; jfoundry_outbox_event is empty.
         Integer dispatchingInCustom = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM custom_outbox WHERE status = 'DISPATCHING'",
+                "SELECT COUNT(*) FROM custom_outbox_event WHERE status = 'DISPATCHING'",
                 Integer.class);
         assertThat(dispatchingInCustom).isEqualTo(2);
 
@@ -116,11 +116,11 @@ class OutboxTableNameOverrideTest {
     @Test
     void recoverStuckDispatchingOperatesOnCustomTable() {
         // Build one stale DISPATCHING record in custom_outbox.
-        appendPending("evt-stuck", "custom_outbox");
+        appendPending("evt-stuck", "custom_outbox_event");
         repository.claimDispatchable(1, "pod-stuck");
         // Age claimed_at directly to 10 minutes ago to simulate a stale claim after pod crash.
         jdbc.update(
-                "UPDATE custom_outbox SET claimed_at = ? WHERE event_id = ?",
+                "UPDATE custom_outbox_event SET claimed_at = ? WHERE event_id = ?",
                 Instant.now().minus(Duration.ofMinutes(10)), "evt-stuck");
 
         int recovered = repository.recoverStuckDispatching(Instant.now().minus(Duration.ofMinutes(5)));
@@ -128,7 +128,7 @@ class OutboxTableNameOverrideTest {
         assertThat(recovered).isEqualTo(1);
 
         String status = jdbc.queryForObject(
-                "SELECT status FROM custom_outbox WHERE event_id = ?",
+                "SELECT status FROM custom_outbox_event WHERE event_id = ?",
                 String.class, "evt-stuck");
         assertThat(status).isEqualTo(OutboxMessageStatus.PENDING.name());
 
@@ -145,18 +145,18 @@ class OutboxTableNameOverrideTest {
     @Test
     void deleteByStatusAndOccurredAtBeforeOperatesOnCustomTable() {
         // Build one record that is PUBLISHED and whose occurred_at is older than cutoff.
-        appendPending("evt-published-old", "custom_outbox");
+        appendPending("evt-published-old", "custom_outbox_event");
         // Change status through direct SQL, bypassing the markPublished state machine; this test only
         // cares about DELETE rewriting.
         jdbc.update(
-                "UPDATE custom_outbox SET status = ?, occurred_at = ? WHERE event_id = ?",
+                "UPDATE custom_outbox_event SET status = ?, occurred_at = ? WHERE event_id = ?",
                 OutboxMessageStatus.PUBLISHED.name(),
                 Instant.now().minus(Duration.ofDays(10)),
                 "evt-published-old");
         // One fresh PUBLISHED record should not be cleaned.
-        appendPending("evt-published-fresh", "custom_outbox");
+        appendPending("evt-published-fresh", "custom_outbox_event");
         jdbc.update(
-                "UPDATE custom_outbox SET status = ? WHERE event_id = ?",
+                "UPDATE custom_outbox_event SET status = ? WHERE event_id = ?",
                 OutboxMessageStatus.PUBLISHED.name(), "evt-published-fresh");
 
         int deleted = repository.deleteByStatusAndOccurredAtBefore(
@@ -165,12 +165,12 @@ class OutboxTableNameOverrideTest {
         assertThat(deleted).isEqualTo(1);
 
         Integer remaining = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM custom_outbox WHERE event_id = ?",
+                "SELECT COUNT(*) FROM custom_outbox_event WHERE event_id = ?",
                 Integer.class, "evt-published-old");
         assertThat(remaining).isEqualTo(0);
 
         Integer freshRemaining = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM custom_outbox WHERE event_id = ?",
+                "SELECT COUNT(*) FROM custom_outbox_event WHERE event_id = ?",
                 Integer.class, "evt-published-fresh");
         assertThat(freshRemaining)
                 .as("fresh PUBLISHED records should not be cleaned")

@@ -1,22 +1,43 @@
 package io.huahill.jfoundry.autoconfigure.outbox;
 
+import io.huahill.jfoundry.infrastructure.jdbc.TablePrefix;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.validation.Errors;
+import org.springframework.validation.Validator;
+import org.springframework.validation.annotation.Validated;
 
 /// Outbox configuration.
 ///
 /// Prefix: `jfoundry.outbox`.
 ///
-/// The store uses the configured physical table directly.
+/// The store resolves the physical table as `<tablePrefix>outbox_event`.
+@Validated
 @ConfigurationProperties(prefix = "jfoundry.outbox")
-public class JfoundryOutboxProperties {
+public class JfoundryOutboxProperties implements Validator {
 
-    /// Physical table name for framework Outbox messages. Defaults to
-    /// `jfoundry_outbox_event`. When customized, business applications must create the table
-    /// themselves through Flyway, Liquibase, or manual DDL. SQL templates are packaged under
-    /// `jfoundry/sql/outbox/{database}/create_outbox_event.sql`; the schema must match the default
-    /// outbox table.
-    private String tableName = "jfoundry_outbox_event";
+    /// SQL table prefix for the framework Outbox table. Defaults to `jfoundry_`, resolving to
+    /// `jfoundry_outbox_event`.
+    private String tablePrefix = TablePrefix.DEFAULT;
 
-    public String getTableName() { return tableName; }
-    public void setTableName(String tableName) { this.tableName = tableName; }
+    public String getTablePrefix() {
+        return tablePrefix;
+    }
+
+    public void setTablePrefix(String tablePrefix) {
+        this.tablePrefix = tablePrefix;
+    }
+
+    @Override
+    public boolean supports(Class<?> clazz) {
+        return JfoundryOutboxProperties.class.isAssignableFrom(clazz);
+    }
+
+    @Override
+    public void validate(Object target, Errors errors) {
+        JfoundryOutboxProperties properties = (JfoundryOutboxProperties) target;
+        if (!TablePrefix.isValid(properties.tablePrefix)) {
+            errors.rejectValue("tablePrefix", "jfoundry.outbox.table-prefix.invalid",
+                    "table-prefix must be empty or match [A-Za-z_][A-Za-z_0-9]{0,29}");
+        }
+    }
 }

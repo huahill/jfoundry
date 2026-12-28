@@ -1,7 +1,6 @@
--- Additional custom_outbox table for OutboxTableNameOverrideTest.
--- Schema mirrors jfoundry_outbox_event (see outbox_event.sql) so the TableNameHandler
--- redirect is a pure name swap — no column/typing drift.
-CREATE TABLE IF NOT EXISTS custom_outbox (
+-- Additional custom_outbox_event table for OutboxTableNameOverrideTest.
+-- Schema mirrors jfoundry_outbox_event (see outbox_event.sql).
+CREATE TABLE IF NOT EXISTS custom_outbox_event (
     event_id        VARCHAR(64)   NOT NULL,
     topic           VARCHAR(255)  NOT NULL,
     payload_key     VARCHAR(255),
@@ -26,7 +25,7 @@ CREATE TABLE IF NOT EXISTS custom_outbox (
     claim_token     VARCHAR(36),
     PRIMARY KEY (event_id)
 );
-CREATE INDEX IF NOT EXISTS idx_custom_outbox_status_retry ON custom_outbox (status, next_retry_at);
-CREATE INDEX IF NOT EXISTS idx_custom_outbox_claim ON custom_outbox (status, claimed_at);
-CREATE INDEX IF NOT EXISTS idx_custom_outbox_claim_token ON custom_outbox (claim_token);
-CREATE INDEX IF NOT EXISTS idx_custom_outbox_aggregate ON custom_outbox (aggregate_type, aggregate_id, aggregate_version);
+CREATE INDEX IF NOT EXISTS idx_custom_outbox_status_retry ON custom_outbox_event (status, next_retry_at);
+CREATE INDEX IF NOT EXISTS idx_custom_outbox_claim ON custom_outbox_event (status, claimed_at);
+CREATE INDEX IF NOT EXISTS idx_custom_outbox_claim_token ON custom_outbox_event (claim_token);
+CREATE INDEX IF NOT EXISTS idx_custom_outbox_aggregate ON custom_outbox_event (aggregate_type, aggregate_id, aggregate_version);

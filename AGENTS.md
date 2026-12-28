@@ -85,12 +85,11 @@ When changing framework behavior, public APIs, module boundaries, starter depend
 
 When a code, module, or documentation change affects the repository module layout, dependency direction, runtime composition, BOM or parent structure, or architecture description, update `docs/i18n/assets/jfoundry-module-architecture.drawio` and regenerate `docs/i18n/assets/jfoundry-module-architecture.svg` from it. Verify that the shared diagram remains accurate for both `README.md` and `README_ZH.md`; do not edit the generated SVG independently.
 
-## SQL Templates
+## SQL Templates And Schema Management
 
-jfoundry ships SQL only as copyable templates. Do not place framework SQL templates under Flyway's default `db/migration` path, and do not make framework jars auto-create business tables. Business applications should copy templates into their own Flyway/Liquibase migrations or execute DDL manually through their operational process.
+jfoundry ships full creation templates and immutable incremental migration scripts for framework-owned tables, alongside runtime-neutral read-only schema verification (`jfoundry-schema-jdbc`) and an optional pure-JDBC migrator (`jfoundry-schema-migrator-jdbc`). Do not place framework SQL templates under Flyway's default `db/migration` path, and never auto-create or modify business tables. Default runtime startup runs read-only schema inspection (`MANUAL` mode) without requiring DDL privileges; automatic execution of framework-owned DDL happens only when explicitly authorized (`AUTO_SAFE` or `AUTO`) and when the optional migrator is present. Business applications can also copy templates or incremental scripts into their own Flyway/Liquibase migrations or execute DBA-reviewed plans manually.
 
-- Outbox templates live under `jfoundry/sql/outbox/{database}/create_outbox_event.sql`. Official templates are maintained only for databases this project chooses to support directly, currently MySQL and PostgreSQL.
-- Inbox currently uses a portable template under `jfoundry/sql/inbox/common/create_inbox_message.sql`. Add database-specific Inbox templates only when a supported database requires dialect-specific DDL.
+- Full creation templates live under `jfoundry/sql/{capability}/{database}/create_*.sql` (and `jfoundry/sql/inbox/common/create_inbox_message.sql` for Inbox); immutable incremental scripts live under the matching `migrations/` subdirectory. Official templates and online DDL migrations are maintained only for databases this project chooses to support directly, currently MySQL 8.0+ and PostgreSQL 14+.
 - Proprietary or domestic database templates are not maintained as official built-in templates in this repository. They should be supplied by vendors, third-party integration packages, or downstream applications.
 
 ## Commit & Pull Request Guidelines

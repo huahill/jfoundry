@@ -245,8 +245,18 @@ class JdbcIdempotencyStoreTest {
     }
 
     @Test
-    void rejectsInvalidTableName() {
+    void supportsCustomTablePrefixAndRejectsInvalidPrefix() {
+        var prefixed = new JdbcIdempotencyStore(connectionAccess, "ci_");
+        assertThat(prefixed.tablePrefix()).isEqualTo("ci_");
+        assertThat(prefixed.tableName()).isEqualTo("ci_idempotency_record");
+
+        var unprefixed = new JdbcIdempotencyStore(connectionAccess, "");
+        assertThat(unprefixed.tablePrefix()).isEmpty();
+        assertThat(unprefixed.tableName()).isEqualTo("idempotency_record");
+
         assertThatThrownBy(() -> new JdbcIdempotencyStore(connectionAccess, "bad-table;drop"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new JdbcIdempotencyStore(connectionAccess, "a".repeat(31)))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
