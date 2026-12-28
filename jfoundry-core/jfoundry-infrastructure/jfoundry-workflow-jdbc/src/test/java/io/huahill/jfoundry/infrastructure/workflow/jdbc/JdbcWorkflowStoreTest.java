@@ -184,6 +184,29 @@ class JdbcWorkflowStoreTest {
 
                 assertEquals(List.of("wf-par"), store.candidates(now.plusSeconds(1), "", 10),
                         "Parallel workflow below max_parallelism must remain claimable");
+
+                // 3. Nested parallel parent group (no direct tasks on parallel group) with child sequence stages
+                var nestedDef = new WorkflowDefinition("nested-par",
+                        parallel("par-root",
+                                sequence("branch-a", task("na", "h1")),
+                                sequence("branch-b", task("nb", "h2"))), 2);
+                var nestedFlow = Workflow.submit("wf-nested-par", nestedDef);
+                var nestedTasks = new LinkedHashMap<String, Task>();
+                for (var step : nestedDef.tasks()) nestedTasks.put(step.key(), Task.create("np-" + step.key(), step));
+                var nestedCreated = new WorkflowEvent("wf-nested-par", 1, WorkflowEvent.Kind.CREATED, now, 1);
+                var nestedSnap = new WorkflowSnapshot(nestedFlow, 0, nestedTasks, Map.of(), List.of(nestedCreated));
+                store.insert(nestedSnap);
+                var naRun = nestedTasks.get("na").claim("npa1", "w1", now, java.time.Duration.ofSeconds(10));
+                var nestedTasksRun = new LinkedHashMap<>(nestedTasks);
+                nestedTasksRun.put("na", naRun);
+                var nestedRunSnap = new WorkflowSnapshot(
+                        nestedFlow.begin().advance(Map.of("na", naRun.status(), "nb", TaskStatus.WAITING), WorkflowContext.empty()),
+                        1, nestedTasksRun, Map.of(), List.of(nestedCreated));
+                store.update(nestedSnap, nestedRunSnap);
+                connection.commit();
+
+                assertTrue(store.candidates(now.plusSeconds(1), "", 10).contains("wf-nested-par"),
+                        "Nested parallel workflow with child sequence stages must remain claimable");
             }
         }
     }

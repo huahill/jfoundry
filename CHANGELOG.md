@@ -13,8 +13,9 @@ For older versions, see [GitHub Releases](https://github.com/huahill/jfoundry/re
 - The JDBC workflow store batches writes for stages, tasks, attempts and events,
   persists only changed stage, task and attempt rows on updates, uses
   `FOR UPDATE SKIP LOCKED` when claiming or recovering workflows on MySQL and
-  PostgreSQL, and separates dispatchable workflow candidate scans from expired
-  lease/deadline recovery.
+  PostgreSQL, evaluates dispatchable candidates in a single-pass grouped query
+  without correlated subqueries, and separates dispatchable workflow candidate
+  scans from expired lease/deadline recovery.
 - Workflow SQL templates include task status, lease and timeout indexes to avoid
   full-table task scans during worker polling.
 - The JDBC Outbox store claims batches with `FOR UPDATE SKIP LOCKED` (on MySQL
