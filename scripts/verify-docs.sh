@@ -2,6 +2,8 @@
 
 set -euo pipefail
 
+python3 scripts/changelog.py check
+
 readonly EN_DOCS_DIR="docs/i18n/en"
 readonly ZH_DOCS_DIR="docs/i18n/zh"
 readonly -a CAPABILITY_CATALOG_DOCUMENTS=(
