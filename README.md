@@ -2,7 +2,7 @@
 
 English | [中文](README_ZH.md)
 
-[![Changelog](https://img.shields.io/badge/Keep_a_Changelog-2.0.0-E05735)](CHANGELOG.md) [Changelog](CHANGELOG.md)
+[![Changelog](https://img.shields.io/badge/Keep_a_Changelog-2.0.0-E05735)](CHANGELOG.md)
 
 ---
 
@@ -79,7 +79,7 @@ requirements -> domain modeling -> architecture decision -> optional jfoundry la
 | Application | Application services, transaction boundaries, CQRS, and domain-event orchestration |
 | Workflow | Embedded workflow execution, leased tasks, asynchronous waits and evidence-based recovery |
 | Command idempotency | Mode A shared-transaction replay and Mode B remote side-effect fencing with `OUTCOME_UNKNOWN` guard and reconciliation |
-| Persistence | Aggregate persistence contracts with JPA and MyBatis-Plus implementations |
+| Persistence | Aggregate persistence contracts with JPA and MyBatis-Plus implementations, plus read-only framework schema verification and optional pure-JDBC online DDL migration |
 | Web | RFC 9457 Problem Details and safe HTTP diagnostic logging for Spring MVC, Quarkus REST, and Helidon MP JAX-RS, plus Spring and MicroProfile REST Client logging |
 | Message delivery | Runtime-neutral outbound transport contracts with explicit Kafka, RabbitMQ, and RocketMQ adapters |
 | Reliable messaging | Transactional Outbox, Inbox idempotency, messaging, and serialization SPI |
@@ -196,6 +196,7 @@ public final class Order extends BaseAggregateRoot<Order, OrderId> {
 
 - [JPA](docs/i18n/en/persistence/jpa.md)
 - [JDBC dialects and contract tests](docs/i18n/en/persistence/jdbc-dialects.md)
+- [Framework schema management](docs/i18n/en/persistence/schema-management.md)
 - [MyBatis-Plus](docs/i18n/en/persistence/mybatis-plus.md)
 
 ### Runtime Integrations

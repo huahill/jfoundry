@@ -20,7 +20,12 @@ import static org.assertj.core.api.Assertions.assertThat;
         properties = {
                 "spring.datasource.url=jdbc:h2:mem:native-mybatis-plus;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
                 "spring.datasource.driver-class-name=org.h2.Driver",
-                "spring.datasource.username=sa"
+                "spring.datasource.username=sa",
+                "spring.sql.init.mode=always",
+                "spring.sql.init.schema-locations=classpath:jfoundry/sql/workflow/postgresql/create_workflow.sql,"
+                        + "classpath:jfoundry/sql/outbox/postgresql/create_outbox_event.sql,"
+                        + "classpath:jfoundry/sql/inbox/common/create_inbox_message.sql,"
+                        + "classpath:jfoundry/sql/idempotency/postgresql/create_idempotency_record.sql"
         })
 class NativeMybatisPlusApplicationTest {
 
@@ -33,8 +38,8 @@ class NativeMybatisPlusApplicationTest {
     @BeforeEach
     void createTable() {
         jdbcTemplate.execute("drop table if exists native_audit_record");
-        jdbcTemplate.execute("drop table if exists jfoundry_outbox_event");
-        jdbcTemplate.execute("drop table if exists jfoundry_inbox_message");
+        jdbcTemplate.execute("delete from jfoundry_outbox_event");
+        jdbcTemplate.execute("delete from jfoundry_inbox_message");
         jdbcTemplate.execute("""
                 create table native_audit_record (
                     id varchar(64) primary key,
@@ -43,46 +48,6 @@ class NativeMybatisPlusApplicationTest {
                     created_by varchar(64),
                     last_modified_at timestamp with time zone not null,
                     last_modified_by varchar(64)
-                )
-                """);
-        jdbcTemplate.execute("""
-                create table jfoundry_outbox_event (
-                    event_id varchar(64) primary key,
-                    topic varchar(255) not null,
-                    payload_key varchar(255),
-                    payload_type varchar(500) not null,
-                    payload_json clob not null,
-                    traceparent varchar(512),
-                    tracestate varchar(512),
-                    aggregate_type varchar(255),
-                    aggregate_id varchar(255),
-                    aggregate_version bigint,
-                    status varchar(32) not null,
-                    retry_count integer not null,
-                    error_message varchar(2000),
-                    occurred_at timestamp not null,
-                    last_attempt_at timestamp,
-                    next_retry_at timestamp,
-                    created_at timestamp not null,
-                    updated_at timestamp not null,
-                    claimed_at timestamp,
-                    claimed_by varchar(100),
-                    claim_token varchar(36)
-                )
-                """);
-        jdbcTemplate.execute("""
-                create table jfoundry_inbox_message (
-                    id varchar(64) primary key,
-                    message_id varchar(128) not null,
-                    consumer_name varchar(255) not null,
-                    status varchar(32) not null,
-                    processed_at timestamp,
-                    created_at timestamp not null,
-                    updated_at timestamp not null,
-                    claimed_at timestamp,
-                    claim_token varchar(36),
-                    error_message varchar(2000),
-                    unique (consumer_name, message_id)
                 )
                 """);
     }

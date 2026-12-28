@@ -1,11 +1,11 @@
 package io.huahill.jfoundry.infrastructure.idempotency.quarkus;
 
+import io.huahill.jfoundry.infrastructure.jdbc.TablePrefix;
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
 
 import java.time.Duration;
 import java.util.Objects;
-import java.util.regex.Pattern;
 
 /// SmallRye {@code @ConfigMapping} for {@code jfoundry.idempotency.*} in Quarkus.
 ///
@@ -14,11 +14,9 @@ import java.util.regex.Pattern;
 @ConfigMapping(prefix = "jfoundry.idempotency")
 public interface QuarkusIdempotencyConfig {
 
-    Pattern TABLE_NAME_PATTERN = Pattern.compile("[A-Za-z_][A-Za-z_0-9]{0,63}");
-
-    /// Physical JDBC table name for idempotency records.
-    @WithDefault("jfoundry_idempotency_record")
-    String tableName();
+    /// SQL table prefix for the idempotency table ({@code <prefix>idempotency_record}).
+    @WithDefault("jfoundry_")
+    String tablePrefix();
 
     /// Default positive lease duration for {@code IN_PROGRESS} claims.
     @WithDefault("PT60S")
@@ -31,10 +29,11 @@ public interface QuarkusIdempotencyConfig {
     /// Validates bound idempotency configuration values fail-fast at startup.
     static void validate(QuarkusIdempotencyConfig config) {
         Objects.requireNonNull(config, "config must not be null");
-        String tableName = config.tableName();
-        if (tableName == null || !TABLE_NAME_PATTERN.matcher(tableName).matches()) {
+        String tablePrefix = config.tablePrefix();
+        if (!TablePrefix.isValid(tablePrefix)) {
             throw new IllegalArgumentException(
-                    "jfoundry.idempotency.table-name must match [A-Za-z_][A-Za-z_0-9]{0,63}: " + tableName);
+                    "jfoundry.idempotency.table-prefix must be empty or match [A-Za-z_][A-Za-z_0-9]{0,29}: "
+                            + tablePrefix);
         }
         Duration lease = config.defaultLease();
         if (lease == null || !lease.isPositive()) {

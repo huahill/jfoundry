@@ -9,8 +9,8 @@ import static org.mockito.Mockito.mock;
 
 class OutboxJdbcAutoConfigurationTest {
     @Test
-    void rejectsInvalidTableNamesBeforeAccessingAnyConnection() {
+    void rejectsInvalidTablePrefixesBeforeAccessingAnyConnection() {
         var access = mock(JdbcConnectionAccess.class);
-        assertThatIllegalArgumentException().isThrownBy(() -> new JdbcOutboxMessageStore(access, "invalid table"));
+        assertThatIllegalArgumentException().isThrownBy(() -> new JdbcOutboxMessageStore(access, "invalid prefix"));
     }
 }

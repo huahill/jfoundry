@@ -22,14 +22,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(
         classes = OutboxTableNameWithCustomInterceptorTest.TestApp.class,
         properties = {
-                "jfoundry.outbox.table-name=custom_outbox",
+                "jfoundry.outbox.table-prefix=custom_",
                 "jfoundry.outbox.dispatcher.enabled=false",
                 "spring.autoconfigure.exclude=io.huahill.jfoundry.autoconfigure.outbox.dispatcher.OutboxDispatcherAutoConfiguration",
                 "spring.datasource.url=jdbc:h2:mem:jfoundry-custom-interceptor;DB_CLOSE_DELAY=-1",
-                "spring.sql.init.schema-locations=classpath:outbox_event.sql"
+                "spring.sql.init.schema-locations=classpath:outbox_event.sql,classpath:outbox_custom_table.sql,classpath:jfoundry/sql/inbox/common/create_inbox_message.sql"
         }
 )
-@Sql(scripts = "classpath:outbox_custom_table.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
 class OutboxTableNameWithCustomInterceptorTest {
 
     @SpringBootConfiguration
@@ -56,7 +55,7 @@ class OutboxTableNameWithCustomInterceptorTest {
 
     @BeforeEach
     void cleanTables() {
-        jdbc.update("DELETE FROM custom_outbox");
+        jdbc.update("DELETE FROM custom_outbox_event");
         jdbc.update("DELETE FROM jfoundry_outbox_event");
     }
 
@@ -69,7 +68,7 @@ class OutboxTableNameWithCustomInterceptorTest {
         repository.append(entry);
 
         Integer customCount = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM custom_outbox WHERE event_id = ?",
+                "SELECT COUNT(*) FROM custom_outbox_event WHERE event_id = ?",
                 Integer.class, "evt-custom-interceptor");
         Integer defaultCount = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM jfoundry_outbox_event WHERE event_id = ?",

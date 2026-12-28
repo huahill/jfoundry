@@ -148,6 +148,11 @@ starter only after the use case requires durable external publication or consume
 normally use the same persistence technology for business data and the reliable messaging store.
 Aggregate mapping, optimistic-locking, and repository-shape decisions remain in the
 [JPA](../persistence/jpa.md) and [MyBatis-Plus](../persistence/mybatis-plus.md) implementation guides.
+When any JDBC framework store (Workflow, Outbox, Inbox, or Idempotency) is active,
+`jfoundry-schema-spring-boot-autoconfigure` runs read-only startup verification (`MANUAL` default,
+after `DataSource`, Flyway, Liquibase, and Spring SQL init, and before background workers start)
+and optionally exposes `HealthIndicator` and Micrometer gauges; see
+[Framework Schema Management](../persistence/schema-management.md).
 
 ## Reliable Messaging
 

@@ -23,16 +23,16 @@ class QuarkusIdempotencyConfigTest {
     void bindsDefaultsAndCustomValuesThroughConfigMapping() {
         var defaults = build(Map.of()).getConfigMapping(QuarkusIdempotencyConfig.class);
         QuarkusIdempotencyConfig.validate(defaults);
-        assertThat(defaults.tableName()).isEqualTo("jfoundry_idempotency_record");
+        assertThat(defaults.tablePrefix()).isEqualTo("jfoundry_");
         assertThat(defaults.defaultLease()).isEqualTo(Duration.ofSeconds(60));
         assertThat(defaults.defaultRetention()).isEqualTo(Duration.ofDays(7));
 
         var custom = build(Map.of(
-                "jfoundry.idempotency.table-name", "ci_idempotency",
+                "jfoundry.idempotency.table-prefix", "ci_",
                 "jfoundry.idempotency.default-lease", "45s",
                 "jfoundry.idempotency.default-retention", "2d")).getConfigMapping(QuarkusIdempotencyConfig.class);
         QuarkusIdempotencyConfig.validate(custom);
-        assertThat(custom.tableName()).isEqualTo("ci_idempotency");
+        assertThat(custom.tablePrefix()).isEqualTo("ci_");
         assertThat(custom.defaultLease()).isEqualTo(Duration.ofSeconds(45));
         assertThat(custom.defaultRetention()).isEqualTo(Duration.ofDays(2));
     }
@@ -42,7 +42,7 @@ class QuarkusIdempotencyConfigTest {
         for (String unknownKey : List.of(
                 "jfoundry.idempotency.lease",
                 "jfoundry.idempotency.retention",
-                "jfoundry.idempotency.table-prefix")) {
+                "jfoundry.idempotency.table-name")) {
             assertThatThrownBy(() -> build(Map.of(unknownKey, "30s")))
                     .isInstanceOf(ConfigValidationException.class);
         }
@@ -51,7 +51,8 @@ class QuarkusIdempotencyConfigTest {
     @Test
     void rejectsInvalidIdempotencyValues() {
         List<Map<String, String>> invalidCases = List.of(
-                Map.of("jfoundry.idempotency.table-name", "bad-table"),
+                Map.of("jfoundry.idempotency.table-prefix", "bad-prefix"),
+                Map.of("jfoundry.idempotency.table-prefix", "123_bad"),
                 Map.of("jfoundry.idempotency.default-lease", "0s"),
                 Map.of("jfoundry.idempotency.default-lease", "-5s"),
                 Map.of("jfoundry.idempotency.default-retention", "0s"),

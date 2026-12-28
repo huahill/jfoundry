@@ -10,8 +10,10 @@ import io.huahill.jfoundry.application.outbox.OutboxDispatcher;
 import io.huahill.jfoundry.application.outbox.OutboxMessageStore;
 import io.huahill.jfoundry.application.outbox.OutboxRuntimeIds;
 import io.huahill.jfoundry.application.transaction.TransactionRunner;
+import io.huahill.jfoundry.autoconfigure.schema.SchemaStartupVerifier;
 import io.huahill.jfoundry.autoconfigure.transaction.TransactionRunnerAutoConfiguration;
 import io.huahill.jfoundry.application.outbox.ExponentialBackoffStrategy;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -74,7 +76,10 @@ public class OutboxDispatcherAutoConfiguration {
     public JdkOutboxWorker jdkOutboxWorker(
             OutboxDispatcher dispatcher,
             DefaultOutboxMaintenance maintenance,
-            Environment environment) {
+            Environment environment,
+            ObjectProvider<SchemaStartupVerifier> schemaVerifier) {
+        // Ensure framework schema verification completes before starting background dispatch threads.
+        schemaVerifier.getIfAvailable();
         return JdkOutboxWorker.start(
                 JdkOutboxWorkerSettings.from(environmentLookup(environment)),
                 dispatcher,

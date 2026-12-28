@@ -1,0 +1,19 @@
+{
+  "groups": [
+    {
+      "name": "jfoundry.inbox",
+      "type": "io.huahill.jfoundry.autoconfigure.inbox.InboxProperties",
+      "sourceType": "io.huahill.jfoundry.autoconfigure.inbox.InboxProperties",
+      "description": "Inbox idempotency storage configuration."
+    }
+  ],
+  "properties": [
+    {
+      "name": "jfoundry.inbox.table-prefix",
+      "type": "java.lang.String",
+      "defaultValue": "jfoundry_",
+      "description": "SQL table prefix for the Inbox table (<prefix>inbox_message). Must be empty or match [A-Za-z_][A-Za-z_0-9]{0,29}."
+    }
+  ],
+  "hints": []
+}

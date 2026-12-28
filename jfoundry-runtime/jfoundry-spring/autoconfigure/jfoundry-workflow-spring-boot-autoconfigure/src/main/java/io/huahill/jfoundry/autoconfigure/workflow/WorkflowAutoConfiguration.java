@@ -9,6 +9,7 @@ import io.huahill.jfoundry.application.workflow.WorkflowEvents;
 import io.huahill.jfoundry.application.workflow.WorkflowObservation;
 import io.huahill.jfoundry.application.workflow.WorkflowRuntime;
 import io.huahill.jfoundry.application.workflow.WorkflowStore;
+import io.huahill.jfoundry.autoconfigure.schema.SchemaStartupVerifier;
 import io.huahill.jfoundry.autoconfigure.transaction.TransactionRunnerAutoConfiguration;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -59,7 +60,10 @@ public class WorkflowAutoConfiguration {
     @Bean(destroyMethod = "close")
     @ConditionalOnMissingBean
     @ConditionalOnProperty(name = "jfoundry.workflow.worker.enabled", havingValue = "true")
-    WorkflowRuntime workflowRuntime(WorkflowEngine engine, WorkflowProperties properties) {
+    WorkflowRuntime workflowRuntime(WorkflowEngine engine, WorkflowProperties properties,
+                                    ObjectProvider<SchemaStartupVerifier> schemaVerifier) {
+        // Ensure framework schema verification completes before starting background polling threads.
+        schemaVerifier.getIfAvailable();
         var worker = new WorkflowRuntime(engine, UUID.randomUUID().toString(),
                 properties.getWorker().getCapacity(),
                 failure -> LOG.log(System.Logger.Level.ERROR, "Workflow worker failed", failure));

@@ -1,0 +1,52 @@
+{
+  "groups": [
+    {
+      "name": "jfoundry.schema",
+      "type": "io.huahill.jfoundry.autoconfigure.schema.SchemaProperties",
+      "sourceType": "io.huahill.jfoundry.autoconfigure.schema.SchemaProperties",
+      "description": "Framework database schema inspection and authorized migration settings."
+    }
+  ],
+  "properties": [
+    {
+      "name": "jfoundry.schema.migration.mode",
+      "type": "java.lang.String",
+      "defaultValue": "MANUAL",
+      "description": "DDL execution authority for framework-owned tables: MANUAL (default read-only), AUTO_SAFE, or AUTO."
+    },
+    {
+      "name": "jfoundry.schema.validation.fail-on-recommended",
+      "type": "java.lang.Boolean",
+      "defaultValue": false,
+      "description": "Whether unsatisfied RECOMMENDED schema requirements (such as workflow polling indexes) block startup."
+    },
+    {
+      "name": "jfoundry.schema.table-prefix",
+      "type": "java.lang.String",
+      "defaultValue": "jfoundry_",
+      "description": "Default SQL table prefix for framework tables when a capability does not specify its own prefix."
+    },
+    {
+      "name": "jfoundry.schema.lock-timeout",
+      "type": "java.time.Duration",
+      "defaultValue": "30s",
+      "description": "Maximum time to wait for the database-scoped schema migration advisory lock."
+    },
+    {
+      "name": "jfoundry.schema.statement-timeout",
+      "type": "java.time.Duration",
+      "defaultValue": "120s",
+      "description": "Maximum execution time per DDL statement during authorized schema migration."
+    }
+  ],
+  "hints": [
+    {
+      "name": "jfoundry.schema.migration.mode",
+      "values": [
+        { "value": "MANUAL", "description": "Read-only inspection only; never execute DDL." },
+        { "value": "AUTO_SAFE", "description": "Execute only SAFE steps whose preconditions pass." },
+        { "value": "AUTO", "description": "Execute SAFE and EXPLICIT online DDL steps whose preconditions pass." }
+      ]
+    }
+  ]
+}

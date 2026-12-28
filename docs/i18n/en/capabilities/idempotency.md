@@ -17,8 +17,10 @@ Align coordinates through `jfoundry-dependencies` and the matching runtime BOM (
 - Quarkus extension: `jfoundry-idempotency-jpa-quarkus-runtime` (with build-time `jfoundry-idempotency-jpa-quarkus-deployment`)
 - Helidon MP adapter: `jfoundry-idempotency-jpa-helidon` (verified on the JVM with JTA/JPA; see upstream Helidon issue #8863 for native limitations)
 
-JFoundry does not auto-create database tables. Copy the schema template for your database into your
-application's migration tool:
+JFoundry verifies the `<prefix>idempotency_record` table, primary key, and `(scope, idempotency_key)`
+unique constraint read-only at startup (`MANUAL` mode by default, requiring no DDL privileges). Copy
+the schema template for your database into your application's migration tool, or opt into
+`jfoundry-schema-migrator-jdbc` as described in [Framework Schema Management](../persistence/schema-management.md):
 
 - `jfoundry/sql/idempotency/mysql/create_idempotency_record.sql`
 - `jfoundry/sql/idempotency/postgresql/create_idempotency_record.sql`
@@ -78,7 +80,7 @@ invalid values and unknown or flattened keys under `jfoundry.idempotency.*` fail
 
 | Property | Default | Constraint |
 |---|---|---|
-| `jfoundry.idempotency.table-name` | `jfoundry_idempotency_record` | Matches `[A-Za-z_][A-Za-z_0-9]{0,63}` |
+| `jfoundry.idempotency.table-prefix` | `jfoundry_` | Matches `(?:[A-Za-z_][A-Za-z_0-9]{0,29})?` (derives `<prefix>idempotency_record`) |
 | `jfoundry.idempotency.default-lease` | `60s` | Positive duration |
 | `jfoundry.idempotency.default-retention` | `7d` | Positive duration |
 

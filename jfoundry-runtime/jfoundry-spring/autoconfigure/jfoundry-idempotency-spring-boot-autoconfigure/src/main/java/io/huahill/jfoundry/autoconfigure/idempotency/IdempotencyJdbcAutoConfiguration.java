@@ -22,6 +22,6 @@ public class IdempotencyJdbcAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(IdempotencyStore.class)
     public JdbcIdempotencyStore idempotencyStore(JdbcConnectionAccess access, IdempotencyProperties properties) {
-        return new JdbcIdempotencyStore(access, properties.getTableName());
+        return new JdbcIdempotencyStore(access, properties.getTablePrefix());
     }
 }

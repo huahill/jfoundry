@@ -2,7 +2,7 @@
 
 中文 | [English](README.md)
 
-[![变更日志](https://img.shields.io/badge/Keep_a_Changelog-2.0.0-E05735)](CHANGELOG.md) [变更日志](CHANGELOG.md)
+[![变更日志](https://img.shields.io/badge/Keep_a_Changelog-2.0.0-E05735)](CHANGELOG.md)
 
 ---
 
@@ -73,7 +73,7 @@ ArchUnit 规则。CQRS 仍是按需使用的局部模式。
 | 应用层 | 应用服务、事务边界、CQRS 和领域事件编排 |
 | 工作流 | 内嵌执行、任务租约、异步等待和基于证据的恢复 |
 | 命令幂等 | 模式 A 同事务幂等回放与模式 B 远端副作用围栏占位、`OUTCOME_UNKNOWN` 守卫及对账核实 |
-| 持久化 | 聚合持久化契约，以及 MyBatis-Plus 和 JPA 实现 |
+| 持久化 | 聚合持久化契约、MyBatis-Plus 与 JPA 实现，以及启动期只读框架表结构校验与可选纯 JDBC 在线迁移 |
 | Web | 面向 Spring MVC、Quarkus REST 和 Helidon MP JAX-RS 的 RFC 9457 Problem Details 与安全 HTTP 诊断日志，以及 Spring 和 MicroProfile REST Client 日志 |
 | 消息传输 | 运行时无关的出站传输契约，以及显式选择的 Kafka、RabbitMQ、RocketMQ 适配器 |
 | 可靠消息 | Transactional Outbox、Inbox 幂等、消息和序列化 SPI |
@@ -192,6 +192,7 @@ public final class Order extends BaseAggregateRoot<Order, OrderId> {
 - [MyBatis-Plus](docs/i18n/zh/persistence/mybatis-plus.md)
 - [JPA](docs/i18n/zh/persistence/jpa.md)
 - [JDBC 方言与契约测试](docs/i18n/zh/persistence/jdbc-dialects.md)
+- [框架表结构管理](docs/i18n/zh/persistence/schema-management.md)
 
 ### 运行时集成
 

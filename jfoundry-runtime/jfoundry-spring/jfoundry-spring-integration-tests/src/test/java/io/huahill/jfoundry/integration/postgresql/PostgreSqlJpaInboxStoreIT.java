@@ -5,8 +5,6 @@ import io.huahill.jfoundry.application.inbox.InboxClaimResult;
 import io.huahill.jfoundry.application.inbox.InboxClaimSource;
 import io.huahill.jfoundry.infrastructure.inbox.jdbc.JdbcInboxMessageStore;
 import io.huahill.jfoundry.integration.support.JpaOutboxInboxDatabaseConfig;
-import io.huahill.jfoundry.integration.support.SqlScripts;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,7 +17,6 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import javax.sql.DataSource;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.CountDownLatch;
@@ -53,11 +50,11 @@ class PostgreSqlJpaInboxStoreIT {
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
         registry.add("spring.datasource.driver-class-name", postgres::getDriverClassName);
-    }
-
-    @BeforeAll
-    static void createSchema(@Autowired DataSource dataSource) {
-        SqlScripts.run(dataSource, "jfoundry/sql/inbox/common/create_inbox_message.sql");
+        registry.add("spring.sql.init.mode", () -> "always");
+        registry.add("spring.sql.init.schema-locations", () ->
+                "classpath:jfoundry/sql/outbox/postgresql/create_outbox_event.sql,"
+                        + "classpath:jfoundry/sql/inbox/common/create_inbox_message.sql,"
+                        + "classpath:jfoundry/sql/idempotency/postgresql/create_idempotency_record.sql");
     }
 
     @BeforeEach

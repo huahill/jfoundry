@@ -10,8 +10,6 @@ import io.huahill.jfoundry.application.outbox.DefaultOutboxDispatchService;
 import io.huahill.jfoundry.infrastructure.outbox.jdbc.JdbcOutboxMessageStore;
 import io.huahill.jfoundry.integration.support.OutboxInboxDatabaseConfig;
 import io.huahill.jfoundry.integration.support.OutboxMessages;
-import io.huahill.jfoundry.integration.support.SqlScripts;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,7 +21,6 @@ import org.testcontainers.rabbitmq.RabbitMQContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import javax.sql.DataSource;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
@@ -61,11 +58,11 @@ class RabbitOutboxDispatchIT {
         registry.add("spring.datasource.username", mysql::getUsername);
         registry.add("spring.datasource.password", mysql::getPassword);
         registry.add("spring.datasource.driver-class-name", mysql::getDriverClassName);
-    }
-
-    @BeforeAll
-    static void createSchema(@Autowired DataSource dataSource) {
-        SqlScripts.run(dataSource, "jfoundry/sql/outbox/mysql/create_outbox_event.sql");
+        registry.add("spring.sql.init.mode", () -> "always");
+        registry.add("spring.sql.init.schema-locations", () ->
+                "classpath:jfoundry/sql/outbox/mysql/create_outbox_event.sql,"
+                        + "classpath:jfoundry/sql/inbox/common/create_inbox_message.sql,"
+                        + "classpath:jfoundry/sql/idempotency/mysql/create_idempotency_record.sql");
     }
 
     @BeforeEach

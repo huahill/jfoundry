@@ -21,6 +21,6 @@ public class OutboxJdbcAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(OutboxMessageStore.class)
     public JdbcOutboxMessageStore outboxStore(JdbcConnectionAccess access, JfoundryOutboxProperties properties) {
-        return new JdbcOutboxMessageStore(access, properties.getTableName());
+        return new JdbcOutboxMessageStore(access, properties.getTablePrefix());
     }
 }

@@ -4,6 +4,7 @@ import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Named;
+import jakarta.inject.Singleton;
 import org.postgresql.ds.PGSimpleDataSource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
@@ -16,6 +17,7 @@ public class PostgreSqlDataSourceProducer {
     private final PostgreSQLContainer database = new PostgreSQLContainer("postgres:17-alpine");
 
     @Produces
+    @Singleton
     @Named("jfoundry")
     DataSource dataSource() {
         database.start();

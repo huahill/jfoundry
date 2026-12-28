@@ -35,3 +35,41 @@ CREATE INDEX idx_outbox_cleanup ON jfoundry_outbox_event (status, occurred_at, e
 -- Lookup records claimed by the current claim batch.
 CREATE INDEX idx_outbox_claim_token ON jfoundry_outbox_event (claim_token);
 CREATE INDEX idx_outbox_aggregate ON jfoundry_outbox_event (aggregate_type, aggregate_id, aggregate_version);
+
+CREATE TABLE jfoundry_inbox_message (
+    id            VARCHAR(64)   NOT NULL,
+    message_id    VARCHAR(128)  NOT NULL,
+    consumer_name VARCHAR(255)  NOT NULL,
+    status        VARCHAR(32)   NOT NULL,
+    processed_at  TIMESTAMP,
+    created_at    TIMESTAMP     NOT NULL,
+    updated_at    TIMESTAMP     NOT NULL,
+    claimed_at    TIMESTAMP,
+    claim_token   VARCHAR(36),
+    error_message VARCHAR(2000),
+    PRIMARY KEY (id),
+    CONSTRAINT uk_inbox_consumer_message UNIQUE (consumer_name, message_id)
+);
+CREATE INDEX idx_inbox_processed_at ON jfoundry_inbox_message (processed_at);
+CREATE INDEX idx_inbox_claim ON jfoundry_inbox_message (status, claimed_at);
+
+CREATE TABLE jfoundry_idempotency_record (
+    id               VARCHAR(64)   NOT NULL,
+    scope            VARCHAR(128)  NOT NULL,
+    idempotency_key  VARCHAR(128)  NOT NULL,
+    fingerprint      VARCHAR(128)  NOT NULL,
+    status           VARCHAR(32)   NOT NULL,
+    claim_token      VARCHAR(64),
+    result_payload   TEXT,
+    result_type      VARCHAR(255),
+    error_code       VARCHAR(128),
+    error_message    VARCHAR(2000),
+    created_at       TIMESTAMP(6)  NOT NULL,
+    updated_at       TIMESTAMP(6)  NOT NULL,
+    lease_expires_at TIMESTAMP(6),
+    expires_at       TIMESTAMP(6),
+    PRIMARY KEY (id),
+    CONSTRAINT uk_idempotency_scope_key UNIQUE (scope, idempotency_key)
+);
+CREATE INDEX idx_idempotency_expires_at ON jfoundry_idempotency_record (status, expires_at);
+CREATE INDEX idx_idempotency_lease ON jfoundry_idempotency_record (status, lease_expires_at);

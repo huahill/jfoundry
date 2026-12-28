@@ -59,7 +59,9 @@ class IdempotencyAutoConfigurationTest {
                             .hasSingleBean(IdempotencyPayloadSerializer.class)
                             .hasSingleBean(IdempotencyExecutor.class);
                     var props = context.getBean(IdempotencyProperties.class);
-                    assertThat(props.getTableName()).isEqualTo("jfoundry_idempotency_record");
+                    assertThat(props.getTablePrefix()).isEqualTo("jfoundry_");
+                    assertThat(context.getBean(JdbcIdempotencyStore.class).tableName())
+                            .isEqualTo("jfoundry_idempotency_record");
                     assertThat(props.getDefaultLease()).isEqualTo(Duration.ofSeconds(60));
                     assertThat(props.getDefaultRetention()).isEqualTo(Duration.ofDays(7));
                 });
@@ -68,7 +70,8 @@ class IdempotencyAutoConfigurationTest {
     @Test
     void failsFastOnInvalidPropertyValuesAndUnknownKeys() {
         for (String invalid : new String[]{
-                "jfoundry.idempotency.table-name=bad-table",
+                "jfoundry.idempotency.table-prefix=bad-prefix",
+                "jfoundry.idempotency.table-prefix=123_bad",
                 "jfoundry.idempotency.default-lease=0s",
                 "jfoundry.idempotency.default-lease=-1s",
                 "jfoundry.idempotency.default-retention=0s",
@@ -84,7 +87,7 @@ class IdempotencyAutoConfigurationTest {
         for (String unknown : new String[]{
                 "jfoundry.idempotency.lease=30s",
                 "jfoundry.idempotency.retention=1d",
-                "jfoundry.idempotency.table-prefix=ci_"
+                "jfoundry.idempotency.table-name=ci_idempotency"
         }) {
             runner.withPropertyValues(unknown).run(context -> {
                 assertThat(context).hasFailed();
@@ -173,7 +176,7 @@ class IdempotencyAutoConfigurationTest {
             String json = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
             assertThat(json)
                     .contains("\"name\": \"jfoundry.idempotency\"")
-                    .contains("\"name\": \"jfoundry.idempotency.table-name\"")
+                    .contains("\"name\": \"jfoundry.idempotency.table-prefix\"")
                     .contains("\"name\": \"jfoundry.idempotency.default-lease\"")
                     .contains("\"name\": \"jfoundry.idempotency.default-retention\"");
         }
