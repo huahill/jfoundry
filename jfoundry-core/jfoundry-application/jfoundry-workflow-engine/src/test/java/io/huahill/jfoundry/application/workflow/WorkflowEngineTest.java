@@ -306,6 +306,52 @@ class WorkflowEngineTest {
         assertEquals(0, store.locks.get(), "Non-expired active workflow must not be locked during recovery");
     }
 
+    @Test
+    void submitGeneratesMonotonicUuidV7Identifiers() {
+        var fixedInstant = Instant.parse("2026-06-01T12:00:00Z");
+        var timedEngine = new WorkflowEngine(store, store, handlers,
+                Clock.fixed(fixedInstant, ZoneOffset.UTC), Duration.ofMinutes(1));
+        handlers.register("step", ignored -> TaskResult.success());
+        var definition = new WorkflowDefinition("ordered", sequence("root", task("a", "step")), 1);
+        String previous = "";
+        for (int i = 0; i < 20; i++) {
+            String id = timedEngine.submit(definition);
+            var parsed = java.util.UUID.fromString(id);
+            assertEquals(7, parsed.version());
+            assertEquals(2, parsed.variant());
+            assertEquals(fixedInstant.toEpochMilli(), parsed.getMostSignificantBits() >>> 16);
+            assertTrue(id.compareTo(previous) > 0, "Expected strictly increasing UUIDv7: " + previous + " < " + id);
+            previous = id;
+        }
+    }
+
+    @Test
+    void runtimeTickRotatesCursorSoHighIdsAreNotStarved() throws Exception {
+        var executed = new java.util.concurrent.CopyOnWriteArrayList<String>();
+        var allDone = new java.util.concurrent.CountDownLatch(3);
+        var def = new WorkflowDefinition("fair", sequence("root", task("a", "work")), 1);
+        handlers.register("work", ctx -> {
+            executed.add(ctx.workflowId());
+            if ("00-first".equals(ctx.workflowId())) {
+                // Insert a new lexicographically smaller workflow while ff-high is waiting.
+                var cutIn = Workflow.submit("00-cut-in", def);
+                store.insert(WorkflowRevision.create(cutIn, clock.instant()));
+            }
+            allDone.countDown();
+            return TaskResult.success();
+        });
+        for (var id : List.of("00-first", "ff-high")) {
+            store.insert(WorkflowRevision.create(Workflow.submit(id, def), clock.instant()));
+        }
+        store.expiredOnly = true;
+        try (var runtime = new WorkflowRuntime(engine, "pod", 1, error -> fail(error))) {
+            runtime.start(Duration.ofMillis(20));
+            assertTrue(allDone.await(5, java.util.concurrent.TimeUnit.SECONDS));
+        }
+        // Round-robin cursor advances past 00-first to ff-high before wrapping back to 00-cut-in.
+        assertEquals(List.of("00-first", "ff-high", "00-cut-in"), executed);
+    }
+
     static class Memory implements WorkflowStore, TransactionRunner {
         Map<String, WorkflowSnapshot> data = new HashMap<>();
         boolean active;

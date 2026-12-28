@@ -26,6 +26,9 @@ For older versions, see [GitHub Releases](https://github.com/huahill/jfoundry/re
 
 ### Fixed
 
+- Workflow submissions generate monotonic RFC 9562 UUIDv7 identifiers and
+  `WorkflowRuntime` advances a round-robin scan cursor across ticks, eliminating
+  lexicographical ID starvation under backlogged worker capacity.
 - Workflow workers assign distinct candidate workflows per slot during runtime
   ticks instead of dispatching all idle slots against the same candidate list,
   eliminating thundering-herd row-lock contention on active workflows.

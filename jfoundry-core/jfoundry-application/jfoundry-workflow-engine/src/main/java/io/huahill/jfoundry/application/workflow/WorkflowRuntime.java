@@ -31,6 +31,7 @@ public final class WorkflowRuntime implements AutoCloseable {
     private boolean started;
     private boolean queued;
     private long nextRecoveryNanos;
+    private String cursor = "";
 
     /// Coalesce notifications. The scheduled scan remains the fallback after missed notifications.
     public synchronized void wakeUp() {
@@ -75,21 +76,45 @@ public final class WorkflowRuntime implements AutoCloseable {
             }
             int free = slots.availablePermits();
             if (free <= 0) return;
-            var candidates = engine.claimableCandidates(free);
-            if (candidates.isEmpty()) return;
-            int dispatched = 0;
-            for (var id : candidates) {
-                if (dispatched >= free || closed) break;
-                if (!claiming.add(id)) continue;
-                if (!dispatchWorkflow(id)) {
-                    claiming.remove(id);
-                    break;
-                }
-                dispatched++;
+            String startCursor = cursor;
+            int dispatched = dispatchFromCursor(free);
+            if (dispatched < free && !closed && !startCursor.isEmpty() && cursor.isEmpty()) {
+                dispatchFromCursor(free - dispatched);
             }
         } catch (RuntimeException failure) {
             errors.accept(failure);
         }
+    }
+
+    private int dispatchFromCursor(int budget) {
+        int pageSize = Math.max(budget, 64);
+        var candidates = engine.claimableCandidates(cursor, pageSize);
+        if (candidates.isEmpty()) {
+            cursor = "";
+            return 0;
+        }
+        int dispatched = 0;
+        boolean exhausted = true;
+        String lastVisited = cursor;
+        for (var id : candidates) {
+            if (dispatched >= budget || closed) {
+                exhausted = false;
+                break;
+            }
+            if (!claiming.add(id)) {
+                lastVisited = id;
+                continue;
+            }
+            if (!dispatchWorkflow(id)) {
+                claiming.remove(id);
+                exhausted = false;
+                break;
+            }
+            lastVisited = id;
+            dispatched++;
+        }
+        cursor = (exhausted && candidates.size() < pageSize) ? "" : lastVisited;
+        return dispatched;
     }
 
     private boolean dispatchWorkflow(String id) {

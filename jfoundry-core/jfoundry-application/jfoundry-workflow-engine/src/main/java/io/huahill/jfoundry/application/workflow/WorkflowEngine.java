@@ -40,6 +40,9 @@ public final class WorkflowEngine {
     private final Duration lease;
     private final Consumer<List<? extends DomainEvent>> publish;
     private final WorkflowObservation observation;
+    private final Object idLock = new Object();
+    private long lastIdTimestampMs = -1L;
+    private int lastIdSequence;
 
     public WorkflowEngine(WorkflowStore store, TransactionRunner transactions, Handlers handlers,
                           Clock clock, Duration lease) {
@@ -85,13 +88,37 @@ public final class WorkflowEngine {
             }
             var initialContext = enriched;
             return transactions.call(() -> {
-                var workflow = Workflow.submit(UUID.randomUUID().toString(), definition, initialContext);
+                var workflow = Workflow.submit(nextWorkflowId(), definition, initialContext);
                 var snapshot = WorkflowRevision.create(workflow, clock.instant());
                 store.insert(snapshot);
                 publish.accept(snapshot.events());
                 return workflow.id();
             });
         });
+    }
+
+    /// Generates a monotonic RFC 9562 UUIDv7 identifier so lexicographical ID scans preserve submission order.
+    private String nextWorkflowId() {
+        long timestampMs;
+        int sequence;
+        synchronized (idLock) {
+            long nowMs = Math.max(0L, clock.millis());
+            if (nowMs > lastIdTimestampMs) {
+                lastIdTimestampMs = nowMs;
+                lastIdSequence = ThreadLocalRandom.current().nextInt(1 << 11);
+            } else {
+                lastIdSequence++;
+                if (lastIdSequence > 0x0FFF) {
+                    lastIdTimestampMs++;
+                    lastIdSequence = 0;
+                }
+            }
+            timestampMs = lastIdTimestampMs;
+            sequence = lastIdSequence;
+        }
+        long msb = ((timestampMs & 0xFFFF_FFFF_FFFFL) << 16) | 0x7000L | (sequence & 0x0FFFL);
+        long lsb = (ThreadLocalRandom.current().nextLong() & 0x3FFF_FFFF_FFFF_FFFFL) | 0x8000_0000_0000_0000L;
+        return new UUID(msb, lsb).toString();
     }
 
     public Optional<WorkflowSnapshot> find(String id) { return transactions.call(() -> store.find(id)); }
@@ -214,9 +241,9 @@ public final class WorkflowEngine {
         }
     }
 
-    List<String> claimableCandidates(int limit) {
+    List<String> claimableCandidates(String after, int limit) {
         int pageSize = Math.max(limit, 64);
-        return retryTransient(() -> transactions.call(SHORT, () -> store.candidates(clock.instant(), "", pageSize)));
+        return retryTransient(() -> transactions.call(SHORT, () -> store.candidates(clock.instant(), after, pageSize)));
     }
 
     boolean dispatch(String worker) {
