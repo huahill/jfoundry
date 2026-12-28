@@ -11,7 +11,8 @@ import javax.sql.DataSource;
 @SpringBootConfiguration
 @EnableAutoConfiguration(excludeName = {
         "io.huahill.jfoundry.autoconfigure.outbox.persistence.OutboxJdbcAutoConfiguration",
-        "io.huahill.jfoundry.autoconfigure.idempotency.IdempotencyJdbcAutoConfiguration"
+        "io.huahill.jfoundry.autoconfigure.idempotency.IdempotencyJdbcAutoConfiguration",
+        "io.huahill.jfoundry.autoconfigure.workflow.WorkflowJdbcAutoConfiguration"
 })
 public class InboxPersistenceTestConfig {
 

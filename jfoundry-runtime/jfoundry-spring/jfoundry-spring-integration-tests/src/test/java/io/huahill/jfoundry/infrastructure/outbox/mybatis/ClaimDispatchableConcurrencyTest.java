@@ -29,7 +29,8 @@ class ClaimDispatchableConcurrencyTest {
     @SpringBootConfiguration
     @EnableAutoConfiguration(excludeName = {
             "io.huahill.jfoundry.autoconfigure.inbox.InboxJdbcAutoConfiguration",
-            "io.huahill.jfoundry.autoconfigure.idempotency.IdempotencyJdbcAutoConfiguration"
+            "io.huahill.jfoundry.autoconfigure.idempotency.IdempotencyJdbcAutoConfiguration",
+            "io.huahill.jfoundry.autoconfigure.workflow.WorkflowJdbcAutoConfiguration"
     })
     static class TestApp extends OutboxPersistenceTestConfig {
     }
