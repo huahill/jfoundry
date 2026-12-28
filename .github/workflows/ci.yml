@@ -52,7 +52,7 @@ jobs:
           run_full=false
           while IFS= read -r changed_path; do
             case "$changed_path" in
-              README.md|README_ZH.md|AGENTS.md|docs/*|skills/*)
+              README.md|README_ZH.md|CHANGELOG.md|AGENTS.md|docs/*|skills/*)
                 ;;
               *)
                 run_full=true
@@ -136,6 +136,7 @@ jobs:
 
       - name: Test release governance verifiers
         run: |
+          python3 -B scripts/test_changelog.py
           python3 -B .github/scripts/stable_release_test.py
           bash scripts/maven-project-version-test.sh
           bash scripts/verify-release-workflow-test.sh

@@ -1,6 +1,7 @@
 # Upgrade guide
 
-Find the changes between your installed and target tags in [GitHub Releases](https://github.com/huahill/jfoundry/releases).
+Review the [changelog](../../../../CHANGELOG.md) between your installed and target versions.
+For earlier releases, see [GitHub Releases](https://github.com/huahill/jfoundry/releases).
 Set `${jfoundry.version}` once for the framework BOM and runtime BOM. Rebuild all modules together.
 Choose the sections below that match your dependencies.
 

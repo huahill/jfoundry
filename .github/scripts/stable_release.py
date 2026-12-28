@@ -1,5 +1,6 @@
-"""Trusted GitHub Actions entry points for a version-only stable release."""
+"""Trusted GitHub Actions entry points for a stable release with a dated changelog."""
 
+from datetime import date, datetime, timezone
 import json
 import os
 from pathlib import Path
@@ -40,7 +41,7 @@ def stable(version):
     return tuple(map(int, version.split(".")))
 
 
-def generate(version):
+def generate(version, prepared_on):
     requested = stable(version)
     latest = api("releases/latest")["tag_name"]
     require(requested > stable(latest.removeprefix("v")), f"Choose a version newer than {latest}.")
@@ -51,13 +52,14 @@ def generate(version):
     run("git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
     run("python3", "scripts/set-maven-reactor-version.py", ".", version)
     run("bash", "scripts/verify-release-pom-metadata.sh")
-    run("git", "add", "-u", "--", "pom.xml", "jfoundry-boms/*/pom.xml")
+    run("python3", "scripts/changelog.py", "prepare", version, "--date", prepared_on)
+    run("git", "add", "-u", "--", "CHANGELOG.md", "pom.xml", "jfoundry-boms/*/pom.xml")
     run("git", "diff", "--cached", "--check")
-    require(not run("git", "diff", "--name-only"), "Unexpected edits outside publication POMs.")
+    require(not run("git", "diff", "--name-only"), "Unexpected edits outside publication POMs and CHANGELOG.md.")
     return run("git", "write-tree")
 
 
-def prepare(version, auto_merge):
+def prepare(version, auto_merge, prepared_on):
     branch = f"codex/prepare-{version}"
     title = f"chore(release): prepare {version}"
     require(not run("git", "ls-remote", "origin", f"refs/heads/{branch}"),
@@ -66,7 +68,7 @@ def prepare(version, auto_merge):
     run("git", "commit", "-m", title)
     run("git", "push", "-u", "origin", branch)
     url = run("gh", "pr", "create", "--base", "main", "--head", branch, "--title", title,
-              "--body", f"Align Maven versions and SCM tags for v{version}. Metadata checks passed. "
+              "--body", f"Archive changes and align Maven versions and SCM tags for v{version}. Metadata checks passed. "
               "Review CI and the public API comparison before approving publication.", token="author")
     number = url.rsplit("/", 1)[-1]
     require(number.isdecimal(), "Could not identify the release PR.")
@@ -75,6 +77,7 @@ def prepare(version, auto_merge):
         summary("Squash and merge this PR manually after CI passes.")
     dispatched = run("gh", "workflow", "run", "complete-release.yml", "--ref", "main",
                      "-f", f"version={version}", "-f", f"pr={number}",
+                     "-f", f"prepared_on={prepared_on}",
                      "-f", f"auto_merge={str(auto_merge).lower()}")
     summary(f"Follow **Complete Release Preparation** for checks and tagging. {dispatched}")
 
@@ -154,9 +157,12 @@ if __name__ == "__main__":
             and os.environ["GITHUB_REPOSITORY"] == "huahill/jfoundry", "Expected trusted main.")
     version = os.environ["VERSION"]
     auto_merge = os.environ["AUTO_MERGE"] == "true"
-    tree = generate(version)
+    # Rebuild the same tree even when the second workflow runs after midnight UTC.
+    prepared_on = (datetime.now(timezone.utc).date() if sys.argv[1] == "prepare"
+                   else date.fromisoformat(os.environ["PREPARED_ON"])).isoformat()
+    tree = generate(version, prepared_on)
     if sys.argv[1] == "prepare":
-        prepare(version, auto_merge)
+        prepare(version, auto_merge, prepared_on)
     elif sys.argv[1] == "complete":
         complete(version, auto_merge, tree, os.environ["PR_NUMBER"])
     else:

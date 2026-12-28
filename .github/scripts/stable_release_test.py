@@ -13,6 +13,7 @@ import stable_release as release
 
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = "3.2.0"
+PREPARED_ON = "2026-01-31"
 REPO = "huahill/jfoundry"
 
 
@@ -30,11 +31,28 @@ class StableReleaseTest(unittest.TestCase):
         self.git("config", "user.name", "Tester")
         self.git("config", "user.email", "test@example.org")
         Path("scripts").mkdir()
-        for script in ("set-maven-reactor-version.py", "verify-release-pom-metadata.sh",
+        for script in ("changelog.py", "set-maven-reactor-version.py", "verify-release-pom-metadata.sh",
                        "verify-release-pom-metadata.py"):
             shutil.copy(ROOT / "scripts" / script, "scripts")
         pom = """<project><groupId>io.github.huahill</groupId><artifactId>fixture</artifactId>
 <version>3.2.0-SNAPSHOT</version><scm><tag>v3.1.0</tag></scm></project>"""
+        Path("CHANGELOG.md").write_text("""# Changelog
+
+## [Unreleased]
+
+### Added
+
+- A capability.
+
+## [3.1.0] - 2025-12-01
+
+### Fixed
+
+- An issue.
+
+[Unreleased]: https://github.com/huahill/jfoundry/compare/v3.1.0...main
+[3.1.0]: https://github.com/huahill/jfoundry/compare/v3.0.0...v3.1.0
+""")
         Path("pom.xml").write_text(pom)
         bom = Path("jfoundry-boms/example/pom.xml")
         bom.parent.mkdir(parents=True)
@@ -106,11 +124,13 @@ class StableReleaseTest(unittest.TestCase):
         self.fail(path)
 
     def prepare(self):
-        self.tree = release.generate(VERSION)
-        release.prepare(VERSION, True)
+        self.tree = release.generate(VERSION, PREPARED_ON)
+        self.assertIn("## [3.2.0] - " + PREPARED_ON, Path("CHANGELOG.md").read_text())
+        release.prepare(VERSION, True, PREPARED_ON)
+        self.assertIn("prepared_on=" + PREPARED_ON, self.calls[-1])
         self.head = self.git("rev-parse", "HEAD")
         self.git("switch", "-q", "--detach", self.base)
-        self.assertEqual(self.tree, release.generate(VERSION))
+        self.assertEqual(self.tree, release.generate(VERSION, PREPARED_ON))
 
     def test_auto_merge_and_annotated_tag(self):
         self.prepare()
@@ -120,7 +140,7 @@ class StableReleaseTest(unittest.TestCase):
         self.assertEqual(["complete-release.yml", "ci.yml", "release.yml"],
                          [args[3] for args in self.calls if args[1] == "workflow"])
         with self.assertRaises(SystemExit):
-            release.generate(VERSION)
+            release.generate(VERSION, PREPARED_ON)
 
     def test_manual_merge_uses_push_ci(self):
         self.prepare()
@@ -151,7 +171,7 @@ class StableReleaseTest(unittest.TestCase):
     def test_rejects_invalid_or_old_versions(self):
         for invalid in ("v3.2.0", "3.2.0-RC1", "3.2.0-SNAPSHOT", "3.1.0", "3.2.0\n", "3.02.0"):
             with self.assertRaises(SystemExit):
-                release.generate(invalid)
+                release.generate(invalid, PREPARED_ON)
         self.assertFalse(self.git("status", "--porcelain"))
 
 

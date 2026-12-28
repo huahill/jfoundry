@@ -88,7 +88,9 @@ for the version you intend to publish. No local checkout is needed.
 
 1. Select **Run workflow** on `main`. Enter a stable Maven version in `X.Y.Z` form, without
    `v`. Leave **Squash the version PR after its full CI passes** selected for automatic merge.
-2. Open the version PR from the run summary. With the default repository token, GitHub may
+2. Review the version PR and the [changelog](../../CHANGELOG.md) from the run summary.
+   Preparation archives the nonempty `Unreleased` section using the UTC preparation date.
+   The completion workflow reuses that date when verifying the tree. With the default repository token, GitHub may
    require **Approve workflows** on the PR. Approve those checks to start CI. If automatic
    merge is off, squash the PR yourself once the full matrix passes.
 3. Follow **Complete Release Preparation**. It regenerates the version change from the trusted
@@ -122,6 +124,11 @@ matches the tag without its leading `v`. Prepare the change on a short-lived bra
 bash scripts/set-maven-reactor-version.sh "$PWD" "${RELEASE_VERSION}"
 bash scripts/verify-release-pom-metadata.sh
 ```
+
+For manual stable preparation, also run `python3 scripts/changelog.py prepare "$RELEASE_VERSION"`
+once and commit the changelog alongside the POMs. For prereleases, leave `Unreleased` in place.
+Preview either form with `python3 scripts/changelog.py notes "v$RELEASE_VERSION"`. The Release
+workflow reads the tagged copy before deployment and uses the same notes on creation and retry.
 
 Use the candidate or stable Maven version as `RELEASE_VERSION`. The script updates project and
 parent versions, the Spring parent property and literal SCM tags together. A development snapshot

@@ -1,0 +1,60 @@
+# Changelog
+
+This file records notable changes to JFoundry. It follows
+[Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/) and
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+For older versions, see [GitHub Releases](https://github.com/huahill/jfoundry/releases).
+
+## [Unreleased]
+
+### Changed
+
+- The JDBC workflow store batches writes for stages, tasks, attempts and events.
+
+### Added
+
+- Spring Boot, Quarkus and Helidon MP validate workflow settings at startup.
+- Command idempotency supports replay within a local transaction and guards
+  remote side effects against automatic retries when the outcome is unknown.
+- Workflow store operations and JDBC data sources support observation. With
+  Micrometer Tracing, asynchronous workflow tasks can follow the submitting trace.
+
+## [2.0.0] - 2026-12-22
+
+See the [upgrade guide](https://github.com/huahill/jfoundry/blob/v2.0.0/docs/i18n/en/integration/upgrade.md)
+for dependency replacements and migration examples.
+
+### Removed
+
+- **Breaking:** Direct Inbox and Outbox users should replace the JPA and
+  MyBatis-Plus stores with the JDBC stores. Existing tables can stay in place.
+- **Breaking:** Replace JFoundry architecture annotation aliases with native
+  jMolecules annotations and their corresponding dependencies.
+
+### Changed
+
+- **Breaking:** Use `jfoundry-domain-core` for domain primitives and
+  `jfoundry-test-support` for architecture tests.
+- **Breaking:** JDBC stores resolve dialects per connection. Update direct
+  dialect usage and custom Inbox dialects before upgrading.
+- **Breaking:** Custom Outbox stores must implement batch delivery lookup
+  and check the current claim token when settling deliveries.
+- **Breaking:** Quarkus 4 uses Jakarta Persistence 4. Pass `JpaEntityAccess`
+  to `JpaAggregateRepository` subclasses.
+
+### Fixed
+
+- Spring defers event coordinator resolution during ahead-of-time processing.
+- Inbound architecture rules reject non-contract types while allowing eligible
+  domain values from the same unit.
+
+### Added
+
+- Specification-based state machines and an embedded workflow engine support
+  guarded transitions, leased tasks and asynchronous waits.
+- Architecture checks can target individual units and parameterized Hexagonal
+  Architecture structures.
+
+[Unreleased]: https://github.com/huahill/jfoundry/compare/v2.0.0...main
+[2.0.0]: https://github.com/huahill/jfoundry/compare/v1.8.0...v2.0.0
