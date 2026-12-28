@@ -8,6 +8,7 @@ import io.huahill.jfoundry.application.messaging.PayloadSerializer;
 import io.huahill.jfoundry.application.outbox.OutboxMessage;
 import io.huahill.jfoundry.application.outbox.OutboxMessageStore;
 import io.huahill.jfoundry.domain.event.BaseDomainEvent;
+import io.huahill.jfoundry.domain.identifier.UuidV7;
 import org.jmolecules.event.types.DomainEvent;
 
 import java.time.Instant;
@@ -139,7 +140,7 @@ public final class DefaultDomainEventOutboxRecorder implements DomainEventOutbox
         if (event instanceof BaseDomainEvent baseEvent) {
             return baseEvent.getEventId().toString();
         }
-        return java.util.UUID.randomUUID().toString();
+        return UuidV7.generateString();
     }
 
     private static Instant resolveOccurredAt(DomainEvent event) {

@@ -8,6 +8,7 @@ import io.huahill.jfoundry.application.idempotency.IdempotencyRecord;
 import io.huahill.jfoundry.application.idempotency.IdempotencyScope;
 import io.huahill.jfoundry.application.idempotency.IdempotencyStatus;
 import io.huahill.jfoundry.application.idempotency.IdempotencyStore;
+import io.huahill.jfoundry.domain.identifier.UuidV7;
 import io.huahill.jfoundry.infrastructure.jdbc.JdbcConnectionAccess;
 import io.huahill.jfoundry.infrastructure.jdbc.JdbcStatements;
 import org.jspecify.annotations.Nullable;
@@ -97,7 +98,7 @@ public final class JdbcIdempotencyStore implements IdempotencyStore {
 
         return access.execute(sql -> {
             sql.requireTransaction();
-            String id = UUID.randomUUID().toString();
+            String id = UuidV7.generateString();
             String token = UUID.randomUUID().toString();
             Instant leaseExpiresAt = now.plus(leaseDuration);
 

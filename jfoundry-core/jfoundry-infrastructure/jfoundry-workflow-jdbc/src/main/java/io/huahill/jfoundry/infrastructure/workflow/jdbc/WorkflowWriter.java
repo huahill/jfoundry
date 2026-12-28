@@ -1,6 +1,7 @@
 package io.huahill.jfoundry.infrastructure.workflow.jdbc;
 
 import io.huahill.jfoundry.application.workflow.WorkflowSnapshot;
+import io.huahill.jfoundry.domain.identifier.UuidV7;
 import io.huahill.jfoundry.domain.workflow.Task;
 import io.huahill.jfoundry.domain.workflow.TaskAttempt;
 import io.huahill.jfoundry.domain.workflow.WorkflowDefinition.Group;
@@ -14,7 +15,6 @@ import java.util.ConcurrentModificationException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 record WorkflowWriter(Statements sql) {
     private static final String INSERT_STAGE = """
@@ -82,7 +82,7 @@ record WorkflowWriter(Statements sql) {
                               List<@Nullable Object[]> attemptRows) {
         var flow = snapshot.workflow();
         var stage = flow.stages().get(group.key());
-        String id = UUID.randomUUID().toString();
+        String id = UuidV7.generateString();
         stageRows.add(new @Nullable Object[] {
                 id, flow.id(), parent, group.key(), order, group.mode(), group.policy(), group.condition(),
                 stage.status(), stage.version()
@@ -237,7 +237,7 @@ record WorkflowWriter(Statements sql) {
         for (var event : sorted) {
             if (event.number() <= afterEventNo) continue;
             rows.add(new @Nullable Object[] {
-                    UUID.randomUUID().toString(), id, event.number(), event.kind(), event.occurredAt(), event.round()
+                    UuidV7.generateString(), id, event.number(), event.kind(), event.occurredAt(), event.round()
             });
         }
         sql.writeBatch(INSERT_EVENT, rows);

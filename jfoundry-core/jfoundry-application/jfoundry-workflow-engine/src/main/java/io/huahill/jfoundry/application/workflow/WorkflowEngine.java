@@ -4,6 +4,7 @@ import org.jmolecules.event.types.DomainEvent;
 
 import io.huahill.jfoundry.application.transaction.TransactionOptions;
 import io.huahill.jfoundry.application.transaction.TransactionRunner;
+import io.huahill.jfoundry.domain.identifier.UuidV7;
 import io.huahill.jfoundry.domain.workflow.*;
 
 import java.time.Clock;
@@ -13,7 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -40,9 +40,7 @@ public final class WorkflowEngine {
     private final Duration lease;
     private final Consumer<List<? extends DomainEvent>> publish;
     private final WorkflowObservation observation;
-    private final Object idLock = new Object();
-    private long lastIdTimestampMs = -1L;
-    private int lastIdSequence;
+    private final UuidV7.Generator ids;
 
     public WorkflowEngine(WorkflowStore store, TransactionRunner transactions, Handlers handlers,
                           Clock clock, Duration lease) {
@@ -66,6 +64,7 @@ public final class WorkflowEngine {
         this.transactions = Objects.requireNonNull(transactions);
         this.handlers = Objects.requireNonNull(handlers);
         this.clock = Objects.requireNonNull(clock);
+        this.ids = UuidV7.withClock(this.clock);
         if (!lease.isPositive()) throw new IllegalArgumentException("Non-positive lease");
         this.lease = lease;
         this.publish = publish;
@@ -88,37 +87,13 @@ public final class WorkflowEngine {
             }
             var initialContext = enriched;
             return transactions.call(() -> {
-                var workflow = Workflow.submit(nextWorkflowId(), definition, initialContext);
+                var workflow = Workflow.submit(ids.nextString(), definition, initialContext);
                 var snapshot = WorkflowRevision.create(workflow, clock.instant());
                 store.insert(snapshot);
                 publish.accept(snapshot.events());
                 return workflow.id();
             });
         });
-    }
-
-    /// Generates a monotonic RFC 9562 UUIDv7 identifier so lexicographical ID scans preserve submission order.
-    private String nextWorkflowId() {
-        long timestampMs;
-        int sequence;
-        synchronized (idLock) {
-            long nowMs = Math.max(0L, clock.millis());
-            if (nowMs > lastIdTimestampMs) {
-                lastIdTimestampMs = nowMs;
-                lastIdSequence = ThreadLocalRandom.current().nextInt(1 << 11);
-            } else {
-                lastIdSequence++;
-                if (lastIdSequence > 0x0FFF) {
-                    lastIdTimestampMs++;
-                    lastIdSequence = 0;
-                }
-            }
-            timestampMs = lastIdTimestampMs;
-            sequence = lastIdSequence;
-        }
-        long msb = ((timestampMs & 0xFFFF_FFFF_FFFFL) << 16) | 0x7000L | (sequence & 0x0FFFL);
-        long lsb = (ThreadLocalRandom.current().nextLong() & 0x3FFF_FFFF_FFFF_FFFFL) | 0x8000_0000_0000_0000L;
-        return new UUID(msb, lsb).toString();
     }
 
     public Optional<WorkflowSnapshot> find(String id) { return transactions.call(() -> store.find(id)); }
@@ -293,7 +268,7 @@ public final class WorkflowEngine {
             if (!task.due(now)) continue;
             var path = WorkflowRevision.path(definition.root(), key);
             if (!path.stream().allMatch(handlers::supports)) continue;
-            var attempt = UUID.randomUUID().toString();
+            var attempt = ids.nextString();
             boolean matches;
             try {
                 matches = revision.matches(path, handlers);

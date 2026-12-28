@@ -29,12 +29,19 @@ For older versions, see [GitHub Releases](https://github.com/huahill/jfoundry/re
 - Workflow submissions generate monotonic RFC 9562 UUIDv7 identifiers and
   `WorkflowRuntime` advances a round-robin scan cursor across ticks, eliminating
   lexicographical ID starvation under backlogged worker capacity.
+- `BaseDomainEvent`, Outbox fallback event IDs, Inbox records, Idempotency
+  records, and Workflow tables generate time-ordered UUIDv7 primary keys via
+  `UuidV7` to improve database B-tree insert locality while keeping random
+  UUIDv4 for lease fencing tokens.
 - Workflow workers assign distinct candidate workflows per slot during runtime
   ticks instead of dispatching all idle slots against the same candidate list,
   eliminating thundering-herd row-lock contention on active workflows.
 
 ### Added
 
+- Add `io.huahill.jfoundry.domain.identifier.UuidV7` in `jfoundry-domain-core`
+  for generating monotonic RFC 9562 UUIDv7 identifiers (system UTC or explicit
+  `Clock`) and extracting embedded timestamps.
 - Spring Boot, Quarkus and Helidon MP validate workflow settings at startup.
 - Command idempotency supports replay within a local transaction and guards
   remote side effects against automatic retries when the outcome is unknown.

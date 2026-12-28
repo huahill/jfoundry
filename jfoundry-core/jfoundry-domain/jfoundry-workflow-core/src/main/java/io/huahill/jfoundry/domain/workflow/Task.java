@@ -1,5 +1,7 @@
 package io.huahill.jfoundry.domain.workflow;
 
+import io.huahill.jfoundry.domain.identifier.UuidV7;
+
 import io.huahill.jfoundry.domain.specification.Requirement;
 import io.huahill.jfoundry.domain.statemachine.StateMachine;
 import io.huahill.jfoundry.domain.statemachine.StateMachineBuilder;
@@ -207,7 +209,7 @@ public record Task(String id, Step step, TaskStatus status, int attemptsInRound,
         if (target == WAITING_ASYNC) {
             if (reference.isEmpty()) throw new IllegalStateException("An external reference is required");
             var next = new ArrayList<>(attempts);
-            next.add(new TaskAttempt(java.util.UUID.randomUUID().toString(), latest().worker(), now,
+            next.add(new TaskAttempt(UuidV7.generateString(), latest().worker(), now,
                     Instant.MAX, WAITING_ASYNC, UNKNOWN, "REATTACHED"));
             history = next;
         }
