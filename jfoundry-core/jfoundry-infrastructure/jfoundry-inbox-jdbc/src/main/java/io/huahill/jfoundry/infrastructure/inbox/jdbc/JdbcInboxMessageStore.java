@@ -6,6 +6,8 @@ import io.huahill.jfoundry.application.inbox.InboxMessageStore;
 import io.huahill.jfoundry.domain.identifier.UuidV7;
 import io.huahill.jfoundry.infrastructure.jdbc.JdbcConnectionAccess;
 import io.huahill.jfoundry.infrastructure.jdbc.TablePrefix;
+import io.huahill.jfoundry.infrastructure.schema.SchemaContractProvider;
+import io.huahill.jfoundry.infrastructure.schema.SchemaDefinition;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Duration;
@@ -15,7 +17,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
-public final class JdbcInboxMessageStore implements InboxMessageStore {
+public final class JdbcInboxMessageStore implements InboxMessageStore, SchemaContractProvider {
     public static final String LOGICAL_TABLE = "inbox_message";
     public static final String DEFAULT_TABLE_NAME = TablePrefix.DEFAULT + LOGICAL_TABLE;
 
@@ -53,8 +55,14 @@ public final class JdbcInboxMessageStore implements InboxMessageStore {
     }
 
     /// Returns the configured SQL table prefix.
+    @Override
     public String tablePrefix() {
         return tablePrefix;
+    }
+
+    @Override
+    public SchemaDefinition schemaDefinition() {
+        return InboxSchemaContract.definition();
     }
 
     /// Returns the resolved physical Inbox table name.

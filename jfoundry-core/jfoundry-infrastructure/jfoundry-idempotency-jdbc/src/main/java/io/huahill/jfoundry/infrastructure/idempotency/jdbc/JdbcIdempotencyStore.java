@@ -12,6 +12,8 @@ import io.huahill.jfoundry.domain.identifier.UuidV7;
 import io.huahill.jfoundry.infrastructure.jdbc.JdbcConnectionAccess;
 import io.huahill.jfoundry.infrastructure.jdbc.JdbcStatements;
 import io.huahill.jfoundry.infrastructure.jdbc.TablePrefix;
+import io.huahill.jfoundry.infrastructure.schema.SchemaContractProvider;
+import io.huahill.jfoundry.infrastructure.schema.SchemaDefinition;
 import org.jspecify.annotations.Nullable;
 
 import java.sql.ResultSet;
@@ -30,7 +32,7 @@ import java.util.UUID;
 ///
 /// Does not auto-create tables. Applications install the schema from
 /// {@code jfoundry/sql/idempotency/{mysql,postgresql}/create_idempotency_record.sql}.
-public final class JdbcIdempotencyStore implements IdempotencyStore {
+public final class JdbcIdempotencyStore implements IdempotencyStore, SchemaContractProvider {
 
     public static final String LOGICAL_TABLE = "idempotency_record";
     public static final String DEFAULT_TABLE_PREFIX = TablePrefix.DEFAULT;
@@ -74,8 +76,14 @@ public final class JdbcIdempotencyStore implements IdempotencyStore {
     }
 
     /// Returns the configured SQL table prefix.
+    @Override
     public String tablePrefix() {
         return tablePrefix;
+    }
+
+    @Override
+    public SchemaDefinition schemaDefinition() {
+        return IdempotencySchemaContract.definition();
     }
 
     /// Returns the resolved physical idempotency table name.
