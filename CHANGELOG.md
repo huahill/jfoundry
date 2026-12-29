@@ -58,6 +58,11 @@ For older versions, see [GitHub Releases](https://github.com/huahill/jfoundry/re
 
 ### Added
 
+- Add read-only workflow query APIs (`waitingExternalTasks`, `findExternalTask`,
+  `findTaskCheckpoint`, `openWork`) on `WorkflowStore`, `WorkflowEngine`, and
+  `JdbcWorkflowStore` so consumers can poll external asynchronous tasks, inspect
+  checkpoints, and observe open work counts without querying framework workflow
+  tables directly.
 - Runtime-neutral framework schema inspection, policy, and planning
   (`jfoundry-schema-jdbc`) with automatic read-only startup verification across
   Spring Boot, Quarkus, and Helidon MP (`MANUAL` mode by default, requiring no
