@@ -403,6 +403,29 @@ class WorkflowEngineTest {
         assertEquals(SUCCEEDED, store.read(id).workflow().status());
     }
 
+    @Test
+    void readOnlyQueryFacadeDelegatesWaitingTasksCheckpointsAndOpenWork() {
+        var store = new Memory();
+        var handlers = new Handlers();
+        handlers.register("wait", ctx -> {
+            ctx.saveCheckpoint("cp-order");
+            return TaskResult.await("EXT", "ref-1", Duration.ofSeconds(60));
+        });
+        var engine = new WorkflowEngine(store, store, handlers, clock, Duration.ofSeconds(30));
+        var id = engine.submit(new WorkflowDefinition("ext", sequence("root", task("step", "wait")), 1));
+        assertEquals(new WorkflowOpenWork(1, 1), engine.openWork());
+        assertTrue(engine.dispatch("w1"));
+        var waiting = engine.waitingExternalTasks("EXT", "", 10);
+        assertEquals(1, waiting.size());
+        var target = waiting.getFirst();
+        assertEquals(id, target.workflowId());
+        assertEquals("step", target.taskKey());
+        assertEquals("ref-1", target.externalReference());
+        assertEquals(Optional.of(target), engine.findExternalTask(target.taskId()));
+        assertEquals(Optional.of("cp-order"), engine.findTaskCheckpoint(target.taskId()));
+        assertEquals(new WorkflowOpenWork(1, 1), engine.openWork());
+    }
+
     static class Memory implements WorkflowStore, TransactionRunner {
         Map<String, WorkflowSnapshot> data = new HashMap<>();
         final ThreadLocal<Boolean> active = ThreadLocal.withInitial(() -> false);
@@ -441,6 +464,44 @@ class WorkflowEngineTest {
         public synchronized void update(WorkflowSnapshot next) {
             assertEquals(read(next.workflow().id()).version() + 1, next.version());
             data.put(next.workflow().id(), next);
+        }
+        public synchronized List<WaitingExternalTask> waitingExternalTasks(String externalSystem, String afterTaskId, int limit) {
+            return data.values().stream()
+                    .flatMap(s -> s.tasks().values().stream()
+                            .filter(t -> t.status() == TaskStatus.WAITING_ASYNC && externalSystem.equals(t.system()))
+                            .filter(t -> t.id().compareTo(afterTaskId) > 0)
+                            .map(t -> new WaitingExternalTask(t.id(), s.workflow().id(), t.step().key(),
+                                    t.system(), t.reference(), t.attempts().isEmpty() ? "" : t.latest().id(), t.deadline())))
+                    .sorted(java.util.Comparator.comparing(WaitingExternalTask::taskId))
+                    .limit(limit).toList();
+        }
+        public synchronized Optional<WaitingExternalTask> findExternalTask(String taskId) {
+            return data.values().stream()
+                    .flatMap(s -> s.tasks().values().stream()
+                            .filter(t -> taskId.equals(t.id()))
+                            .map(t -> new WaitingExternalTask(t.id(), s.workflow().id(), t.step().key(),
+                                    t.system(), t.reference(), t.attempts().isEmpty() ? "" : t.latest().id(), t.deadline())))
+                    .findFirst();
+        }
+        public synchronized Optional<String> findTaskCheckpoint(String taskId) {
+            return data.values().stream()
+                    .flatMap(s -> s.tasks().values().stream())
+                    .filter(t -> taskId.equals(t.id()))
+                    .map(Task::checkpoint)
+                    .filter(cp -> !cp.isEmpty())
+                    .findFirst();
+        }
+        public synchronized WorkflowOpenWork openWork() {
+            long stages = data.values().stream()
+                    .flatMap(s -> s.workflow().stages().values().stream())
+                    .filter(st -> st.status() == StageStatus.WAITING || st.status() == StageStatus.RUNNING)
+                    .count();
+            long tasks = data.values().stream()
+                    .flatMap(s -> s.tasks().values().stream())
+                    .filter(t -> t.status() == TaskStatus.WAITING || t.status() == TaskStatus.RUNNING
+                            || t.status() == TaskStatus.RETRY_WAIT || t.status() == TaskStatus.WAITING_ASYNC)
+                    .count();
+            return new WorkflowOpenWork(stages, tasks);
         }
 
         public <T> T call(TransactionOptions options, TransactionCallback<T> callback) {

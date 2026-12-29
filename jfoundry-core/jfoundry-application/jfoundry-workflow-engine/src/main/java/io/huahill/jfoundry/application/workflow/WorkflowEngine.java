@@ -29,6 +29,8 @@ public final class WorkflowEngine {
     /// Reserved context key used to propagate W3C traceparent across asynchronous persistence boundaries.
     public static final ContextKey<String> TRACEPARENT_KEY = ContextKey.stringKey("_jfoundry.traceparent");
 
+    private static final TransactionOptions READ_ONLY =
+            TransactionOptions.builder().readOnly(true).propagation(REQUIRED).build();
     private static final TransactionOptions SHORT = TransactionOptions.builder().propagation(REQUIRES_NEW).build();
     private static final TransactionOptions OUTSIDE = TransactionOptions.builder().propagation(NOT_SUPPORTED).build();
     private static final int MAX_TRANSIENT_ATTEMPTS = 3;
@@ -96,7 +98,34 @@ public final class WorkflowEngine {
         });
     }
 
-    public Optional<WorkflowSnapshot> find(String id) { return transactions.call(() -> store.find(id)); }
+    public Optional<WorkflowSnapshot> find(String id) {
+        return transactions.call(READ_ONLY, () -> store.find(id));
+    }
+
+    /// Lists waiting asynchronous tasks for an external system after the given taskId cursor.
+    public List<WaitingExternalTask> waitingExternalTasks(String externalSystem, String afterTaskId, int limit) {
+        Objects.requireNonNull(externalSystem, "externalSystem must not be null");
+        Objects.requireNonNull(afterTaskId, "afterTaskId must not be null");
+        if (limit <= 0) throw new IllegalArgumentException("Invalid page size");
+        return transactions.call(READ_ONLY, () -> store.waitingExternalTasks(externalSystem, afterTaskId, limit));
+    }
+
+    /// Looks up external wait routing metadata for one task identifier.
+    public Optional<WaitingExternalTask> findExternalTask(String taskId) {
+        Objects.requireNonNull(taskId, "taskId must not be null");
+        return transactions.call(READ_ONLY, () -> store.findExternalTask(taskId));
+    }
+
+    /// Reads the persisted checkpoint of one task when present.
+    public Optional<String> findTaskCheckpoint(String taskId) {
+        Objects.requireNonNull(taskId, "taskId must not be null");
+        return transactions.call(READ_ONLY, () -> store.findTaskCheckpoint(taskId));
+    }
+
+    /// Counts non-terminal stages and tasks currently open in the workflow store.
+    public WorkflowOpenWork openWork() {
+        return transactions.call(READ_ONLY, store::openWork);
+    }
 
     public List<String> unavailableHandlers(String id) {
         return find(id).orElseThrow().workflow().definition().tasks().stream()

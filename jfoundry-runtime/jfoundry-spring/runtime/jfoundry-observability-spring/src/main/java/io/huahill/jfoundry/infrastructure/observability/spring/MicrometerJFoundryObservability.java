@@ -10,7 +10,9 @@ import io.huahill.jfoundry.application.lock.LockKey;
 import io.huahill.jfoundry.application.lock.LockOptions;
 import io.huahill.jfoundry.application.outbox.OutboxDispatcher;
 import io.huahill.jfoundry.application.outbox.OutboxRecorder;
+import io.huahill.jfoundry.application.workflow.WaitingExternalTask;
 import io.huahill.jfoundry.application.workflow.WorkflowObservation;
+import io.huahill.jfoundry.application.workflow.WorkflowOpenWork;
 import io.huahill.jfoundry.application.workflow.WorkflowSnapshot;
 import io.huahill.jfoundry.application.workflow.WorkflowStore;
 
@@ -205,9 +207,20 @@ public final class MicrometerJFoundryObservability {
         }
 
         @Override
+        public Optional<WorkflowSnapshot> tryLock(String id) {
+            return observe(WORKFLOW_STORE_LOCK, ignored -> SUCCESS, () -> delegate.tryLock(id));
+        }
+
+        @Override
         public List<String> candidates(Instant now, String after, int limit) {
             return observe(WORKFLOW_STORE_CANDIDATES, ignored -> SUCCESS,
                     () -> delegate.candidates(now, after, limit));
+        }
+
+        @Override
+        public List<String> expiredCandidates(Instant now, String after, int limit) {
+            return observe(WORKFLOW_STORE_CANDIDATES, ignored -> SUCCESS,
+                    () -> delegate.expiredCandidates(now, after, limit));
         }
 
         @Override
@@ -224,6 +237,35 @@ public final class MicrometerJFoundryObservability {
                 delegate.update(snapshot);
                 return null;
             });
+        }
+
+        @Override
+        public void update(WorkflowSnapshot previous, WorkflowSnapshot next) {
+            observe(WORKFLOW_STORE_UPDATE, ignored -> SUCCESS, () -> {
+                delegate.update(previous, next);
+                return null;
+            });
+        }
+
+        @Override
+        public List<WaitingExternalTask> waitingExternalTasks(String externalSystem, String afterTaskId, int limit) {
+            return observe(WORKFLOW_STORE_FIND, ignored -> SUCCESS,
+                    () -> delegate.waitingExternalTasks(externalSystem, afterTaskId, limit));
+        }
+
+        @Override
+        public Optional<WaitingExternalTask> findExternalTask(String taskId) {
+            return observe(WORKFLOW_STORE_FIND, ignored -> SUCCESS, () -> delegate.findExternalTask(taskId));
+        }
+
+        @Override
+        public Optional<String> findTaskCheckpoint(String taskId) {
+            return observe(WORKFLOW_STORE_FIND, ignored -> SUCCESS, () -> delegate.findTaskCheckpoint(taskId));
+        }
+
+        @Override
+        public WorkflowOpenWork openWork() {
+            return observe(WORKFLOW_STORE_FIND, ignored -> SUCCESS, delegate::openWork);
         }
     }
 

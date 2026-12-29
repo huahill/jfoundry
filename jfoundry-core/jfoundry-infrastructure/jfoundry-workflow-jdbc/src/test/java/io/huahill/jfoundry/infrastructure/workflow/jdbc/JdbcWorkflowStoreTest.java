@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import io.huahill.jfoundry.infrastructure.jdbc.JdbcConnectionAccess;
@@ -230,6 +231,75 @@ class JdbcWorkflowStoreTest {
             }
         }, "");
         assertThrows(TransientWorkflowStoreException.class, () -> failingStore.find("wf-1"));
+    }
+
+    @Test
+    void queriesWaitingExternalTasksCheckpointsAndOpenWorkCounts() throws Exception {
+        for (var dialect : List.of("mysql", "postgresql")) {
+            try (var connection = DriverManager.getConnection("jdbc:h2:mem:" + UUID.randomUUID()
+                    + ";MODE=" + dialect)) {
+                install(connection, dialect);
+                connection.setAutoCommit(false);
+                var store = store(connection);
+                var now = Instant.parse("2026-01-01T00:00:00Z");
+
+                var def = new WorkflowDefinition("ext",
+                        sequence("root", task("t1", "h1"), task("t2", "h2")), 1);
+                var flow = Workflow.submit("wf-ext", def);
+                var tasks = new LinkedHashMap<String, Task>();
+                for (var step : def.tasks()) tasks.put(step.key(), Task.create("task-" + step.key(), step));
+                var created = new WorkflowEvent("wf-ext", 1, WorkflowEvent.Kind.CREATED, now, 1);
+                var snap = new WorkflowSnapshot(flow, 0, tasks, Map.of(), List.of(created));
+                store.insert(snap);
+                connection.commit();
+
+                assertEquals(new WorkflowOpenWork(1, 2), store.openWork());
+                assertTrue(store.waitingExternalTasks("MKS", "", 10).isEmpty());
+                assertTrue(store.findTaskCheckpoint("task-t1").isEmpty());
+
+                var claimed = tasks.get("t1").claim("att-1", "w1", now, java.time.Duration.ofSeconds(30))
+                        .checkpoint("att-1", "w1", now, "cp-1")
+                        .await("att-1", "w1", now.plusSeconds(1), "MKS", "ext-1", java.time.Duration.ofSeconds(60));
+                var nextTasks = new LinkedHashMap<>(tasks);
+                nextTasks.put("t1", claimed);
+                var nextSnap = new WorkflowSnapshot(
+                        flow.begin().advance(Map.of("t1", claimed.status(), "t2", TaskStatus.WAITING),
+                                WorkflowContext.empty()),
+                        1, nextTasks, Map.of(), List.of(created));
+                store.update(snap, nextSnap);
+                connection.commit();
+
+                assertEquals(Optional.of("cp-1"), store.findTaskCheckpoint("task-t1"));
+                assertTrue(store.findTaskCheckpoint("missing-task").isEmpty());
+
+                var waiting = store.waitingExternalTasks("MKS", "", 10);
+                assertEquals(1, waiting.size());
+                var expected = new WaitingExternalTask("task-t1", "wf-ext", "t1", "MKS", "ext-1",
+                        "att-1", now.plusSeconds(61));
+                assertEquals(expected, waiting.getFirst());
+                assertEquals(Optional.of(expected), store.findExternalTask("task-t1"));
+                assertTrue(store.waitingExternalTasks("MKS", "task-t1", 10).isEmpty());
+                assertTrue(store.waitingExternalTasks("OTHER", "", 10).isEmpty());
+                assertTrue(store.findExternalTask("missing-task").isEmpty());
+                assertEquals(new WorkflowOpenWork(1, 2), store.openWork());
+
+                var done1 = claimed.signal("att-1", TaskStatus.SUCCEEDED, now.plusSeconds(2), "");
+                var done2 = tasks.get("t2").claim("att-2", "w1", now.plusSeconds(3), java.time.Duration.ofSeconds(30))
+                        .succeed("att-2", "w1", now.plusSeconds(4));
+                var finishedTasks = new LinkedHashMap<String, Task>();
+                finishedTasks.put("t1", done1);
+                finishedTasks.put("t2", done2);
+                var finishedSnap = new WorkflowSnapshot(
+                        nextSnap.workflow().advance(Map.of("t1", done1.status(), "t2", done2.status()),
+                                WorkflowContext.empty()),
+                        2, finishedTasks, Map.of(), List.of(created));
+                store.update(nextSnap, finishedSnap);
+                connection.commit();
+
+                assertEquals(new WorkflowOpenWork(0, 0), store.openWork());
+                assertTrue(store.waitingExternalTasks("MKS", "", 10).isEmpty());
+            }
+        }
     }
 
     private static JdbcWorkflowStore store(Connection connection) {

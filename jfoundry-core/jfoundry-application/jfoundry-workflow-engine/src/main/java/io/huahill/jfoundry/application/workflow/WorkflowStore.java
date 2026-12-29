@@ -30,4 +30,24 @@ public interface WorkflowStore {
     default void update(WorkflowSnapshot previous, WorkflowSnapshot next) {
         update(next);
     }
+
+    /// Returns a page of WAITING_ASYNC tasks for the given external system ordered by task identifier.
+    default List<WaitingExternalTask> waitingExternalTasks(String externalSystem, String afterTaskId, int limit) {
+        throw new UnsupportedOperationException("waitingExternalTasks is not supported by this WorkflowStore");
+    }
+
+    /// Looks up external wait routing metadata for one task identifier.
+    default Optional<WaitingExternalTask> findExternalTask(String taskId) {
+        throw new UnsupportedOperationException("findExternalTask is not supported by this WorkflowStore");
+    }
+
+    /// Returns the persisted checkpoint string for one task when present and non-empty.
+    default Optional<String> findTaskCheckpoint(String taskId) {
+        throw new UnsupportedOperationException("findTaskCheckpoint is not supported by this WorkflowStore");
+    }
+
+    /// Returns counts of non-terminal stages and tasks currently open in the workflow store.
+    default WorkflowOpenWork openWork() {
+        throw new UnsupportedOperationException("openWork is not supported by this WorkflowStore");
+    }
 }
