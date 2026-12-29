@@ -92,6 +92,15 @@ jfoundry ships full creation templates and immutable incremental migration scrip
 - Full creation templates live under `jfoundry/sql/{capability}/{database}/create_*.sql` (and `jfoundry/sql/inbox/common/create_inbox_message.sql` for Inbox); immutable incremental scripts live under the matching `migrations/` subdirectory. Official templates and online DDL migrations are maintained only for databases this project chooses to support directly, currently MySQL 8.0+ and PostgreSQL 14+.
 - Proprietary or domestic database templates are not maintained as official built-in templates in this repository. They should be supplied by vendors, third-party integration packages, or downstream applications.
 
+### Hot-Path JDBC Query Discipline
+
+Framework stores (`Workflow`, `Outbox`, `Inbox`, `Idempotency`) operate on high-churn tables whose optimizer statistics frequently lag or skew after bursts and cleanups. Follow these rules for hot-path JDBC queries:
+
+- When parent identifiers are already loaded in memory (for example `stage_id` or `task_id` lists during workflow hydration), query child tables directly with chunked single-table `WHERE parent_id IN (?, ...)` index range scans rather than joining back through parent tables. Redundant multi-table joins allow MySQL/InnoDB statistics drift to flip the driving table into full scans.
+- Limit hot-path joins to primary-key-driven `const` / `eq_ref` lookups (such as `WHERE t.id = ? JOIN ...`).
+- Do not add SQL `ORDER BY` clauses that cannot be satisfied directly by an index on tables containing `TEXT`, `LONGTEXT`, or `BLOB` columns; sort small per-aggregate collections in memory to prevent temporary-table and on-disk filesort spills.
+- Keep per-step lease or status checks single-query and projection-narrow instead of reloading full multi-table aggregate snapshots. Do not set `readOnly(true)` on shared `TransactionRunner` queries that run on JTA runtimes (Quarkus and Helidon).
+
 ## Commit & Pull Request Guidelines
 
 Recent history follows Conventional Commits, for example `fix(outbox): ...`, `test(archunit): ...`, `refactor(ddd-framework): ...`, and `docs: ...`. Keep commits scoped and use the module or concern as the scope when helpful. Follow the Language Policy for commit and PR text: keep the Conventional Commits type and optional scope, and write the subject and body in English, for example `refactor(application): split application core module` or `fix(outbox): update retry state consistently`. Do not add `Co-Authored-By` trailers for AI coding tools or agents. Pull requests should describe the behavior change, list validation commands run, link related issues, and call out migration, configuration, or compatibility impact.

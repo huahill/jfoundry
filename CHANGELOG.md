@@ -38,6 +38,11 @@ For older versions, see [GitHub Releases](https://github.com/huahill/jfoundry/re
 
 ### Fixed
 
+- `WorkflowReader` loads `workflow_task` and `workflow_task_attempt` directly
+  via chunked `stage_id IN (...)` and `task_id IN (...)` index range scans
+  using the already-loaded stage and task identifiers instead of multi-table
+  joins back through `workflow_stage`, preventing MySQL 8 optimizer
+  driving-table flips into full scans when InnoDB table statistics lag.
 - `WorkflowReader` sorts workflow stages, tasks, and task attempts in memory
   instead of issuing SQL `ORDER BY` clauses on tables with `LONGTEXT` columns,
   eliminating MySQL temporary-table and on-disk filesort spills during workflow
