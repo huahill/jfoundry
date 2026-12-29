@@ -505,6 +505,9 @@ class WorkflowEngineTest {
         }
 
         public <T> T call(TransactionOptions options, TransactionCallback<T> callback) {
+            if (options.readOnly()) {
+                throw new UnsupportedOperationException("JTA runtimes do not support readOnly transaction options");
+            }
             boolean transactional = options.propagation()
                     != io.huahill.jfoundry.application.transaction.TransactionPropagation.NOT_SUPPORTED;
             if (!transactional) {
