@@ -34,6 +34,10 @@ For older versions, see [GitHub Releases](https://github.com/huahill/jfoundry/re
 
 ### Fixed
 
+- `JdbcWorkflowStore.candidates()` replaces the full-table 3-table
+  `JOIN ... GROUP BY ... HAVING` aggregation with index-backed `EXISTS` /
+  `NOT EXISTS` predicates so candidate scans short-circuit at `LIMIT` instead
+  of materializing temporary tables across all active workflows.
 - `WorkflowRuntime` chains consecutive immediately ready tasks of the same
   workflow on the active worker slot (up to 16 steps) without returning to the
   single-threaded `candidates()` scanner between sequential steps, removing the
