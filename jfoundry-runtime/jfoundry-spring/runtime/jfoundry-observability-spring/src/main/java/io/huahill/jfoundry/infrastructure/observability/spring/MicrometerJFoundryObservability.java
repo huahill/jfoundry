@@ -212,6 +212,15 @@ public final class MicrometerJFoundryObservability {
         }
 
         @Override
+        public void requireCurrent(String workflowId, String taskKey, String taskId,
+                                   String attemptId, String worker, Instant now) {
+            observe(WORKFLOW_STORE_FIND, ignored -> SUCCESS, () -> {
+                delegate.requireCurrent(workflowId, taskKey, taskId, attemptId, worker, now);
+                return null;
+            });
+        }
+
+        @Override
         public List<String> candidates(Instant now, String after, int limit) {
             return observe(WORKFLOW_STORE_CANDIDATES, ignored -> SUCCESS,
                     () -> delegate.candidates(now, after, limit));

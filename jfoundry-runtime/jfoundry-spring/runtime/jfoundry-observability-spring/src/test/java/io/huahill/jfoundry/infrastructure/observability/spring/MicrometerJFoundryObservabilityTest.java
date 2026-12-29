@@ -83,15 +83,24 @@ class MicrometerJFoundryObservabilityTest {
         registry.observationConfig().observationHandler(completed);
         MicrometerJFoundryObservability observations = new MicrometerJFoundryObservability(registry);
 
+        var requireCurrentCalls = new java.util.concurrent.atomic.AtomicInteger();
+        var findCalls = new java.util.concurrent.atomic.AtomicInteger();
         var store = observations.observe(new io.huahill.jfoundry.application.workflow.WorkflowStore() {
             @Override
             public java.util.Optional<io.huahill.jfoundry.application.workflow.WorkflowSnapshot> find(String id) {
+                findCalls.incrementAndGet();
                 return java.util.Optional.empty();
             }
 
             @Override
             public java.util.Optional<io.huahill.jfoundry.application.workflow.WorkflowSnapshot> lock(String id) {
                 return java.util.Optional.empty();
+            }
+
+            @Override
+            public void requireCurrent(String workflowId, String taskKey, String taskId,
+                                       String attemptId, String worker, Instant now) {
+                requireCurrentCalls.incrementAndGet();
             }
 
             @Override
@@ -107,16 +116,21 @@ class MicrometerJFoundryObservabilityTest {
         });
 
         store.find("wf-secret-id");
+        store.requireCurrent("wf-secret-id", "secret-task-key", "secret-task-id", "att-secret", "worker-secret",
+                Instant.EPOCH);
         store.candidates(Instant.EPOCH, "", 10);
         observations.workflowObservation().observeOperation("jfoundry.workflow.submit", "order.fulfill", () -> "wf-secret-id");
         observations.workflowObservation().observeTask("order.fulfill", "secret-task-key", "step.handler", "", () -> "ok");
 
+        assertThat(findCalls.get()).isEqualTo(1);
+        assertThat(requireCurrentCalls.get()).isEqualTo(1);
         assertThat(completed.contexts).extracting(Observation.Context::getName)
-                .containsExactly("jfoundry.workflow.store.find", "jfoundry.workflow.store.candidates",
-                        "jfoundry.workflow.submit", "jfoundry.workflow.task.execute");
+                .containsExactly("jfoundry.workflow.store.find", "jfoundry.workflow.store.find",
+                        "jfoundry.workflow.store.candidates", "jfoundry.workflow.submit",
+                        "jfoundry.workflow.task.execute");
         assertThat(completed.contexts.toString())
                 .contains("order.fulfill", "step.handler")
-                .doesNotContain("wf-secret-id", "secret-task-key");
+                .doesNotContain("wf-secret-id", "secret-task-key", "secret-task-id", "att-secret", "worker-secret");
     }
 
     private static final class CompletedObservations implements ObservationHandler<Observation.Context> {

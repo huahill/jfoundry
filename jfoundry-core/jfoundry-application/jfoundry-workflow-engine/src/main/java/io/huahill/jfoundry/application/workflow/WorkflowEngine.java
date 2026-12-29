@@ -346,7 +346,8 @@ public final class WorkflowEngine {
         if (claim.task.step().policy().transactionMode() == LOCAL) {
             try {
                 return transactions.call(SHORT, () -> {
-                    context.requireCurrent();
+                    store.requireCurrent(claim.workflowId(), claim.key(), claim.task.id(),
+                            claim.attempt(), claim.worker(), clock.instant());
                     TaskResult result;
                     try {
                         result = observation.observeTask(claim.workflowCode, claim.key(), handlerCode,
@@ -519,8 +520,8 @@ public final class WorkflowEngine {
                     .checkpoint();
         }
         public void requireCurrent() {
-            transactions.run(SHORT, () -> store.find(workflowId()).orElseThrow().tasks().get(claim.key())
-                    .requireCurrent(attemptId(), claim.worker(), clock.instant()));
+            transactions.run(SHORT, () -> store.requireCurrent(
+                    workflowId(), claim.key(), taskId(), attemptId(), claim.worker(), clock.instant()));
         }
     }
 }

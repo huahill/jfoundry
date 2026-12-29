@@ -38,6 +38,15 @@ For older versions, see [GitHub Releases](https://github.com/huahill/jfoundry/re
 
 ### Fixed
 
+- `WorkflowReader` sorts workflow stages, tasks, and task attempts in memory
+  instead of issuing SQL `ORDER BY` clauses on tables with `LONGTEXT` columns,
+  eliminating MySQL temporary-table and on-disk filesort spills during workflow
+  reads.
+- `WorkflowEngine` verifies task leases via a single lightweight
+  `WorkflowStore.requireCurrent(...)` query instead of reloading all five
+  workflow tables on every step execution, and avoids opening a nested
+  `REQUIRES_NEW` transaction for the initial `LOCAL` step lease check; both
+  Micrometer and OpenTelemetry `WorkflowStore` decorators forward the method.
 - `JdbcWorkflowStore.candidates()` replaces the full-table 3-table
   `JOIN ... GROUP BY ... HAVING` aggregation with index-backed `EXISTS` /
   `NOT EXISTS` predicates so candidate scans short-circuit at `LIMIT` instead

@@ -2,6 +2,7 @@ package io.huahill.jfoundry.application.workflow;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 
 /// A transaction-bound store. Lock the root before reading task rows. An update must compare
@@ -14,6 +15,14 @@ public interface WorkflowStore {
     /// Returns empty when the workflow is missing or locked by another worker.
     default Optional<WorkflowSnapshot> tryLock(String id) {
         return lock(id);
+    }
+
+    /// Verifies that the claimed task attempt still holds a non-expired running lease.
+    default void requireCurrent(String workflowId, String taskKey, String taskId,
+                                String attemptId, String worker, Instant now) {
+        var task = find(workflowId).orElseThrow().tasks().get(taskKey);
+        if (task == null) throw new NoSuchElementException(taskKey);
+        task.requireCurrent(attemptId, worker, now);
     }
 
     List<String> candidates(Instant now, String after, int limit);
