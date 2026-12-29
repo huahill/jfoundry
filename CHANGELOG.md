@@ -38,6 +38,13 @@ For older versions, see [GitHub Releases](https://github.com/huahill/jfoundry/re
 
 ### Fixed
 
+- `WebRestClientAutoConfiguration` (`jfoundryWebRestClientCustomizer`) now
+  applies only outbound HTTP diagnostic logging to Spring Boot-managed
+  `RestClient.Builder` beans instead of pre-registering
+  `HttpResponseErrorHandler` ahead of downstream `defaultStatusHandler(...)`
+  registrations (such as `@ImportHttpServices` group configurers), preserving
+  opt-in `RestClientSupport.configure(builder)` semantics without shadowing
+  client-specific HTTP error handlers.
 - `WorkflowReader` loads `workflow_task` and `workflow_task_attempt` directly
   via chunked `stage_id IN (...)` and `task_id IN (...)` index range scans
   using the already-loaded stage and task identifiers instead of multi-table

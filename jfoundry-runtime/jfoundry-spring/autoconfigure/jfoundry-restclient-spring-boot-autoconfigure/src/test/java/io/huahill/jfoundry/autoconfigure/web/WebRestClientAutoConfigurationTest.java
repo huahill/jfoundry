@@ -4,12 +4,16 @@ import io.huahill.jfoundry.http.HttpLoggingFormat;
 import io.huahill.jfoundry.http.HttpLoggingLevel;
 import io.huahill.jfoundry.http.HttpLoggingPolicy;
 import io.huahill.jfoundry.http.spring.client.HttpLoggingInterceptor;
+import io.huahill.jfoundry.web.spring.client.HttpResponseException;
+import io.huahill.jfoundry.web.spring.client.RestClientSupport;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.restclient.autoconfigure.RestClientAutoConfiguration;
 import org.springframework.boot.restclient.RestClientCustomizer;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 import org.springframework.http.client.ClientHttpRequestInterceptor;
 
@@ -17,6 +21,8 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 
 class WebRestClientAutoConfigurationTest {
 
@@ -144,6 +150,37 @@ class WebRestClientAutoConfigurationTest {
                 .run(context -> assertThat(context.getBeansOfType(RestClientCustomizer.class).values())
                         .contains(userCustomizer)
                         .hasSize(2));
+    }
+
+    @Test
+    void doesNotShadowCallerDefaultStatusHandlersOnBootManagedBuilder() {
+        contextRunner
+                .withPropertyValues("jfoundry.web.rest-client.logging.level=BASIC")
+                .run(context -> {
+                    RestClient.Builder builder = context.getBean(RestClient.Builder.class);
+                    MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+                    builder.defaultStatusHandler(status -> status.value() == HttpStatus.NOT_FOUND.value(),
+                            (request, response) -> {
+                                throw new IllegalStateException("caller-404");
+                            });
+                    RestClientSupport.configure(builder);
+                    RestClient client = builder.build();
+
+                    server.expect(request -> assertThat(request.getURI()).hasToString("https://downstream.test/missing"))
+                            .andRespond(withStatus(HttpStatus.NOT_FOUND).body("not found"));
+                    server.expect(request -> assertThat(request.getURI()).hasToString("https://downstream.test/boom"))
+                            .andRespond(withStatus(HttpStatus.BAD_GATEWAY).body("bad gateway"));
+
+                    assertThatThrownBy(() -> client.get().uri("https://downstream.test/missing")
+                            .retrieve().toBodilessEntity())
+                            .isInstanceOf(IllegalStateException.class)
+                            .hasMessage("caller-404");
+                    assertThatThrownBy(() -> client.get().uri("https://downstream.test/boom")
+                            .retrieve().toBodilessEntity())
+                            .isInstanceOfSatisfying(HttpResponseException.class, exception ->
+                                    assertThat(exception.statusCode()).isEqualTo(HttpStatus.BAD_GATEWAY.value()));
+                    server.verify();
+                });
     }
 
     private static HttpLoggingInterceptor configuredInterceptor(
