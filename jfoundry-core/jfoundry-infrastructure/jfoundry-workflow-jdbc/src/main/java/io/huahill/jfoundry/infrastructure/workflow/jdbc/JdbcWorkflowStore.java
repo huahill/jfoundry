@@ -97,20 +97,38 @@ public class JdbcWorkflowStore implements WorkflowStore, SchemaContractProvider 
         return execute(false, sql -> sql.jdbc().queryLimited("""
                 SELECT w.id
                   FROM #workflow w
-                  JOIN #workflow_stage s ON s.workflow_id = w.id
-                  LEFT JOIN #workflow_task t ON t.stage_id = s.id
                  WHERE w.id > ? AND w.workflow_status IN (?, ?)
-                 GROUP BY w.id, w.max_parallelism
-                HAVING SUM(CASE WHEN t.task_status = 'WAITING'
-                                  OR (t.task_status = 'RETRY_WAIT' AND t.timeout_at <= ?)
-                                THEN 1 ELSE 0 END) > 0
+                   AND EXISTS (
+                       SELECT 1
+                         FROM #workflow_stage s
+                         JOIN #workflow_task t ON t.stage_id = s.id
+                        WHERE s.workflow_id = w.id
+                          AND (t.task_status = 'WAITING'
+                            OR (t.task_status = 'RETRY_WAIT' AND t.timeout_at <= ?))
+                   )
                    AND (
-                       SUM(CASE WHEN t.task_status IN ('RUNNING', 'WAITING_ASYNC')
-                                  OR (t.task_status = 'RETRY_WAIT' AND t.timeout_at > ?)
-                                THEN 1 ELSE 0 END) = 0
+                       NOT EXISTS (
+                           SELECT 1
+                             FROM #workflow_stage s
+                             JOIN #workflow_task t ON t.stage_id = s.id
+                            WHERE s.workflow_id = w.id
+                              AND (t.task_status IN ('RUNNING', 'WAITING_ASYNC')
+                                OR (t.task_status = 'RETRY_WAIT' AND t.timeout_at > ?))
+                       )
                        OR (
-                           SUM(CASE WHEN s.execution_mode = 'PARALLEL' THEN 1 ELSE 0 END) > 0
-                           AND SUM(CASE WHEN t.task_status = 'RUNNING' THEN 1 ELSE 0 END) < w.max_parallelism
+                           EXISTS (
+                               SELECT 1
+                                 FROM #workflow_stage s
+                                WHERE s.workflow_id = w.id
+                                  AND s.execution_mode = 'PARALLEL'
+                           )
+                           AND (
+                               SELECT COUNT(*)
+                                 FROM #workflow_stage s
+                                 JOIN #workflow_task t ON t.stage_id = s.id
+                                WHERE s.workflow_id = w.id
+                                  AND t.task_status = 'RUNNING'
+                           ) < w.max_parallelism
                        )
                    )
                  ORDER BY w.id""".replace("#", prefix), limit,
