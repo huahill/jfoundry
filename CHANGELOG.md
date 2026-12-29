@@ -18,6 +18,10 @@ For older versions, see [GitHub Releases](https://github.com/huahill/jfoundry/re
 
 ### Changed
 
+- Scope pull-request runtime middleware and Native Image CI jobs to the affected
+  runtime and capability modules while keeping full matrix verification on `main`
+  pushes and manual dispatches, and run `Maven 4 compatibility` in parallel with
+  `Package artifacts`.
 - The JDBC workflow store batches writes for stages, tasks, attempts and events,
   persists only changed stage, task and attempt rows on updates, uses
   `FOR UPDATE SKIP LOCKED` when claiming or recovering workflows on MySQL and

@@ -68,10 +68,12 @@ When changing public API, starter dependencies, configuration properties, table 
 ## Merge-Gate Verification
 
 Every repository change is integrated through a pull request. The GitHub `Merge gate` always runs and is the
-required status check for `main`: documentation-only changes require documentation verification; every other
-change requires the complete existing CI matrix to succeed. `skills/**` is documentation-only, together with
+required status check for `main`: documentation-only changes require documentation verification; code pull
+requests require repository metadata, Dependency Review, unit tests, packaging, Maven 4 compatibility, and
+every runtime middleware and Native Image job applicable to the changed scope (`main` pushes and manual
+dispatches always run the full matrix). `skills/**` is documentation-only, together with
 `README.md`, `README_ZH.md`, `CHANGELOG.md`, `AGENTS.md`, and `docs/**`. A change that also touches workflows, scripts, POMs,
-or source code still requires the full matrix. A skipped, cancelled, or failed runtime task is
+or source code still requires code verification. A skipped, cancelled, or failed required runtime task is
 not an acceptable result for a code change.
 
 Before pushing a branch, select the narrowest CI-equivalent stage that covers the changed capability:

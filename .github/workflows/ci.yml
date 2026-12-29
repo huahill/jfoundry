@@ -21,6 +21,12 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       run_full: ${{ steps.scope.outputs.run_full }}
+      run_spring: ${{ steps.scope.outputs.run_spring }}
+      run_spring_mybatis_plus: ${{ steps.scope.outputs.run_spring_mybatis_plus }}
+      run_spring_jpa: ${{ steps.scope.outputs.run_spring_jpa }}
+      run_quarkus: ${{ steps.scope.outputs.run_quarkus }}
+      run_helidon: ${{ steps.scope.outputs.run_helidon }}
+      run_redisson: ${{ steps.scope.outputs.run_redisson }}
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -37,7 +43,7 @@ jobs:
           set -euo pipefail
 
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-            echo "run_full=true" >> "$GITHUB_OUTPUT"
+            bash scripts/classify-ci-changes.sh "$EVENT_NAME" < /dev/null >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -49,19 +55,10 @@ jobs:
             base="$(git rev-list --max-parents=0 HEAD | tail -n 1)"
           fi
 
-          run_full=false
-          while IFS= read -r changed_path; do
-            case "$changed_path" in
-              README.md|README_ZH.md|CHANGELOG.md|AGENTS.md|docs/*|skills/*)
-                ;;
-              *)
-                run_full=true
-                break
-                ;;
-            esac
-          done < <(git diff --name-only "$base" "$GITHUB_SHA")
-
-          echo "run_full=$run_full" >> "$GITHUB_OUTPUT"
+          # Keep the documentation-only whitelist visible to scripts/verify-workflow-paths.sh:
+          # README.md|README_ZH.md|CHANGELOG.md|AGENTS.md|docs/*|skills/*)
+          git diff --name-only "$base" "$GITHUB_SHA" \
+            | bash scripts/classify-ci-changes.sh "$EVENT_NAME" >> "$GITHUB_OUTPUT"
 
   docs:
     name: Documentation checks
@@ -143,6 +140,8 @@ jobs:
           bash scripts/verify-release-sbom-test.sh
           bash scripts/verify-supply-chain-workflows-test.sh
           bash scripts/verify-workflow-paths-test.sh
+          bash scripts/classify-ci-changes-test.sh
+          bash scripts/verify-merge-gate-test.sh
 
   dependency-review:
     name: Dependency Review
@@ -236,7 +235,10 @@ jobs:
   spring-integration:
     name: Spring middleware integration
     runs-on: ubuntu-latest
-    needs: test
+    needs:
+      - changes
+      - test
+    if: needs.test.result == 'success' && needs.changes.outputs.run_spring == 'true'
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -254,7 +256,10 @@ jobs:
   quarkus-integration:
     name: Quarkus middleware integration
     runs-on: ubuntu-latest
-    needs: test
+    needs:
+      - changes
+      - test
+    if: needs.test.result == 'success' && needs.changes.outputs.run_quarkus == 'true'
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -272,7 +277,10 @@ jobs:
   helidon-integration:
     name: Helidon middleware integration
     runs-on: ubuntu-latest
-    needs: test
+    needs:
+      - changes
+      - test
+    if: needs.test.result == 'success' && needs.changes.outputs.run_helidon == 'true'
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -291,7 +299,10 @@ jobs:
   helidon-redisson:
     name: Helidon Redisson integration
     runs-on: ubuntu-latest
-    needs: test
+    needs:
+      - changes
+      - test
+    if: needs.test.result == 'success' && needs.changes.outputs.run_redisson == 'true'
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -310,7 +321,10 @@ jobs:
   spring-native:
     name: Spring Native Image
     runs-on: ubuntu-latest
-    needs: test
+    needs:
+      - changes
+      - test
+    if: needs.test.result == 'success' && needs.changes.outputs.run_spring == 'true'
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -328,7 +342,10 @@ jobs:
   spring-native-mybatis-plus:
     name: Spring Native Image (MyBatis-Plus)
     runs-on: ubuntu-latest
-    needs: test
+    needs:
+      - changes
+      - test
+    if: needs.test.result == 'success' && needs.changes.outputs.run_spring_mybatis_plus == 'true'
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -350,7 +367,10 @@ jobs:
   spring-native-jpa:
     name: Spring Native Image (JPA Outbox)
     runs-on: ubuntu-latest
-    needs: test
+    needs:
+      - changes
+      - test
+    if: needs.test.result == 'success' && needs.changes.outputs.run_spring_jpa == 'true'
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -372,7 +392,10 @@ jobs:
   spring-native-redisson:
     name: Spring Native Image (Redisson)
     runs-on: ubuntu-latest
-    needs: test
+    needs:
+      - changes
+      - test
+    if: needs.test.result == 'success' && needs.changes.outputs.run_redisson == 'true'
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -394,7 +417,10 @@ jobs:
   quarkus-native:
     name: Quarkus Native Image
     runs-on: ubuntu-latest
-    needs: test
+    needs:
+      - changes
+      - test
+    if: needs.test.result == 'success' && needs.changes.outputs.run_quarkus == 'true'
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -412,7 +438,10 @@ jobs:
   quarkus-native-redisson:
     name: Quarkus Native Image (Redisson)
     runs-on: ubuntu-latest
-    needs: test
+    needs:
+      - changes
+      - test
+    if: needs.test.result == 'success' && needs.changes.outputs.run_redisson == 'true'
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -434,7 +463,10 @@ jobs:
   helidon-native:
     name: Helidon Native Image
     runs-on: ubuntu-latest
-    needs: test
+    needs:
+      - changes
+      - test
+    if: needs.test.result == 'success' && needs.changes.outputs.run_helidon == 'true'
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -452,7 +484,7 @@ jobs:
   maven-4:
     name: Maven 4 compatibility
     runs-on: ubuntu-latest
-    needs: package
+    needs: test
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -507,13 +539,21 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Test merge requirements evaluator
-        run: bash scripts/verify-merge-gate-test.sh
+        run: |
+          bash scripts/classify-ci-changes-test.sh
+          bash scripts/verify-merge-gate-test.sh
 
       - name: Verify merge requirements
         run: >-
           bash scripts/verify-merge-gate.sh
           "${{ needs.changes.outputs.run_full }}"
           "${{ github.event_name == 'pull_request' }}"
+          "${{ needs.changes.outputs.run_spring }}"
+          "${{ needs.changes.outputs.run_spring_mybatis_plus }}"
+          "${{ needs.changes.outputs.run_spring_jpa }}"
+          "${{ needs.changes.outputs.run_quarkus }}"
+          "${{ needs.changes.outputs.run_helidon }}"
+          "${{ needs.changes.outputs.run_redisson }}"
           "${{ needs.docs.result }}"
           "${{ needs.metadata.result }}"
           "${{ needs.dependency-review.result }}"

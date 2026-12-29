@@ -195,8 +195,10 @@ required status check. Documentation-only changes (`README.md`, `README_ZH.md`, 
 `skills/**`) run the documentation checks and skip repository metadata,
 Dependency Review, and the full Java/runtime matrix. A pull request that also changes any other path is a code
 change. For any code change, it requires repository metadata,
-Dependency Review for pull requests, and every existing CI job, including runtime middleware and Native Image
-verification, to succeed. A skipped, cancelled, or failed required job does not satisfy the gate.
+Dependency Review for pull requests, unit tests, packaging, Maven 4 compatibility, and every applicable
+runtime middleware and Native Image job for the changed scope to succeed (pushes to `main` and manual
+dispatches always run the complete runtime matrix). A skipped, cancelled, or failed required job does not
+satisfy the gate.
 
 Contributors should run the CI-equivalent stage for the capability they change before pushing a branch. Local
 verification reduces feedback time but cannot replace the server-side gate.
