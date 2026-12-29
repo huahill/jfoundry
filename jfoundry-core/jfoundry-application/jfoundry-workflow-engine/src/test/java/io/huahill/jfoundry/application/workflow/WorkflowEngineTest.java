@@ -426,20 +426,70 @@ class WorkflowEngineTest {
         assertEquals(new WorkflowOpenWork(1, 1), engine.openWork());
     }
 
+    @Test
+    void executionChecksTaskLeaseViaStoreRequireCurrentWithoutReloadingSnapshot() {
+        var store = new Memory();
+        var handlers = new Handlers();
+        var nestedLocalCheck = new java.util.concurrent.atomic.AtomicBoolean(false);
+        handlers.register("local", ctx -> {
+            nestedLocalCheck.set(store.nestedTransactions.get() > 0);
+            return TaskResult.success();
+        });
+        handlers.register("remote", ctx -> {
+            ctx.requireCurrent();
+            return TaskResult.success();
+        });
+        var engine = new WorkflowEngine(store, store, handlers, clock, Duration.ofSeconds(30));
+        var localPolicy = new TaskPolicy(TaskTransactionMode.LOCAL, ReplayPolicy.FORBID_REPLAY,
+                1, Duration.ofSeconds(1), false, Duration.ofSeconds(30));
+        var remotePolicy = new TaskPolicy(TaskTransactionMode.INDEPENDENT, ReplayPolicy.FORBID_REPLAY,
+                1, Duration.ofSeconds(1), false, Duration.ofSeconds(30));
+        var def = new WorkflowDefinition("lease-check",
+                sequence("root", task("localStep", "local").withPolicy(localPolicy),
+                        task("remoteStep", "remote").withPolicy(remotePolicy)),
+                1);
+        var id = engine.submit(def);
+
+        store.finds.set(0);
+        store.requireCurrentCalls.set(0);
+        store.nestedTransactions.set(0);
+        assertTrue(engine.dispatch("w1"));
+        assertFalse(nestedLocalCheck.get(),
+                "LOCAL step initial lease check should reuse the step transaction instead of nesting REQUIRES_NEW");
+        assertTrue(engine.dispatch("w1"));
+        assertEquals(SUCCEEDED, store.read(id).workflow().status());
+        assertEquals(0, store.finds.get(),
+                "Step execution must validate leases via store.requireCurrent() without reloading full snapshots");
+        assertEquals(3, store.requireCurrentCalls.get());
+    }
+
     static class Memory implements WorkflowStore, TransactionRunner {
         Map<String, WorkflowSnapshot> data = new HashMap<>();
         final ThreadLocal<Boolean> active = ThreadLocal.withInitial(() -> false);
         volatile boolean expiredOnly;
         final AtomicInteger locks = new AtomicInteger();
+        final AtomicInteger finds = new AtomicInteger();
+        final AtomicInteger requireCurrentCalls = new AtomicInteger();
+        final AtomicInteger nestedTransactions = new AtomicInteger();
         final AtomicInteger candidateScans = new AtomicInteger();
         Runnable rollback = () -> {};
 
         boolean active() { return active.get(); }
-        synchronized WorkflowSnapshot read(String id) { return find(id).orElseThrow(); }
-        public synchronized Optional<WorkflowSnapshot> find(String id) { return Optional.ofNullable(data.get(id)); }
+        synchronized WorkflowSnapshot read(String id) { return Optional.ofNullable(data.get(id)).orElseThrow(); }
+        public synchronized Optional<WorkflowSnapshot> find(String id) {
+            finds.incrementAndGet();
+            return Optional.ofNullable(data.get(id));
+        }
+        public synchronized void requireCurrent(String workflowId, String taskKey, String taskId,
+                                                String attemptId, String worker, Instant now) {
+            requireCurrentCalls.incrementAndGet();
+            var task = Optional.ofNullable(data.get(workflowId)).orElseThrow().tasks().get(taskKey);
+            if (task == null || !taskId.equals(task.id())) throw new java.util.NoSuchElementException(taskKey);
+            task.requireCurrent(attemptId, worker, now);
+        }
         public synchronized Optional<WorkflowSnapshot> lock(String id) {
             locks.incrementAndGet();
-            return find(id);
+            return Optional.ofNullable(data.get(id));
         }
         public synchronized List<String> candidates(Instant now, String after, int limit) {
             candidateScans.incrementAndGet();
@@ -521,6 +571,7 @@ class WorkflowEngineTest {
             }
             synchronized (this) {
                 boolean previous = active.get();
+                if (previous) nestedTransactions.incrementAndGet();
                 var original = Map.copyOf(data);
                 active.set(true);
                 try {

@@ -17,7 +17,9 @@ import io.huahill.jfoundry.application.lock.LockKey;
 import io.huahill.jfoundry.application.lock.LockOptions;
 import io.huahill.jfoundry.application.outbox.OutboxDispatcher;
 import io.huahill.jfoundry.application.outbox.OutboxRecorder;
+import io.huahill.jfoundry.application.workflow.WaitingExternalTask;
 import io.huahill.jfoundry.application.workflow.WorkflowObservation;
+import io.huahill.jfoundry.application.workflow.WorkflowOpenWork;
 import io.huahill.jfoundry.application.workflow.WorkflowSnapshot;
 import io.huahill.jfoundry.application.workflow.WorkflowStore;
 
@@ -170,6 +172,38 @@ public final class OpenTelemetryJFoundryObservability {
                     delegate.update(previous, next);
                     return null;
                 });
+            }
+
+            @Override
+            public void requireCurrent(String workflowId, String taskKey, String taskId,
+                                       String attemptId, String worker, Instant now) {
+                observeUnchecked(WORKFLOW_STORE_FIND, ignored -> SUCCESS, () -> {
+                    delegate.requireCurrent(workflowId, taskKey, taskId, attemptId, worker, now);
+                    return null;
+                });
+            }
+
+            @Override
+            public List<WaitingExternalTask> waitingExternalTasks(String externalSystem, String afterTaskId, int limit) {
+                return observeUnchecked(WORKFLOW_STORE_FIND, ignored -> SUCCESS,
+                        () -> delegate.waitingExternalTasks(externalSystem, afterTaskId, limit));
+            }
+
+            @Override
+            public Optional<WaitingExternalTask> findExternalTask(String taskId) {
+                return observeUnchecked(WORKFLOW_STORE_FIND, ignored -> SUCCESS,
+                        () -> delegate.findExternalTask(taskId));
+            }
+
+            @Override
+            public Optional<String> findTaskCheckpoint(String taskId) {
+                return observeUnchecked(WORKFLOW_STORE_FIND, ignored -> SUCCESS,
+                        () -> delegate.findTaskCheckpoint(taskId));
+            }
+
+            @Override
+            public WorkflowOpenWork openWork() {
+                return observeUnchecked(WORKFLOW_STORE_FIND, ignored -> SUCCESS, delegate::openWork);
             }
         };
     }

@@ -302,6 +302,165 @@ class JdbcWorkflowStoreTest {
         }
     }
 
+    @Test
+    void readAvoidsSqlOrderByOnStagesTasksAndAttemptsWhilePreservingOrdering() throws Exception {
+        for (var dialect : List.of("mysql", "postgresql")) {
+            try (var raw = DriverManager.getConnection("jdbc:h2:mem:" + UUID.randomUUID() + ";MODE=" + dialect)) {
+                install(raw, dialect);
+                raw.setAutoCommit(false);
+                var capturedSql = new java.util.ArrayList<String>();
+                var spy = (Connection) Proxy.newProxyInstance(
+                        Connection.class.getClassLoader(),
+                        new Class<?>[] {Connection.class},
+                        (proxy, method, args) -> {
+                            if ("prepareStatement".equals(method.getName()) && args != null && args.length > 0) {
+                                capturedSql.add(String.valueOf(args[0]));
+                            }
+                            return method.invoke(raw, args);
+                        });
+                var store = store(spy);
+                var now = Instant.parse("2026-01-01T00:00:00Z");
+                var retryPolicy = new TaskPolicy(TaskTransactionMode.INDEPENDENT, ReplayPolicy.ALLOW_REPLAY,
+                        2, java.time.Duration.ofSeconds(1), false, java.time.Duration.ofSeconds(60));
+                var def = new WorkflowDefinition("ordered",
+                        sequence("root",
+                                sequence("stage-b", task("t1", "h1").withPolicy(retryPolicy), task("t2", "h2")),
+                                sequence("stage-a", task("t3", "h3"))),
+                        1);
+                var flow = Workflow.submit("wf-order", def);
+                var tasks = new LinkedHashMap<String, Task>();
+                for (var step : def.tasks()) tasks.put(step.key(), Task.create("id-" + step.key(), step));
+                var created = new WorkflowEvent("wf-order", 1, WorkflowEvent.Kind.CREATED, now, 1);
+                var snap0 = new WorkflowSnapshot(flow, 0, tasks, Map.of(), List.of(created));
+                store.insert(snap0);
+
+                var claimedFirst = tasks.get("t1").claim("att-1", "w1", now, java.time.Duration.ofSeconds(30));
+                var tasksClaim1 = new LinkedHashMap<>(tasks);
+                tasksClaim1.put("t1", claimedFirst);
+                var snapClaim1 = new WorkflowSnapshot(
+                        flow.begin().advance(Map.of("t1", claimedFirst.status(), "t2", TaskStatus.WAITING,
+                                "t3", TaskStatus.WAITING), WorkflowContext.empty()),
+                        1, tasksClaim1, Map.of(), List.of(created));
+                store.update(snap0, snapClaim1);
+
+                var failedFirst = claimedFirst.fail("att-1", "w1", now.plusSeconds(1), "boom", true,
+                        OutcomeCertainty.CONFIRMED);
+                var tasksFail1 = new LinkedHashMap<>(tasksClaim1);
+                tasksFail1.put("t1", failedFirst);
+                var snapFail1 = new WorkflowSnapshot(
+                        snapClaim1.workflow().advance(Map.of("t1", failedFirst.status(), "t2", TaskStatus.WAITING,
+                                "t3", TaskStatus.WAITING), WorkflowContext.empty()),
+                        2, tasksFail1, Map.of(), List.of(created));
+                store.update(snapClaim1, snapFail1);
+
+                var retrySecond = failedFirst.claim("att-2", "w2", now.plusSeconds(5), java.time.Duration.ofSeconds(30));
+                var nextTasks = new LinkedHashMap<>(tasksFail1);
+                nextTasks.put("t1", retrySecond);
+                var snap1 = new WorkflowSnapshot(
+                        snapFail1.workflow().advance(Map.of("t1", retrySecond.status(), "t2", TaskStatus.WAITING,
+                                "t3", TaskStatus.WAITING), WorkflowContext.empty()),
+                        3, nextTasks, Map.of(), List.of(created));
+                store.update(snapFail1, snap1);
+                raw.commit();
+
+                capturedSql.clear();
+                var loaded = store.find("wf-order").orElseThrow();
+                assertEquals(snap1, loaded);
+                assertEquals(List.of("att-1", "att-2"),
+                        loaded.tasks().get("t1").attempts().stream().map(TaskAttempt::id).toList());
+                assertEquals(List.of("stage-b", "stage-a"),
+                        loaded.workflow().definition().root().children().stream().map(Node::key).toList());
+                assertEquals(List.of("t1", "t2", "t3"),
+                        loaded.workflow().definition().tasks().stream().map(Step::key).toList());
+
+                for (var sql : capturedSql) {
+                    String normalized = sql.toUpperCase(java.util.Locale.ROOT);
+                    if (normalized.contains("FROM WORKFLOW_STAGE")
+                            || normalized.contains("FROM WORKFLOW_TASK ")
+                            || normalized.contains("FROM WORKFLOW_TASK_ATTEMPT")) {
+                        assertFalse(normalized.contains("ORDER BY"),
+                                "Expected in-memory sorting without SQL ORDER BY to prevent filesort spills: " + sql);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void requireCurrentValidatesLeaseInSingleQueryAndReportsExactFailureCodes() throws Exception {
+        for (var dialect : List.of("mysql", "postgresql")) {
+            try (var raw = DriverManager.getConnection("jdbc:h2:mem:" + UUID.randomUUID() + ";MODE=" + dialect)) {
+                install(raw, dialect);
+                raw.setAutoCommit(false);
+                var statements = new AtomicInteger();
+                var counted = (Connection) Proxy.newProxyInstance(
+                        Connection.class.getClassLoader(),
+                        new Class<?>[] {Connection.class},
+                        (proxy, method, args) -> {
+                            if ("prepareStatement".equals(method.getName())) statements.incrementAndGet();
+                            return method.invoke(raw, args);
+                        });
+                var store = store(counted);
+                var now = Instant.parse("2026-01-01T00:00:00Z");
+                var retryPolicy = new TaskPolicy(TaskTransactionMode.INDEPENDENT, ReplayPolicy.ALLOW_REPLAY,
+                        2, java.time.Duration.ofSeconds(1), false, java.time.Duration.ofSeconds(20));
+                var def = new WorkflowDefinition("lease", sequence("root", task("step", "h1").withPolicy(retryPolicy)), 1);
+                var flow = Workflow.submit("wf-lease", def);
+                var task = Task.create("task-1", def.tasks().getFirst());
+                var created = new WorkflowEvent("wf-lease", 1, WorkflowEvent.Kind.CREATED, now, 1);
+                var snap0 = new WorkflowSnapshot(flow, 0, Map.of("step", task), Map.of(), List.of(created));
+                store.insert(snap0);
+                raw.commit();
+
+                assertThrows(java.util.NoSuchElementException.class,
+                        () -> store.requireCurrent("missing-wf", "step", "task-1", "att-1", "w1", now));
+                assertThrows(java.util.NoSuchElementException.class,
+                        () -> store.requireCurrent("wf-lease", "wrong-key", "task-1", "att-1", "w1", now));
+                assertEquals("NOT_RUNNING", assertThrows(IllegalStateException.class,
+                        () -> store.requireCurrent("wf-lease", "step", "task-1", "att-1", "w1", now)).getMessage());
+
+                var claimed1 = task.claim("att-1", "w1", now, java.time.Duration.ofSeconds(10));
+                var snapClaim1 = new WorkflowSnapshot(
+                        flow.begin().advance(Map.of("step", claimed1.status()), WorkflowContext.empty()),
+                        1, Map.of("step", claimed1), Map.of(), List.of(created));
+                store.update(snap0, snapClaim1);
+
+                var failed1 = claimed1.fail("att-1", "w1", now.plusSeconds(1), "err", true,
+                        OutcomeCertainty.CONFIRMED);
+                var snapFail1 = new WorkflowSnapshot(
+                        snapClaim1.workflow().advance(Map.of("step", failed1.status()), WorkflowContext.empty()),
+                        2, Map.of("step", failed1), Map.of(), List.of(created));
+                store.update(snapClaim1, snapFail1);
+
+                var retrySecond = failed1.claim("att-2", "w2", now.plusSeconds(5), java.time.Duration.ofSeconds(10));
+                var snap1 = new WorkflowSnapshot(
+                        snapFail1.workflow().advance(Map.of("step", retrySecond.status()), WorkflowContext.empty()),
+                        3, Map.of("step", retrySecond), Map.of(), List.of(created));
+                store.update(snapFail1, snap1);
+                raw.commit();
+
+                statements.set(0);
+                assertDoesNotThrow(() -> store.requireCurrent(
+                        "wf-lease", "step", "task-1", "att-2", "w2", now.plusSeconds(10)));
+                assertEquals(1, statements.get(),
+                        "Expected requireCurrent() to execute a single lightweight query, got " + statements.get());
+
+                assertEquals("STALE_ATTEMPT", assertThrows(IllegalStateException.class,
+                        () -> store.requireCurrent("wf-lease", "step", "task-1", "att-1", "w2", now.plusSeconds(10)))
+                        .getMessage());
+                assertEquals("NOT_OWNER", assertThrows(IllegalStateException.class,
+                        () -> store.requireCurrent("wf-lease", "step", "task-1", "att-2", "w1", now.plusSeconds(10)))
+                        .getMessage());
+                assertEquals("EXPIRED", assertThrows(IllegalStateException.class,
+                        () -> store.requireCurrent("wf-lease", "step", "task-1", "att-2", "w2", now.plusSeconds(15)))
+                        .getMessage());
+                assertEquals("EXPIRED", assertThrows(IllegalStateException.class,
+                        () -> store.requireCurrent("wf-lease", "step", "task-1", "att-2", "w2", now.plusSeconds(25)))
+                        .getMessage());
+            }
+        }
+    }
+
     private static JdbcWorkflowStore store(Connection connection) {
         return new JdbcWorkflowStore(JdbcConnectionAccess.borrowed(connection), "");
     }

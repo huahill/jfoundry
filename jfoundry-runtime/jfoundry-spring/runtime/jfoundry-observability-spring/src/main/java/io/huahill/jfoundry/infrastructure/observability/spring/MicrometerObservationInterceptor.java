@@ -25,7 +25,7 @@ public final class MicrometerObservationInterceptor implements MethodInterceptor
             case "dispatch" -> MicrometerJFoundryObservability.OUTBOX_DISPATCH;
             case "executeOnce" -> MicrometerJFoundryObservability.INBOX_PROCESS;
             case "execute" -> MicrometerJFoundryObservability.LOCK_ACQUIRE;
-            case "find" -> MicrometerJFoundryObservability.WORKFLOW_STORE_FIND;
+            case "find", "requireCurrent" -> MicrometerJFoundryObservability.WORKFLOW_STORE_FIND;
             case "lock" -> MicrometerJFoundryObservability.WORKFLOW_STORE_LOCK;
             case "candidates" -> MicrometerJFoundryObservability.WORKFLOW_STORE_CANDIDATES;
             case "insert" -> MicrometerJFoundryObservability.WORKFLOW_STORE_INSERT;

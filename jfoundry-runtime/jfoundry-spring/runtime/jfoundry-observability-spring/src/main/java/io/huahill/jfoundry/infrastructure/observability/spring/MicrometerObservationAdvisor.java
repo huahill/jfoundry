@@ -42,7 +42,7 @@ public final class MicrometerObservationAdvisor extends DefaultBeanFactoryPointc
                 case "dispatch" -> OutboxDispatcher.class.isAssignableFrom(targetClass);
                 case "executeOnce" -> InboxMessageProcessor.class.isAssignableFrom(targetClass);
                 case "execute" -> LockExecutor.class.isAssignableFrom(targetClass);
-                case "find", "lock", "candidates", "insert", "update" ->
+                case "find", "lock", "candidates", "insert", "update", "requireCurrent" ->
                         WorkflowStore.class.isAssignableFrom(targetClass);
                 default -> false;
             };

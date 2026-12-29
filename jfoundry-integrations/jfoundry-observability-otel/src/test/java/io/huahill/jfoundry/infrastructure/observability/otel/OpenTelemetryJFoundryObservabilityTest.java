@@ -110,6 +110,62 @@ class OpenTelemetryJFoundryObservabilityTest {
         assertThat(spans.toString()).doesNotContain("secret-task-id");
     }
 
+    @Test
+    void forwardsWorkflowStoreRequireCurrentAndReadQueriesWithBoundedTags() {
+        InMemorySpanExporter spanExporter = InMemorySpanExporter.create();
+        InMemoryMetricReader metricReader = InMemoryMetricReader.create();
+        OpenTelemetry telemetry = telemetry(spanExporter, metricReader);
+        OpenTelemetryJFoundryObservability observations = new OpenTelemetryJFoundryObservability(telemetry);
+        var requireCurrentCalls = new java.util.concurrent.atomic.AtomicInteger();
+        var findCalls = new java.util.concurrent.atomic.AtomicInteger();
+
+        var store = observations.observe(new io.huahill.jfoundry.application.workflow.WorkflowStore() {
+            @Override
+            public java.util.Optional<io.huahill.jfoundry.application.workflow.WorkflowSnapshot> find(String id) {
+                findCalls.incrementAndGet();
+                return java.util.Optional.empty();
+            }
+
+            @Override
+            public java.util.Optional<io.huahill.jfoundry.application.workflow.WorkflowSnapshot> lock(String id) {
+                return java.util.Optional.empty();
+            }
+
+            @Override
+            public void requireCurrent(String workflowId, String taskKey, String taskId,
+                                       String attemptId, String worker, Instant now) {
+                requireCurrentCalls.incrementAndGet();
+            }
+
+            @Override
+            public java.util.List<String> candidates(Instant now, String after, int limit) {
+                return java.util.List.of();
+            }
+
+            @Override
+            public void insert(io.huahill.jfoundry.application.workflow.WorkflowSnapshot snapshot) {}
+
+            @Override
+            public void update(io.huahill.jfoundry.application.workflow.WorkflowSnapshot snapshot) {}
+
+            @Override
+            public java.util.Optional<String> findTaskCheckpoint(String taskId) {
+                return java.util.Optional.of("cp");
+            }
+        });
+
+        store.requireCurrent("wf-secret", "task-key-secret", "task-id-secret", "att-secret", "worker-secret",
+                Instant.EPOCH);
+        assertThat(store.findTaskCheckpoint("task-id-secret")).contains("cp");
+        assertThat(findCalls.get()).isZero();
+        assertThat(requireCurrentCalls.get()).isEqualTo(1);
+        assertThat(spanExporter.getFinishedSpanItems())
+                .extracting(span -> span.getName())
+                .containsExactly("jfoundry.workflow.store.find", "jfoundry.workflow.store.find");
+        assertThat(spanExporter.getFinishedSpanItems().toString())
+                .doesNotContain("wf-secret", "task-key-secret", "task-id-secret", "att-secret", "worker-secret");
+    }
+
     private static OpenTelemetry telemetry(InMemorySpanExporter spanExporter, InMemoryMetricReader metricReader) {
         SdkTracerProvider tracerProvider = SdkTracerProvider.builder()
                 .addSpanProcessor(SimpleSpanProcessor.create(spanExporter))

@@ -5,16 +5,19 @@ import io.huahill.jfoundry.application.workflow.WaitingExternalTask;
 import io.huahill.jfoundry.application.workflow.WorkflowOpenWork;
 import io.huahill.jfoundry.application.workflow.WorkflowSnapshot;
 import io.huahill.jfoundry.application.workflow.WorkflowStore;
+import io.huahill.jfoundry.domain.workflow.TaskStatus;
 import io.huahill.jfoundry.domain.workflow.WorkflowStatus;
 import io.huahill.jfoundry.infrastructure.jdbc.JdbcConnectionAccess;
 import io.huahill.jfoundry.infrastructure.jdbc.TablePrefix;
 import io.huahill.jfoundry.infrastructure.schema.SchemaContractProvider;
 import io.huahill.jfoundry.infrastructure.schema.SchemaDefinition;
+import org.jspecify.annotations.Nullable;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -92,6 +95,55 @@ public class JdbcWorkflowStore implements WorkflowStore, SchemaContractProvider 
     @Override
     public Optional<WorkflowSnapshot> tryLock(String id) {
         return execute(true, sql -> new WorkflowReader(sql).read(id, WorkflowReader.LockMode.SKIP_LOCKED));
+    }
+
+    @Override
+    public void requireCurrent(String workflowId, String taskKey, String taskId,
+                               String attemptId, String worker, Instant now) {
+        Objects.requireNonNull(workflowId, "workflowId must not be null");
+        Objects.requireNonNull(taskKey, "taskKey must not be null");
+        Objects.requireNonNull(taskId, "taskId must not be null");
+        Objects.requireNonNull(attemptId, "attemptId must not be null");
+        Objects.requireNonNull(worker, "worker must not be null");
+        Objects.requireNonNull(now, "now must not be null");
+        execute(false, sql -> {
+            record LeaseRow(TaskStatus status, Instant leaseUntil, Instant deadline,
+                            int attemptNo, @Nullable String attemptId, @Nullable String workerId) {}
+            var rows = sql.query("""
+                    SELECT t.task_status, t.lease_until, t.timeout_at,
+                           a.attempt_no, a.id AS attempt_id, a.worker_id
+                      FROM #workflow_task t
+                      JOIN #workflow_stage s ON s.id = t.stage_id
+                      LEFT JOIN #workflow_task_attempt a ON a.task_id = t.id
+                     WHERE t.id = ? AND s.workflow_id = ? AND t.task_key = ?""",
+                    row -> new LeaseRow(
+                            TaskStatus.valueOf(row.getString("task_status")),
+                            Statements.instant(row, "lease_until"),
+                            Statements.instant(row, "timeout_at"),
+                            row.getInt("attempt_no"),
+                            row.getString("attempt_id"),
+                            row.getString("worker_id")),
+                    taskId, workflowId, taskKey);
+            if (rows.isEmpty()) throw new NoSuchElementException(workflowId);
+            var first = rows.getFirst();
+            if (first.status() != TaskStatus.RUNNING) throw new IllegalStateException("NOT_RUNNING");
+            LeaseRow latest = null;
+            for (var row : rows) {
+                if (row.attemptId() != null && (latest == null || row.attemptNo() > latest.attemptNo())) {
+                    latest = row;
+                }
+            }
+            if (latest == null || !attemptId.equals(latest.attemptId())) {
+                throw new IllegalStateException("STALE_ATTEMPT");
+            }
+            if (!worker.equals(latest.workerId())) {
+                throw new IllegalStateException("NOT_OWNER");
+            }
+            if (!now.isBefore(first.leaseUntil()) || !now.isBefore(first.deadline())) {
+                throw new IllegalStateException("EXPIRED");
+            }
+            return null;
+        });
     }
 
     @Override
