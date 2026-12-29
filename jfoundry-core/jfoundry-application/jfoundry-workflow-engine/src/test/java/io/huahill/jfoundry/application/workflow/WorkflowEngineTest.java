@@ -71,7 +71,7 @@ class WorkflowEngineTest {
         var rolledBack = new AtomicBoolean();
         store.rollback = () -> rolledBack.set(true);
         handlers.register("local", c -> {
-            assertTrue(store.active);
+            assertTrue(store.active());
             return TaskResult.failure("REJECTED");
         });
         var local = new TaskPolicy(TaskTransactionMode.LOCAL, ReplayPolicy.FORBID_REPLAY,
@@ -82,7 +82,7 @@ class WorkflowEngineTest {
         assertTrue(rolledBack.get());
         assertEquals(FAILED, store.read(id).workflow().status());
         handlers.register("external", c -> {
-            assertFalse(store.active);
+            assertFalse(store.active());
             c.saveCheckpoint("durable");
             throw new IllegalStateException("lost reply");
         });
@@ -351,27 +351,82 @@ class WorkflowEngineTest {
         assertEquals(List.of(first + ":a", first + ":b", second + ":a", second + ":b"), executed);
     }
 
+    @Test
+    void runtimeChainsConsecutiveReadyStepsOnSameWorkerWithoutExtraCandidateScans() throws Exception {
+        var executed = new java.util.concurrent.CopyOnWriteArrayList<String>();
+        var allDone = new java.util.concurrent.CountDownLatch(5);
+        var def = new WorkflowDefinition("chain", sequence("root",
+                task("s1", "s1"), task("s2", "s2"), task("s3", "s3"), task("s4", "s4"), task("s5", "s5")), 1);
+        for (var code : List.of("s1", "s2", "s3", "s4", "s5")) {
+            handlers.register(code, ctx -> {
+                executed.add(code);
+                allDone.countDown();
+                return TaskResult.success();
+            });
+        }
+        String id = engine.submit(def);
+        store.expiredOnly = true;
+        store.candidateScans.set(0);
+        try (var runtime = new WorkflowRuntime(engine, "pod", 1, error -> fail(error))) {
+            runtime.start(Duration.ofSeconds(10));
+            assertTrue(allDone.await(5, java.util.concurrent.TimeUnit.SECONDS));
+        }
+        assertEquals(SUCCEEDED, store.read(id).workflow().status());
+        assertEquals(List.of("s1", "s2", "s3", "s4", "s5"), executed);
+        // Only the initial dispatch scan (plus at most one post-completion wakeUp scan) should occur, not 5+.
+        assertTrue(store.candidateScans.get() <= 2,
+                "Expected chained execution to avoid per-step candidate scans, got " + store.candidateScans.get());
+    }
+
+    @Test
+    void runtimeChainingStillAllowsParallelBranchesToRunConcurrently() throws Exception {
+        var bothRunning = new java.util.concurrent.CountDownLatch(2);
+        var def = new WorkflowDefinition("parallel-chain",
+                parallel("root", task("a", "barrier"), task("b", "barrier")), 2);
+        handlers.register("barrier", ctx -> {
+            bothRunning.countDown();
+            try {
+                assertTrue(bothRunning.await(5, java.util.concurrent.TimeUnit.SECONDS),
+                        "Parallel branches must execute concurrently across slots");
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                fail(e);
+            }
+            return TaskResult.success();
+        });
+        String id = engine.submit(def);
+        store.expiredOnly = true;
+        try (var runtime = new WorkflowRuntime(engine, "pod", 2, error -> fail(error))) {
+            runtime.start(Duration.ofMillis(20));
+            assertTrue(bothRunning.await(5, java.util.concurrent.TimeUnit.SECONDS));
+        }
+        assertEquals(SUCCEEDED, store.read(id).workflow().status());
+    }
+
     static class Memory implements WorkflowStore, TransactionRunner {
         Map<String, WorkflowSnapshot> data = new HashMap<>();
-        boolean active;
-        boolean expiredOnly;
+        final ThreadLocal<Boolean> active = ThreadLocal.withInitial(() -> false);
+        volatile boolean expiredOnly;
         final AtomicInteger locks = new AtomicInteger();
+        final AtomicInteger candidateScans = new AtomicInteger();
         Runnable rollback = () -> {};
 
-        WorkflowSnapshot read(String id) { return find(id).orElseThrow(); }
-        public Optional<WorkflowSnapshot> find(String id) { return Optional.ofNullable(data.get(id)); }
-        public Optional<WorkflowSnapshot> lock(String id) {
+        boolean active() { return active.get(); }
+        synchronized WorkflowSnapshot read(String id) { return find(id).orElseThrow(); }
+        public synchronized Optional<WorkflowSnapshot> find(String id) { return Optional.ofNullable(data.get(id)); }
+        public synchronized Optional<WorkflowSnapshot> lock(String id) {
             locks.incrementAndGet();
             return find(id);
         }
-        public List<String> candidates(Instant now, String after, int limit) {
+        public synchronized List<String> candidates(Instant now, String after, int limit) {
+            candidateScans.incrementAndGet();
             return data.values().stream()
                     .filter(s -> s.workflow().status() == WAITING || s.workflow().status() == RUNNING)
                     .map(s -> s.workflow().id())
                     .filter(k -> k.compareTo(after) > 0)
                     .sorted().limit(limit).toList();
         }
-        public List<String> expiredCandidates(Instant now, String after, int limit) {
+        public synchronized List<String> expiredCandidates(Instant now, String after, int limit) {
             if (expiredOnly) {
                 return data.values().stream()
                         .filter(s -> s.workflow().id().compareTo(after) > 0)
@@ -382,24 +437,37 @@ class WorkflowEngineTest {
             }
             return candidates(now, after, limit);
         }
-        public void insert(WorkflowSnapshot next) { assertNull(data.put(next.workflow().id(), next)); }
-        public void update(WorkflowSnapshot next) {
+        public synchronized void insert(WorkflowSnapshot next) { assertNull(data.put(next.workflow().id(), next)); }
+        public synchronized void update(WorkflowSnapshot next) {
             assertEquals(read(next.workflow().id()).version() + 1, next.version());
             data.put(next.workflow().id(), next);
         }
 
         public <T> T call(TransactionOptions options, TransactionCallback<T> callback) {
-            var previous = active;
-            var original = Map.copyOf(data);
-            active = options.propagation() != io.huahill.jfoundry.application.transaction.TransactionPropagation.NOT_SUPPORTED;
-            try {
-                return callback.execute();
-            } catch (RuntimeException ex) {
-                data = new HashMap<>(original);
-                rollback.run();
-                throw ex;
-            } finally {
-                active = previous;
+            boolean transactional = options.propagation()
+                    != io.huahill.jfoundry.application.transaction.TransactionPropagation.NOT_SUPPORTED;
+            if (!transactional) {
+                boolean previous = active.get();
+                active.set(false);
+                try {
+                    return callback.execute();
+                } finally {
+                    active.set(previous);
+                }
+            }
+            synchronized (this) {
+                boolean previous = active.get();
+                var original = Map.copyOf(data);
+                active.set(true);
+                try {
+                    return callback.execute();
+                } catch (RuntimeException ex) {
+                    data = new HashMap<>(original);
+                    rollback.run();
+                    throw ex;
+                } finally {
+                    active.set(previous);
+                }
             }
         }
     }

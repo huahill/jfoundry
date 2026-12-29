@@ -16,6 +16,7 @@ import java.util.function.Consumer;
 /// remains caller-owned. Closing stops admission and drains accepted work without interrupting it.
 public final class WorkflowRuntime implements AutoCloseable {
     private static final long MIN_RECOVERY_INTERVAL_NANOS = TimeUnit.SECONDS.toNanos(1);
+    private static final int MAX_CHAINED_STEPS = 16;
     private final WorkflowEngine engine;
     private final String worker;
     private final Semaphore slots;
@@ -103,17 +104,24 @@ public final class WorkflowRuntime implements AutoCloseable {
         try {
             executor.execute(() -> {
                 boolean progressed = false;
+                boolean[] holdingClaim = {true};
                 try {
-                    if (!closed) {
-                        progressed = engine.dispatchWorkflow(id, worker, this::beginHeartbeat,
-                                () -> claiming.remove(id));
-                    } else {
-                        claiming.remove(id);
+                    for (int step = 0; step < MAX_CHAINED_STEPS && !closed; step++) {
+                        if (step > 0) {
+                            if (!claiming.add(id)) break;
+                            holdingClaim[0] = true;
+                        }
+                        var outcome = engine.dispatchWorkflow(id, worker, this::beginHeartbeat, () -> {
+                            holdingClaim[0] = false;
+                            claiming.remove(id);
+                        });
+                        if (outcome.progressed()) progressed = true;
+                        if (!outcome.moreReady()) break;
                     }
                 } catch (RuntimeException failure) {
-                    claiming.remove(id);
                     errors.accept(failure);
                 } finally {
+                    if (holdingClaim[0]) claiming.remove(id);
                     slots.release();
                     if (progressed && !closed) wakeUp();
                 }
