@@ -380,8 +380,14 @@ class JdbcWorkflowStoreTest {
                             || normalized.contains("FROM WORKFLOW_TASK_ATTEMPT")) {
                         assertFalse(normalized.contains("ORDER BY"),
                                 "Expected in-memory sorting without SQL ORDER BY to prevent filesort spills: " + sql);
+                        assertFalse(normalized.contains("JOIN"),
+                                "Expected direct single-table IN (...) index range scans without multi-table JOIN: " + sql);
                     }
                 }
+                assertTrue(capturedSql.stream().anyMatch(sql -> sql.contains("workflow_task WHERE stage_id IN (")),
+                        "Expected workflow_task lookup via stage_id IN (...): " + capturedSql);
+                assertTrue(capturedSql.stream().anyMatch(sql -> sql.contains("workflow_task_attempt WHERE task_id IN (")),
+                        "Expected workflow_task_attempt lookup via task_id IN (...): " + capturedSql);
             }
         }
     }
