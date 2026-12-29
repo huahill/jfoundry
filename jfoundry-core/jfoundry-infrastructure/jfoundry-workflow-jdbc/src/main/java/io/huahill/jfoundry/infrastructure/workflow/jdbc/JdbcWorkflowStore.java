@@ -1,6 +1,8 @@
 package io.huahill.jfoundry.infrastructure.workflow.jdbc;
 
 import io.huahill.jfoundry.application.workflow.TransientWorkflowStoreException;
+import io.huahill.jfoundry.application.workflow.WaitingExternalTask;
+import io.huahill.jfoundry.application.workflow.WorkflowOpenWork;
 import io.huahill.jfoundry.application.workflow.WorkflowSnapshot;
 import io.huahill.jfoundry.application.workflow.WorkflowStore;
 import io.huahill.jfoundry.domain.workflow.WorkflowStatus;
@@ -9,6 +11,7 @@ import io.huahill.jfoundry.infrastructure.jdbc.TablePrefix;
 import io.huahill.jfoundry.infrastructure.schema.SchemaContractProvider;
 import io.huahill.jfoundry.infrastructure.schema.SchemaDefinition;
 
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
@@ -164,5 +167,71 @@ public class JdbcWorkflowStore implements WorkflowStore, SchemaContractProvider 
     @Override
     public void update(WorkflowSnapshot previous, WorkflowSnapshot next) {
         execute(true, sql -> { new WorkflowWriter(sql).update(previous, next); return true; });
+    }
+
+    @Override
+    public List<WaitingExternalTask> waitingExternalTasks(String externalSystem, String afterTaskId, int limit) {
+        Objects.requireNonNull(externalSystem, "externalSystem must not be null");
+        Objects.requireNonNull(afterTaskId, "afterTaskId must not be null");
+        if (limit <= 0) throw new IllegalArgumentException("Invalid page size");
+        return execute(false, sql -> sql.jdbc().queryLimited("""
+                SELECT t.id AS task_id, s.workflow_id, t.task_key, t.external_system, t.external_task_ref,
+                       (SELECT a.id FROM #workflow_task_attempt a WHERE a.task_id = t.id
+                         ORDER BY a.attempt_no DESC LIMIT 1) AS attempt_id,
+                       t.timeout_at
+                  FROM #workflow_task t
+                  JOIN #workflow_stage s ON s.id = t.stage_id
+                 WHERE t.task_status = 'WAITING_ASYNC'
+                   AND t.external_system = ?
+                   AND t.id > ?
+                 ORDER BY t.id""".replace("#", prefix), limit,
+                JdbcWorkflowStore::readExternalTask, externalSystem, afterTaskId));
+    }
+
+    @Override
+    public Optional<WaitingExternalTask> findExternalTask(String taskId) {
+        Objects.requireNonNull(taskId, "taskId must not be null");
+        return execute(false, sql -> sql.query("""
+                SELECT t.id AS task_id, s.workflow_id, t.task_key, t.external_system, t.external_task_ref,
+                       (SELECT a.id FROM #workflow_task_attempt a WHERE a.task_id = t.id
+                         ORDER BY a.attempt_no DESC LIMIT 1) AS attempt_id,
+                       t.timeout_at
+                  FROM #workflow_task t
+                  JOIN #workflow_stage s ON s.id = t.stage_id
+                 WHERE t.id = ?""", JdbcWorkflowStore::readExternalTask, taskId).stream().findFirst());
+    }
+
+    @Override
+    public Optional<String> findTaskCheckpoint(String taskId) {
+        Objects.requireNonNull(taskId, "taskId must not be null");
+        return execute(false, sql -> sql.query(
+                "SELECT checkpoint_json FROM #workflow_task WHERE id = ?",
+                row -> Statements.text(row, "checkpoint_json"), taskId).stream()
+                .filter(value -> !value.isEmpty())
+                .findFirst());
+    }
+
+    @Override
+    public WorkflowOpenWork openWork() {
+        return execute(false, sql -> {
+            long stages = sql.query(
+                    "SELECT COUNT(*) FROM #workflow_stage WHERE stage_status IN ('WAITING', 'RUNNING')",
+                    row -> row.getLong(1)).getFirst();
+            long tasks = sql.query(
+                    "SELECT COUNT(*) FROM #workflow_task WHERE task_status IN ('WAITING', 'RUNNING', 'RETRY_WAIT', 'WAITING_ASYNC')",
+                    row -> row.getLong(1)).getFirst();
+            return new WorkflowOpenWork(stages, tasks);
+        });
+    }
+
+    private static WaitingExternalTask readExternalTask(ResultSet row) throws SQLException {
+        return new WaitingExternalTask(
+                row.getString("task_id"),
+                row.getString("workflow_id"),
+                row.getString("task_key"),
+                Statements.text(row, "external_system"),
+                Statements.text(row, "external_task_ref"),
+                Statements.text(row, "attempt_id"),
+                Statements.instant(row, "timeout_at"));
     }
 }

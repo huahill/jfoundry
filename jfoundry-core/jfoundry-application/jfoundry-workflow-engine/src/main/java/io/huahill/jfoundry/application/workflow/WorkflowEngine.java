@@ -96,7 +96,34 @@ public final class WorkflowEngine {
         });
     }
 
-    public Optional<WorkflowSnapshot> find(String id) { return transactions.call(() -> store.find(id)); }
+    public Optional<WorkflowSnapshot> find(String id) {
+        return transactions.call(() -> store.find(id));
+    }
+
+    /// Lists waiting asynchronous tasks for an external system after the given taskId cursor.
+    public List<WaitingExternalTask> waitingExternalTasks(String externalSystem, String afterTaskId, int limit) {
+        Objects.requireNonNull(externalSystem, "externalSystem must not be null");
+        Objects.requireNonNull(afterTaskId, "afterTaskId must not be null");
+        if (limit <= 0) throw new IllegalArgumentException("Invalid page size");
+        return transactions.call(() -> store.waitingExternalTasks(externalSystem, afterTaskId, limit));
+    }
+
+    /// Looks up external wait routing metadata for one task identifier.
+    public Optional<WaitingExternalTask> findExternalTask(String taskId) {
+        Objects.requireNonNull(taskId, "taskId must not be null");
+        return transactions.call(() -> store.findExternalTask(taskId));
+    }
+
+    /// Reads the persisted checkpoint of one task when present.
+    public Optional<String> findTaskCheckpoint(String taskId) {
+        Objects.requireNonNull(taskId, "taskId must not be null");
+        return transactions.call(() -> store.findTaskCheckpoint(taskId));
+    }
+
+    /// Counts non-terminal stages and tasks currently open in the workflow store.
+    public WorkflowOpenWork openWork() {
+        return transactions.call(store::openWork);
+    }
 
     public List<String> unavailableHandlers(String id) {
         return find(id).orElseThrow().workflow().definition().tasks().stream()
