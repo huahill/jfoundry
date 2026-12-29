@@ -226,30 +226,37 @@ public final class WorkflowEngine {
     }
 
     boolean dispatch(String worker, Heartbeats heartbeats) {
-        return scan(id -> dispatchWorkflow(id, worker, heartbeats, () -> {}));
+        return scan(id -> dispatchWorkflow(id, worker, heartbeats, () -> {}).progressed());
     }
 
-    boolean dispatchWorkflow(String id, String worker, Heartbeats heartbeats, Runnable afterClaim) {
+    record StepOutcome(boolean progressed, boolean moreReady) {
+        static final StepOutcome IDLE = new StepOutcome(false, false);
+    }
+
+    StepOutcome dispatchWorkflow(String id, String worker, Heartbeats heartbeats, Runnable afterClaim) {
         Dispatch step;
         try {
             step = retryTransient(() -> transactions.call(SHORT, () -> claim(id, worker)));
         } finally {
             afterClaim.run();
         }
-        step.claim().ifPresent(claim -> {
+        if (step.claim().isPresent()) {
+            var claim = step.claim().get();
             var stop = heartbeats.start(claim);
+            boolean moreReady;
             try {
-                execute(claim);
+                moreReady = execute(claim);
             } finally {
                 stop.run();
             }
-        });
-        return step.progress();
+            return new StepOutcome(true, moreReady);
+        }
+        return step.progress() ? new StepOutcome(true, step.moreReady()) : StepOutcome.IDLE;
     }
 
-    private record Dispatch(boolean progress, Optional<Claim> claim) {
-        static Dispatch idle() { return new Dispatch(false, Optional.empty()); }
-        static Dispatch settled() { return new Dispatch(true, Optional.empty()); }
+    private record Dispatch(boolean progress, boolean moreReady, Optional<Claim> claim) {
+        static Dispatch idle() { return new Dispatch(false, false, Optional.empty()); }
+        static Dispatch settled(boolean moreReady) { return new Dispatch(true, moreReady, Optional.empty()); }
     }
 
     private Dispatch claim(String id, String worker) {
@@ -278,19 +285,19 @@ public final class WorkflowEngine {
                 revision.tasks.put(key, failed);
                 revision.advance(WorkflowContext.empty(), now);
                 save(revision);
-                return Dispatch.settled();
+                return Dispatch.settled(hasImmediatelyReadyTask(revision, now));
             }
             if (!matches) {
                 revision.advance(WorkflowContext.empty(), now);
                 save(revision);
-                return Dispatch.settled();
+                return Dispatch.settled(hasImmediatelyReadyTask(revision, now));
             }
             var claimed = task.claim(attempt, worker, now, lease);
             revision.tasks.put(key, claimed);
             revision.advance(WorkflowContext.empty(), now);
             save(revision);
-            return new Dispatch(true, Optional.of(new Claim(id, definition.code(), path.get(path.size() - 2).key(),
-                    claimed, workflow.context(), workflow.round())));
+            return new Dispatch(true, false, Optional.of(new Claim(id, definition.code(),
+                    path.get(path.size() - 2).key(), claimed, workflow.context(), workflow.round())));
         }
         return Dispatch.idle();
     }
@@ -304,14 +311,14 @@ public final class WorkflowEngine {
         String worker() { return task.latest().worker(); }
     }
 
-    private void execute(Claim claim) {
+    private boolean execute(Claim claim) {
         var context = new Execution(claim);
         var handlerCode = claim.task.step().handler();
         var handler = handlers.find(handlerCode).orElseThrow();
         var parentTraceParent = claim.context.encoded().getOrDefault(TRACEPARENT_KEY.name(), "");
         if (claim.task.step().policy().transactionMode() == LOCAL) {
             try {
-                transactions.run(SHORT, () -> {
+                return transactions.call(SHORT, () -> {
                     context.requireCurrent();
                     TaskResult result;
                     try {
@@ -325,19 +332,15 @@ public final class WorkflowEngine {
                         throw new BusinessFailure(TaskResult.failure("LOCAL_REQUIRES_SYNCHRONOUS_RESULT"));
                     }
                     try {
-                        settle(claim, result);
+                        return settle(claim, result);
                     } catch (RuntimeException failure) {
                         // The callback has not returned, so this is a rollback, not an ambiguous commit.
                         throw new BusinessFailure(TaskResult.failure("LOCAL_SETTLEMENT_FAILED"), failure);
                     }
                 });
             } catch (BusinessFailure failure) {
-                retryTransient(() -> {
-                    transactions.run(SHORT, () -> settle(claim, failure.result));
-                    return null;
-                });
+                return retryTransient(() -> transactions.call(SHORT, () -> settle(claim, failure.result)));
             }
-            return;
         }
 
         var result = transactions.call(OUTSIDE, () -> {
@@ -349,10 +352,7 @@ public final class WorkflowEngine {
                 return new TaskResult.Failure("EXECUTION_UNCONFIRMED", true, OutcomeCertainty.UNKNOWN);
             }
         });
-        retryTransient(() -> {
-            transactions.run(SHORT, () -> settle(claim, result));
-            return null;
-        });
+        return retryTransient(() -> transactions.call(SHORT, () -> settle(claim, result)));
     }
 
     private static final class BusinessFailure extends RuntimeException {
@@ -368,7 +368,7 @@ public final class WorkflowEngine {
         }
     }
 
-    private void settle(Claim claim, TaskResult result) {
+    private boolean settle(Claim claim, TaskResult result) {
         var revision = locked(claim.workflowId());
         var current = revision.tasks.get(claim.key());
         var now = clock.instant();
@@ -382,6 +382,19 @@ public final class WorkflowEngine {
         revision.tasks.put(claim.key(), next);
         revision.advance(result instanceof TaskResult.Success success ? success.outputs() : WorkflowContext.empty(), now);
         save(revision);
+        return hasImmediatelyReadyTask(revision, now);
+    }
+
+    private boolean hasImmediatelyReadyTask(WorkflowRevision revision, Instant now) {
+        var workflow = revision.workflow;
+        if (workflow.status() != WAITING && workflow.status() != RUNNING) return false;
+        if (revision.tasks.values().stream().filter(t -> t.status() == TaskStatus.RUNNING).count()
+                >= workflow.definition().maxParallelism()) return false;
+        for (var key : workflow.evaluate(revision.statuses()).ready()) {
+            var task = revision.tasks.get(key);
+            if (task != null && task.due(now)) return true;
+        }
+        return false;
     }
 
     boolean recoverExpired() {

@@ -351,11 +351,64 @@ class WorkflowEngineTest {
         assertEquals(List.of(first + ":a", first + ":b", second + ":a", second + ":b"), executed);
     }
 
+    @Test
+    void runtimeChainsConsecutiveReadyStepsOnSameWorkerWithoutExtraCandidateScans() throws Exception {
+        var executed = new java.util.concurrent.CopyOnWriteArrayList<String>();
+        var allDone = new java.util.concurrent.CountDownLatch(5);
+        var def = new WorkflowDefinition("chain", sequence("root",
+                task("s1", "s1"), task("s2", "s2"), task("s3", "s3"), task("s4", "s4"), task("s5", "s5")), 1);
+        for (var code : List.of("s1", "s2", "s3", "s4", "s5")) {
+            handlers.register(code, ctx -> {
+                executed.add(code);
+                allDone.countDown();
+                return TaskResult.success();
+            });
+        }
+        String id = engine.submit(def);
+        store.expiredOnly = true;
+        store.candidateScans.set(0);
+        try (var runtime = new WorkflowRuntime(engine, "pod", 1, error -> fail(error))) {
+            runtime.start(Duration.ofSeconds(10));
+            assertTrue(allDone.await(5, java.util.concurrent.TimeUnit.SECONDS));
+        }
+        assertEquals(SUCCEEDED, store.read(id).workflow().status());
+        assertEquals(List.of("s1", "s2", "s3", "s4", "s5"), executed);
+        // Only the initial dispatch scan (plus at most one post-completion wakeUp scan) should occur, not 5+.
+        assertTrue(store.candidateScans.get() <= 2,
+                "Expected chained execution to avoid per-step candidate scans, got " + store.candidateScans.get());
+    }
+
+    @Test
+    void runtimeChainingStillAllowsParallelBranchesToRunConcurrently() throws Exception {
+        var bothRunning = new java.util.concurrent.CountDownLatch(2);
+        var def = new WorkflowDefinition("parallel-chain",
+                parallel("root", task("a", "barrier"), task("b", "barrier")), 2);
+        handlers.register("barrier", ctx -> {
+            bothRunning.countDown();
+            try {
+                assertTrue(bothRunning.await(5, java.util.concurrent.TimeUnit.SECONDS),
+                        "Parallel branches must execute concurrently across slots");
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                fail(e);
+            }
+            return TaskResult.success();
+        });
+        String id = engine.submit(def);
+        store.expiredOnly = true;
+        try (var runtime = new WorkflowRuntime(engine, "pod", 2, error -> fail(error))) {
+            runtime.start(Duration.ofMillis(20));
+            assertTrue(bothRunning.await(5, java.util.concurrent.TimeUnit.SECONDS));
+        }
+        assertEquals(SUCCEEDED, store.read(id).workflow().status());
+    }
+
     static class Memory implements WorkflowStore, TransactionRunner {
         Map<String, WorkflowSnapshot> data = new HashMap<>();
         boolean active;
         boolean expiredOnly;
         final AtomicInteger locks = new AtomicInteger();
+        final AtomicInteger candidateScans = new AtomicInteger();
         Runnable rollback = () -> {};
 
         WorkflowSnapshot read(String id) { return find(id).orElseThrow(); }
@@ -365,6 +418,7 @@ class WorkflowEngineTest {
             return find(id);
         }
         public List<String> candidates(Instant now, String after, int limit) {
+            candidateScans.incrementAndGet();
             return data.values().stream()
                     .filter(s -> s.workflow().status() == WAITING || s.workflow().status() == RUNNING)
                     .map(s -> s.workflow().id())

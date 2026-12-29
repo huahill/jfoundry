@@ -34,6 +34,11 @@ For older versions, see [GitHub Releases](https://github.com/huahill/jfoundry/re
 
 ### Fixed
 
+- `WorkflowRuntime` chains consecutive immediately ready tasks of the same
+  workflow on the active worker slot (up to 16 steps) without returning to the
+  single-threaded `candidates()` scanner between sequential steps, removing the
+  scanner throughput ceiling while preserving concurrent parallel-branch
+  dispatch.
 - Workflow submissions generate monotonic RFC 9562 UUIDv7 identifiers and
   `WorkflowRuntime` dispatches oldest claimable workflows first in FIFO order
   (paging past currently claimed workflows within the tick), eliminating
