@@ -1,6 +1,8 @@
 package io.huahill.jfoundry.autoconfigure.web;
 
+import io.huahill.jfoundry.http.HttpLoggingLevel;
 import io.huahill.jfoundry.http.HttpLoggingPolicy;
+import io.huahill.jfoundry.http.spring.client.HttpLoggingInterceptor;
 import io.huahill.jfoundry.http.spring.client.HttpOperationRequestProcessor;
 import io.huahill.jfoundry.web.spring.client.RestClientSupport;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -13,20 +15,31 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.support.RestClientHttpServiceGroupConfigurer;
 import org.springframework.web.service.invoker.HttpServiceProxyFactory;
 
-/// Configures JFoundry's outbound `RestClient` support for Spring Boot-managed builders.
+import java.util.Objects;
+
+/// Configures JFoundry's outbound `RestClient` logging for Spring Boot-managed builders.
 @AutoConfiguration(afterName = "org.springframework.boot.restclient.autoconfigure.RestClientAutoConfiguration")
 @ConditionalOnClass({RestClient.class, RestClientCustomizer.class, RestClientSupport.class})
 @EnableConfigurationProperties(JfoundryWebProperties.class)
 public class WebRestClientAutoConfiguration {
 
-    /// Applies the configured JFoundry response handling and HTTP logging detail to each builder.
+    /// Applies the configured JFoundry HTTP logging detail to each Spring Boot-managed builder
+    /// without pre-installing a catch-all status handler that would shadow client-specific handlers.
     @Bean
     @ConditionalOnMissingBean(name = "jfoundryWebRestClientCustomizer")
     public RestClientCustomizer jfoundryWebRestClientCustomizer(JfoundryWebProperties properties) {
         var logging = properties.getRestClient().getLogging();
+        var level = Objects.requireNonNull(logging.getLevel(), "loggingLevel must not be null");
+        var format = Objects.requireNonNull(logging.getFormat(), "loggingFormat must not be null");
+        var includedHeaders = logging.getIncludedHeaders();
         var maxBodyBytes = HttpLoggingPolicy.maxBodyBytes(logging.getMaxBodyBytes());
-        return builder -> RestClientSupport.configure(builder, logging.getLevel(), logging.getFormat(),
-                logging.getIncludedHeaders(), maxBodyBytes);
+        return builder -> {
+            Objects.requireNonNull(builder, "builder must not be null");
+            if (level != HttpLoggingLevel.NONE) {
+                builder.requestInterceptor(
+                        new HttpLoggingInterceptor(level, format, includedHeaders, maxBodyBytes));
+            }
+        };
     }
 
     /// Names each HTTP interface call for {@link io.huahill.jfoundry.http.spring.client.HttpLoggingInterceptor}.

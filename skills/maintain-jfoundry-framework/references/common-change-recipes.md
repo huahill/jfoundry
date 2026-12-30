@@ -17,7 +17,7 @@
 3. Keep runtime-specific wiring out of the adapter.
 4. Add Spring Boot auto-configuration only in a capability-specific module under `jfoundry-runtime/jfoundry-spring/autoconfigure`.
 5. Add a dedicated starter when users should opt in explicitly.
-6. Add persistence tests and copyable SQL templates or DDL guidance where applicable. Do not introduce auto-run framework migrations.
+6. Add persistence tests, copyable full/incremental SQL templates, and framework schema contract declarations where applicable. Never auto-create or modify business tables and never place framework SQL under `db/migration`; automatic framework-table DDL runs only when explicitly authorized via `jfoundry.schema.migration.mode` with the optional migrator present.
 7. In the Jakarta Persistence adapters, read and query through `JpaEntityAccess` instead of calling `find`, `createQuery`, or `createNativeQuery` on `EntityManager`. The infrastructure modules compile against the Foundation-managed Persistence 3.x API while the Quarkus platform provides 4.0, which declares those operations on `EntityHandler`; a direct call passes every JVM test and fails only in the Quarkus Native Image stage.
 
 ## Change Outbox Or Inbox State Behavior
@@ -27,6 +27,18 @@
 3. Update MyBatis store tests when persistence behavior changes.
 4. Update Spring dispatcher/recovery/cleanup tests when scheduling or transaction behavior changes.
 5. Update docs and compatibility notes when table schema, state names, or configuration properties change.
+
+## Change Hot-Path JDBC Store Queries
+
+Apply this checklist when modifying queries in `jfoundry-workflow-jdbc`, `jfoundry-outbox-jdbc`, `jfoundry-inbox-jdbc`, or `jfoundry-idempotency-jdbc`:
+
+1. Avoid redundant multi-table joins when parent identifiers are already loaded in memory; issue chunked single-table `WHERE parent_id IN (?, ...)` index range queries so stale InnoDB statistics cannot flip the driving table into a full scan.
+2. Restrict hot-path joins to primary-key-driven `const` / `eq_ref` lookups (for example `WHERE t.id = ? JOIN ...`).
+3. Never add an unindexed SQL `ORDER BY` on a table with `TEXT`, `LONGTEXT`, or `BLOB` columns; sort small per-aggregate lists in Java memory instead of risking MySQL temporary-table/filesort spills.
+4. Keep per-step lease or status checks single-query and projection-narrow; do not reload full multi-table snapshots.
+5. Never pass `TransactionOptions.readOnly(true)` on shared `WorkflowEngine` / application-core read paths that execute under JTA (`JtaTransactionRunner` in Quarkus and Helidon rejects read-only transactions).
+6. When adding or optimizing a `WorkflowStore` (or other store) method, forward it in both `MicrometerJFoundryObservability` (plus its AOP advisor/interceptor when applicable) and `OpenTelemetryJFoundryObservability` so decorators do not silently fall back to heavier default methods.
+7. Add focused SQL-shape and statement-count regression tests in the store's unit test suite (for example asserting zero `JOIN` / zero unindexed `ORDER BY` and bounded prepared-statement counts).
 
 ## Add Or Change Spring Boot Auto-Configuration
 

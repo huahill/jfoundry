@@ -6,7 +6,10 @@
 直接使用状态机时引入 `jfoundry-statemachine-core`。领域模型位于 `jfoundry-workflow-core`，
 执行编排位于 `jfoundry-workflow-engine`。存储位于 `jfoundry-workflow-jdbc`，复用业务事务连接。
 应用通过自己的迁移工具安装 `jfoundry/sql/workflow/{mysql,postgresql}/create_workflow.sql`
-中的五张表。各应用独占表，默认前缀为 `jfoundry_`。
+中的五张表。若从 2.0.0 升级且尚缺任务调度/租约/超时索引，可执行不可变增量脚本
+`jfoundry/sql/workflow/{mysql,postgresql}/migrations/V002__add_workflow_task_indexes.sql`，
+或按[框架表结构管理](../persistence/schema-management.md)显式授权在线迁移。各应用独占表，默认前缀为 `jfoundry_`。
+启动期只读结构校验会在工作流 worker 开始轮询前完成。
 
 Spring Boot 应用可选 `jfoundry-workflow-jpa-spring-boot-starter` 或
 `jfoundry-workflow-mybatis-plus-spring-boot-starter`。Quarkus 使用 `jfoundry-workflow-jpa-quarkus-runtime`，
@@ -30,7 +33,10 @@ var definition = new WorkflowDefinition("example", WorkflowDefinition.sequence("
 
 设置 `jfoundry.workflow.worker.enabled=true` 开启调度。默认本地容量为 4，轮询间隔为 `PT1S`，
 租约为 `PT1M`。可调整 `jfoundry.workflow.worker.capacity`、`jfoundry.workflow.worker.interval`、
-`jfoundry.workflow.lease` 和 `jfoundry.workflow.table-prefix`。表前缀与迁移脚本须一致。
+`jfoundry.workflow.lease` 和 `jfoundry.workflow.table-prefix`。Spring Boot（`WorkflowProperties`）、Quarkus（`QuarkusWorkflowConfig`）与 Helidon MP
+（`HelidonWorkflowConfig`）均在启动期执行快速失败校验：非法值（如非正 `lease`、`worker.capacity < 1`、`worker.interval < 1ms`
+或非法 `table-prefix`）以及 `jfoundry.workflow.*` 下的未知键或扁平误配键（如 `jfoundry.workflow.worker-enabled`）
+都会在启动期直接报错，避免静默回退到默认值。表前缀与迁移脚本须一致。
 滚动升级时保留在途计划的处理器与编解码器。节点跳过不认识的编码，可通过 `unavailableHandlers` 诊断。
 
 ## 事务和恢复

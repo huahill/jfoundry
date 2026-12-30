@@ -14,10 +14,21 @@ record Statements(JdbcStatements jdbc, String prefix) {
     }
 
     int write(String sql, @Nullable Object... args) throws SQLException {
+        return jdbc.write(sql.replace("#", prefix), normalize(args));
+    }
+
+    int[] writeBatch(String sql, List<@Nullable Object[]> batch) throws SQLException {
+        if (batch.isEmpty()) return new int[0];
+        var normalized = new java.util.ArrayList<@Nullable Object[]>(batch.size());
+        for (var args : batch) normalized.add(normalize(args.clone()));
+        return jdbc.writeBatch(sql.replace("#", prefix), normalized);
+    }
+
+    private static @Nullable Object[] normalize(@Nullable Object[] args) {
         for (int i = 0; i < args.length; i++) {
             if (Instant.MAX.equals(args[i])) args[i] = null;
         }
-        return jdbc.write(sql.replace("#", prefix), args);
+        return args;
     }
 
     static Instant instant(ResultSet row, String name) throws SQLException {

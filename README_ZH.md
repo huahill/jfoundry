@@ -2,6 +2,8 @@
 
 中文 | [English](README.md)
 
+[![变更日志](https://img.shields.io/badge/Keep_a_Changelog-2.0.0-E05735)](CHANGELOG.md)
+
 ---
 
 `jfoundry` 是一个面向 Java 的可落地 DDD 开发框架，基于 jMolecules 构建，适用于 Hexagonal Architecture（六边形架构）和 Onion Architecture（洋葱架构）。
@@ -69,8 +71,9 @@ ArchUnit 规则。CQRS 仍是按需使用的局部模式。
 | 领域建模 | 聚合、值对象、领域事件、Repository 契约和领域异常 |
 | 架构 | Hexagonal 和 Onion 语义，以及 ArchUnit 规则 |
 | 应用层 | 应用服务、事务边界、CQRS 和领域事件编排 |
-| [工作流](docs/i18n/zh/capabilities/workflow.md) | 内嵌执行、任务租约、异步等待和基于证据的恢复 |
-| 持久化 | 聚合持久化契约，以及 MyBatis-Plus 和 JPA 实现 |
+| 工作流 | 内嵌执行、任务租约、异步等待和基于证据的恢复 |
+| 命令幂等 | 模式 A 同事务幂等回放与模式 B 远端副作用围栏占位、`OUTCOME_UNKNOWN` 守卫及对账核实 |
+| 持久化 | 聚合持久化契约、MyBatis-Plus 与 JPA 实现，以及启动期只读框架表结构校验与可选纯 JDBC 在线迁移 |
 | Web | 面向 Spring MVC、Quarkus REST 和 Helidon MP JAX-RS 的 RFC 9457 Problem Details 与安全 HTTP 诊断日志，以及 Spring 和 MicroProfile REST Client 日志 |
 | 消息传输 | 运行时无关的出站传输契约，以及显式选择的 Kafka、RabbitMQ、RocketMQ 适配器 |
 | 可靠消息 | Transactional Outbox、Inbox 幂等、消息和序列化 SPI |
@@ -181,12 +184,15 @@ public final class Order extends BaseAggregateRoot<Order, OrderId> {
 - [可靠消息：Outbox 与 Inbox](docs/i18n/zh/capabilities/reliable-messaging.md)
 - [应用事务](docs/i18n/zh/capabilities/application-transactions.md)
 - [分布式锁](docs/i18n/zh/capabilities/distributed-locks.md)
+- [工作流](docs/i18n/zh/capabilities/workflow.md)
+- [命令幂等](docs/i18n/zh/capabilities/idempotency.md)
 
 ### 持久化实现
 
 - [MyBatis-Plus](docs/i18n/zh/persistence/mybatis-plus.md)
 - [JPA](docs/i18n/zh/persistence/jpa.md)
 - [JDBC 方言与契约测试](docs/i18n/zh/persistence/jdbc-dialects.md)
+- [框架表结构管理](docs/i18n/zh/persistence/schema-management.md)
 
 ### 运行时集成
 

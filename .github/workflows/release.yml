@@ -75,6 +75,9 @@ jobs:
 
           bash scripts/verify-release-pom-metadata.sh
 
+      - name: Render release notes from the immutable tag
+        run: python3 scripts/changelog.py notes "$RELEASE_TAG" > "$RUNNER_TEMP/release-notes.md"
+
       - name: Verify complete CI
         env:
           GH_TOKEN: ${{ github.token }}
@@ -384,6 +387,7 @@ jobs:
             gh release upload "${RELEASE_TAG}" release-evidence.tar.gz --clobber --repo "${GITHUB_REPOSITORY}"
             gh release edit "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" \
               --title "${RELEASE_TAG}" \
+              --notes-file "$RUNNER_TEMP/release-notes.md" \
               --draft=false --prerelease="${is_prerelease}"
             exit 0
           fi
@@ -395,7 +399,7 @@ jobs:
           gh release create "${RELEASE_TAG}" release-evidence.tar.gz "${release_flags[@]}" \
             --repo "${GITHUB_REPOSITORY}" \
             --title "${RELEASE_TAG}" \
-            --generate-notes
+            --notes-file "$RUNNER_TEMP/release-notes.md"
 
   dispatch-next-snapshot:
     name: Dispatch next SNAPSHOT preparation

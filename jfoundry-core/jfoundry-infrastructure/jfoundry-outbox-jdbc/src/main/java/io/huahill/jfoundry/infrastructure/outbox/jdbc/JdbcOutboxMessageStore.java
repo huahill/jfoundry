@@ -7,6 +7,9 @@ import io.huahill.jfoundry.application.outbox.OutboxMessage;
 import io.huahill.jfoundry.application.outbox.OutboxMessageStatus;
 import io.huahill.jfoundry.application.outbox.OutboxMessageStore;
 import io.huahill.jfoundry.infrastructure.jdbc.JdbcConnectionAccess;
+import io.huahill.jfoundry.infrastructure.jdbc.TablePrefix;
+import io.huahill.jfoundry.infrastructure.schema.SchemaContractProvider;
+import io.huahill.jfoundry.infrastructure.schema.SchemaDefinition;
 import org.jspecify.annotations.Nullable;
 
 import java.sql.ResultSet;
@@ -15,25 +18,45 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 import static io.huahill.jfoundry.infrastructure.jdbc.JdbcStatements.timestamp;
 
-public final class JdbcOutboxMessageStore implements OutboxMessageStore {
+public final class JdbcOutboxMessageStore implements OutboxMessageStore, SchemaContractProvider {
+    public static final String LOGICAL_TABLE = "outbox_event";
     private static final String DUE = " AND (next_retry_at IS NULL OR next_retry_at <= ?)";
     private final JdbcConnectionAccess access;
+    private final String tablePrefix;
     private final String table;
 
     public JdbcOutboxMessageStore(JdbcConnectionAccess access) {
-        this(access, "jfoundry_outbox_event");
+        this(access, TablePrefix.DEFAULT);
     }
 
-    public JdbcOutboxMessageStore(JdbcConnectionAccess access, String table) {
-        if (!table.matches("[a-zA-Z_][a-zA-Z_0-9]*")) throw new IllegalArgumentException("Invalid outbox table name");
-        this.access = access;
-        this.table = table;
+    public JdbcOutboxMessageStore(JdbcConnectionAccess access, String tablePrefix) {
+        this.access = Objects.requireNonNull(access, "access must not be null");
+        this.tablePrefix = TablePrefix.validate(tablePrefix);
+        this.table = TablePrefix.table(this.tablePrefix, LOGICAL_TABLE);
+    }
+
+    /// Returns the configured SQL table prefix.
+    @Override
+    public String tablePrefix() {
+        return tablePrefix;
+    }
+
+    @Override
+    public SchemaDefinition schemaDefinition() {
+        return OutboxSchemaContract.definition();
+    }
+
+    /// Returns the resolved physical Outbox table name.
+    public String tableName() {
+        return table;
     }
 
     @Override
@@ -153,29 +176,54 @@ public final class JdbcOutboxMessageStore implements OutboxMessageStore {
             while (claimed.size() < limit) {
                 int remaining = limit - claimed.size();
                 // Always advance past lost CAS races, even under repeatable-read snapshots.
+                // Avoid FOR UPDATE SKIP LOCKED on the multi-status ORDER BY scan because MySQL locks
+                // every row examined before filesort + LIMIT, which can starve concurrent claimers.
                 var page = last == null
                         ? sql.queryLimited(select + order, remaining, JdbcOutboxMessageStore::read, now)
-                        : sql.queryLimited(select + " AND (occurred_at > ? OR (occurred_at = ? AND event_id > ?))" + order,
+                        : sql.queryLimited(
+                                select + " AND (occurred_at > ? OR (occurred_at = ? AND event_id > ?))" + order,
                                 remaining, JdbcOutboxMessageStore::read, now, last.getOccurredAt(),
                                 last.getOccurredAt(), last.getEventId());
-                for (var entry : page) {
-                    int updated = sql.write("UPDATE " + table
-                            + " SET status = 'DISPATCHING', claimed_at = ?, claimed_by = ?, claim_token = ?"
-                            + " WHERE event_id = ? AND status = ?" + DUE,
-                            now, claimerId, token, entry.getEventId(), entry.getStatus(), now);
-                    if (updated == 1) {
-                        entry.setStatus(OutboxMessageStatus.DISPATCHING);
-                        entry.setClaimedAt(now);
-                        entry.setClaimedBy(claimerId);
-                        entry.setClaimToken(token);
+                if (page.isEmpty()) break;
+                String placeholders = String.join(",", Collections.nCopies(page.size(), "?"));
+                var args = new ArrayList<Object>(page.size() + 4);
+                args.add(now);
+                args.add(claimerId);
+                args.add(token);
+                for (var entry : page) args.add(entry.getEventId());
+                args.add(now);
+                int updated = sql.write("UPDATE " + table
+                        + " SET status = 'DISPATCHING', claimed_at = ?, claimed_by = ?, claim_token = ?"
+                        + " WHERE event_id IN (" + placeholders + ") AND status IN ('PENDING', 'FAILED')" + DUE,
+                        args.toArray());
+                if (updated == page.size()) {
+                    for (var entry : page) {
+                        markClaimed(entry, now, claimerId, token);
                         claimed.add(entry);
                     }
-                    last = entry;
+                } else if (updated > 0) {
+                    var wonIds = new HashSet<>(sql.query(
+                            "SELECT event_id FROM " + table + " WHERE claim_token = ?",
+                            row -> row.getString(1), token));
+                    for (var entry : page) {
+                        if (wonIds.contains(entry.getEventId())) {
+                            markClaimed(entry, now, claimerId, token);
+                            claimed.add(entry);
+                        }
+                    }
                 }
+                last = page.getLast();
                 if (page.size() < remaining) break;
             }
             return claimed;
         });
+    }
+
+    private static void markClaimed(OutboxMessage entry, Instant now, String claimerId, String token) {
+        entry.setStatus(OutboxMessageStatus.DISPATCHING);
+        entry.setClaimedAt(now);
+        entry.setClaimedBy(claimerId);
+        entry.setClaimToken(token);
     }
 
     @Override
@@ -189,31 +237,47 @@ public final class JdbcOutboxMessageStore implements OutboxMessageStore {
 
     @Override
     public int deleteByStatusAndOccurredAtBefore(OutboxMessageStatus status, Instant cutoff, int batchSize) {
+        validateDeleteArgs(status, cutoff, batchSize);
+        return access.execute(sql -> deleteTerminal(sql, status, cutoff, batchSize, Integer.MAX_VALUE));
+    }
+
+    @Override
+    public int deleteBatchByStatusAndOccurredAtBefore(OutboxMessageStatus status, Instant cutoff, int batchSize) {
+        validateDeleteArgs(status, cutoff, batchSize);
+        return access.execute(sql -> deleteTerminal(sql, status, cutoff, batchSize, batchSize));
+    }
+
+    private static void validateDeleteArgs(OutboxMessageStatus status, Instant cutoff, int batchSize) {
         if (status == null) throw new IllegalArgumentException("status must not be null");
         if (status != OutboxMessageStatus.PUBLISHED && status != OutboxMessageStatus.DEAD_LETTERED) {
             throw new IllegalArgumentException("status must be terminal: " + status);
         }
         if (cutoff == null) throw new IllegalArgumentException("cutoff must not be null");
         if (batchSize <= 0) throw new IllegalArgumentException("batchSize must be positive: " + batchSize);
-        return access.execute(sql -> {
-            int total = 0;
-            String filter = " WHERE status = ? AND occurred_at < ?";
-            String select = "SELECT event_id FROM " + table + filter;
-            String order = " ORDER BY event_id";
-            String after = null;
-            while (true) {
-                var ids = after == null
-                        ? sql.queryLimited(select + order, batchSize, row -> row.getString(1), status, cutoff)
-                        : sql.queryLimited(select + " AND event_id > ?" + order, batchSize,
-                                row -> row.getString(1), status, cutoff, after);
-                if (ids.isEmpty()) return total;
-                String params = String.join(",", Collections.nCopies(ids.size(), "?"));
-                var args = new ArrayList<Object>(List.of(status, cutoff));
-                args.addAll(ids);
-                total += sql.write("DELETE FROM " + table + filter + " AND event_id IN (" + params + ")", args.toArray());
-                if (ids.size() < batchSize) return total;
-                after = ids.getLast();
-            }
-        });
+    }
+
+    private int deleteTerminal(io.huahill.jfoundry.infrastructure.jdbc.JdbcStatements sql,
+                               OutboxMessageStatus status, Instant cutoff, int batchSize, int maxDeleted)
+            throws SQLException {
+        int total = 0;
+        String filter = " WHERE status = ? AND occurred_at < ?";
+        String select = "SELECT event_id FROM " + table + filter;
+        String order = " ORDER BY event_id";
+        String after = null;
+        while (total < maxDeleted) {
+            int remaining = Math.min(batchSize, maxDeleted - total);
+            var ids = after == null
+                    ? sql.queryLimited(select + order, remaining, row -> row.getString(1), status, cutoff)
+                    : sql.queryLimited(select + " AND event_id > ?" + order, remaining,
+                            row -> row.getString(1), status, cutoff, after);
+            if (ids.isEmpty()) return total;
+            String params = String.join(",", Collections.nCopies(ids.size(), "?"));
+            var args = new ArrayList<Object>(List.of(status, cutoff));
+            args.addAll(ids);
+            total += sql.write("DELETE FROM " + table + filter + " AND event_id IN (" + params + ")", args.toArray());
+            if (ids.size() < remaining) return total;
+            after = ids.getLast();
+        }
+        return total;
     }
 }

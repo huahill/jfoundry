@@ -67,20 +67,37 @@ public final class DefaultOutboxMaintenance {
             return 0;
         }
         Instant now = Instant.now();
-        int publishedDeleted = inNewTransaction(() -> repository.deleteByStatusAndOccurredAtBefore(
-                        OutboxMessageStatus.PUBLISHED,
-                        now.minus(Duration.ofDays(publishedRetentionDays)),
-                        batchSize));
-        int deadDeleted = inNewTransaction(() -> repository.deleteByStatusAndOccurredAtBefore(
-                        OutboxMessageStatus.DEAD_LETTERED,
-                        now.minus(Duration.ofDays(deadLetteredRetentionDays)),
-                        batchSize));
+        int publishedDeleted = cleanUpStatus(
+                repository,
+                OutboxMessageStatus.PUBLISHED,
+                now.minus(Duration.ofDays(publishedRetentionDays)),
+                batchSize);
+        int deadDeleted = cleanUpStatus(
+                repository,
+                OutboxMessageStatus.DEAD_LETTERED,
+                now.minus(Duration.ofDays(deadLetteredRetentionDays)),
+                batchSize);
         int total = publishedDeleted + deadDeleted;
         if (total > 0) {
             log.info("Outbox cleanup: deleted {} PUBLISHED (retention {}d), {} DEAD_LETTERED (retention {}d)",
                     publishedDeleted, publishedRetentionDays, deadDeleted, deadLetteredRetentionDays);
         }
         return total;
+    }
+
+    private int cleanUpStatus(OutboxMessageStore repository,
+                              OutboxMessageStatus status,
+                              Instant cutoff,
+                              int batchSize) {
+        int total = 0;
+        while (true) {
+            int deleted = inNewTransaction(() ->
+                    repository.deleteBatchByStatusAndOccurredAtBefore(status, cutoff, batchSize));
+            total += deleted;
+            if (deleted < batchSize) {
+                return total;
+            }
+        }
     }
 
     /// JTA runtimes reject {@link TransactionOptions#name()}; keep this unnamed so Quarkus

@@ -70,8 +70,29 @@ class JdbcDialectTest {
                 assertEquals(Arrays.asList(null, 1), sql.dialect().limit(query, 1).parameters());
                 assertThrows(IllegalArgumentException.class, () ->
                         sql.queryLimited("SELECT 1", 0, r -> r.getInt(1)));
+                assertEquals("SELECT id FROM t WHERE id = ? FOR UPDATE",
+                        sql.dialect().selectForUpdateSkipLocked("id", "t", "id = ?"));
+                assertEquals("SELECT 1 LIMIT ?",
+                        sql.dialect().limitForUpdateSkipLocked(new JdbcQuery("SELECT 1", List.of()), 5).sql());
                 return null;
             });
+        }
+    }
+
+    @Test
+    void mysqlAndPostgresqlDialectsSupportSkipLocked() throws Exception {
+        for (var product : List.of("MySQL", "PostgreSQL")) {
+            var meta = (DatabaseMetaData) java.lang.reflect.Proxy.newProxyInstance(
+                    DatabaseMetaData.class.getClassLoader(),
+                    new Class<?>[] {DatabaseMetaData.class},
+                    (proxy, method, args) -> "getDatabaseProductName".equals(method.getName()) ? product : null);
+            var dialect = JdbcDialectResolver.defaults().resolve(meta);
+            assertEquals("SELECT * FROM workflow WHERE id = ? FOR UPDATE SKIP LOCKED",
+                    dialect.selectForUpdateSkipLocked("*", "workflow", "id = ?"));
+            var limited = dialect.limitForUpdateSkipLocked(
+                    new JdbcQuery("SELECT id FROM outbox ORDER BY id", List.of()), 10);
+            assertEquals("SELECT id FROM outbox ORDER BY id LIMIT ? FOR UPDATE SKIP LOCKED", limited.sql());
+            assertEquals(List.of(10), limited.parameters());
         }
     }
 }

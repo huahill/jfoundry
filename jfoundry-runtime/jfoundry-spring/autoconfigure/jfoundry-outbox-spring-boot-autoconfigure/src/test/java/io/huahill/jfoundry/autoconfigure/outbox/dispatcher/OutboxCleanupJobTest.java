@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         "jfoundry.outbox.cleanup.dead-lettered-retention-days=30",
         "jfoundry.outbox.cleanup.batch-size=100",
         "spring.datasource.url=jdbc:h2:mem:jfoundry-cleanup-test;DB_CLOSE_DELAY=-1",
-        "spring.sql.init.schema-locations=classpath:outbox_event.sql"
+        "spring.sql.init.schema-locations=classpath:outbox_event.sql,classpath:jfoundry/sql/inbox/common/create_inbox_message.sql"
 })
 class OutboxCleanupJobTest {
 

@@ -65,7 +65,11 @@ verify_quarkus_build_steps() {
 verify_spring_metadata \
     'jfoundry-runtime/jfoundry-spring/autoconfigure/jfoundry-outbox-spring-boot-autoconfigure' \
     'jfoundry-outbox-spring-boot-autoconfigure' \
-    'jfoundry.outbox.table-name'
+    'jfoundry.outbox.table-prefix'
+verify_spring_metadata \
+    'jfoundry-runtime/jfoundry-spring/autoconfigure/jfoundry-inbox-spring-boot-autoconfigure' \
+    'jfoundry-inbox-spring-boot-autoconfigure' \
+    'jfoundry.inbox.table-prefix'
 verify_spring_metadata \
     'jfoundry-runtime/jfoundry-spring/autoconfigure/jfoundry-restclient-spring-boot-autoconfigure' \
     'jfoundry-restclient-spring-boot-autoconfigure' \
@@ -74,6 +78,18 @@ verify_spring_metadata \
     'jfoundry-runtime/jfoundry-spring/autoconfigure/jfoundry-webmvc-spring-boot-autoconfigure' \
     'jfoundry-webmvc-spring-boot-autoconfigure' \
     'jfoundry.web.mvc.logging.level'
+verify_spring_metadata \
+    'jfoundry-runtime/jfoundry-spring/autoconfigure/jfoundry-workflow-spring-boot-autoconfigure' \
+    'jfoundry-workflow-spring-boot-autoconfigure' \
+    'jfoundry.workflow.worker.enabled'
+verify_spring_metadata \
+    'jfoundry-runtime/jfoundry-spring/autoconfigure/jfoundry-idempotency-spring-boot-autoconfigure' \
+    'jfoundry-idempotency-spring-boot-autoconfigure' \
+    'jfoundry.idempotency.table-prefix'
+verify_spring_metadata \
+    'jfoundry-runtime/jfoundry-spring/autoconfigure/jfoundry-schema-spring-boot-autoconfigure' \
+    'jfoundry-schema-spring-boot-autoconfigure' \
+    'jfoundry.schema.migration.mode'
 
 verify_quarkus_build_steps \
     'jfoundry-runtime/jfoundry-quarkus/deployment/jfoundry-transaction-quarkus-deployment' \
@@ -95,6 +111,14 @@ verify_quarkus_build_steps \
     'jfoundry-runtime/jfoundry-quarkus/deployment/jfoundry-inbox-jpa-quarkus-deployment' \
     'jfoundry-inbox-jpa-quarkus-deployment' \
     'io.huahill.jfoundry.quarkus.inbox.jpa.deployment.InboxJpaProcessor'
+verify_quarkus_build_steps \
+    'jfoundry-runtime/jfoundry-quarkus/deployment/jfoundry-idempotency-jpa-quarkus-deployment' \
+    'jfoundry-idempotency-jpa-quarkus-deployment' \
+    'io.huahill.jfoundry.quarkus.idempotency.jpa.deployment.IdempotencyJpaProcessor'
+verify_quarkus_build_steps \
+    'jfoundry-runtime/jfoundry-quarkus/deployment/jfoundry-workflow-jpa-quarkus-deployment' \
+    'jfoundry-workflow-jpa-quarkus-deployment' \
+    'io.huahill.jfoundry.quarkus.workflow.jpa.deployment.WorkflowJpaProcessor'
 verify_quarkus_build_steps \
     'jfoundry-runtime/jfoundry-quarkus/deployment/jfoundry-messaging-kafka-quarkus-deployment' \
     'jfoundry-messaging-kafka-quarkus-deployment' \
@@ -123,5 +147,9 @@ verify_quarkus_build_steps \
     'jfoundry-runtime/jfoundry-quarkus/deployment/jfoundry-lock-redisson-quarkus-deployment' \
     'jfoundry-lock-redisson-quarkus-deployment' \
     'io.huahill.jfoundry.quarkus.lock.redisson.deployment.RedissonLockProcessor'
+verify_quarkus_build_steps \
+    'jfoundry-runtime/jfoundry-quarkus/deployment/jfoundry-schema-quarkus-deployment' \
+    'jfoundry-schema-quarkus-deployment' \
+    'io.huahill.jfoundry.quarkus.schema.deployment.SchemaProcessor'
 
 echo "Maven compiler processor artifact verification passed."

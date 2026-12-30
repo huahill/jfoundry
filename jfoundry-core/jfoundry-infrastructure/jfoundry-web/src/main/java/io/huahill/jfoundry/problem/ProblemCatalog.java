@@ -42,8 +42,7 @@ public final class ProblemCatalog {
                     codedDetail(exception, locale, messages), extensions(exception));
         }
         if (exception instanceof ConflictException) {
-            return problem(409, title("conflict", "Conflict", locale, messages), "conflict",
-                    codedDetail(exception, locale, messages), extensions(exception));
+            return conflictProblem(exception, locale, messages);
         }
         if (exception instanceof ExternalAccessException externalAccessException) {
             return problem(503, title("external-access", "Service temporarily unavailable", locale, messages),
@@ -160,6 +159,29 @@ public final class ProblemCatalog {
             return applicationException.problemArguments();
         }
         return List.of();
+    }
+
+    private static ProblemDescriptor conflictProblem(Exception exception, Locale locale,
+            ProblemMessageResolver messages) {
+        String code = codeOf(exception).orElse(null);
+        if ("idempotency.key-conflict".equals(code)) {
+            return problem(409, title("idempotency-conflict", "Idempotency conflict", locale, messages),
+                    "idempotency-conflict", codedDetail(exception, locale, messages),
+                    Map.of("code", code, "args", argumentsOf(exception), "replayable", false));
+        }
+        if ("idempotency.in-progress".equals(code)) {
+            return problem(409, title("idempotency-in-progress", "Idempotent request in progress", locale, messages),
+                    "idempotency-in-progress", codedDetail(exception, locale, messages),
+                    Map.of("code", code, "args", argumentsOf(exception), "replayable", false, "inProgress", true));
+        }
+        if ("idempotency.outcome-unknown".equals(code)) {
+            return problem(409, title("idempotency-outcome-unknown", "Idempotency outcome unknown", locale, messages),
+                    "idempotency-outcome-unknown", codedDetail(exception, locale, messages),
+                    Map.of("code", code, "args", argumentsOf(exception), "replayable", false,
+                            "reconciliationRequired", true));
+        }
+        return problem(409, title("conflict", "Conflict", locale, messages), "conflict",
+                codedDetail(exception, locale, messages), extensions(exception));
     }
 
     private static ProblemDescriptor problem(int status, String title, String type, String detail) {

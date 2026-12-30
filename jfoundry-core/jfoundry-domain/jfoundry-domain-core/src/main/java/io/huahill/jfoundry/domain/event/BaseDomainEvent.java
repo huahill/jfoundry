@@ -1,5 +1,6 @@
 package io.huahill.jfoundry.domain.event;
 
+import io.huahill.jfoundry.domain.identifier.UuidV7;
 import org.jspecify.annotations.Nullable;
 import org.jmolecules.event.types.DomainEvent;
 
@@ -29,7 +30,7 @@ public abstract class BaseDomainEvent implements DomainEvent {
 
     protected BaseDomainEvent() {
         this.occurredAt = Instant.now();
-        this.eventId = UUID.randomUUID();
+        this.eventId = UuidV7.generate();
     }
 
     public Instant getOccurredAt() {

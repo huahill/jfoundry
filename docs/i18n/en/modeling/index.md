@@ -11,6 +11,10 @@ adapters.
 - [Repository and Read-side Contracts](repository-vs-read-contracts.md) — write-side
   repositories versus read-side queries.
 
+For time-ordered string or `UUID` database identifiers, use `io.huahill.jfoundry.domain.identifier.UuidV7`
+(`UuidV7.generate()`, `UuidV7.generateString()`, or `UuidV7.withClock(clock)`). Keep
+`UUID.randomUUID()` for unpredictable security or lease fencing tokens.
+
 Related runtime topics live elsewhere:
 
 - Aggregate mapping and persistence adapters: [Aggregate Persistence](../capabilities/aggregate-persistence.md)

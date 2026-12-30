@@ -1,6 +1,6 @@
 # 升级指南
 
-在 [GitHub Releases](https://github.com/huahill/jfoundry/releases) 查看当前标签与目标标签之间的变更。
+在[变更日志](../../../../CHANGELOG.md)中查看当前版本与目标版本之间的变化。较早版本的记录见 [GitHub Releases](https://github.com/huahill/jfoundry/releases)。
 框架和运行时的依赖管理统一使用 `${jfoundry.version}`，升级后重新构建所有模块。按项目实际使用的能力选择迁移步骤。
 
 ## 领域与测试依赖
@@ -63,3 +63,23 @@ public final class OrderRepository
 
 使用只接收 `EntityManager` 的构造器构建的仓储仍可在 JVM 上运行，但原生镜像分析无法解析这些调用，
 原生构建会失败。Spring Boot 和 Helidon 的仓储装配不变。
+
+## 统一表前缀与启动期表结构校验
+
+四项 JDBC 存储能力（`workflow`、`outbox`、`inbox` 与 `idempotency`）现已统一通过 `table-prefix`
+（默认 `jfoundry_`）派生表名，并在启动期默认执行只读表结构校验：
+
+1. **替换已移除的 `table-name` 配置**：
+   - 将 `jfoundry.outbox.table-name` 替换为 `jfoundry.outbox.table-prefix`（物理表 `<prefix>outbox_event`）。
+   - 将 `jfoundry.idempotency.table-name` 替换为 `jfoundry.idempotency.table-prefix`（物理表 `<prefix>idempotency_record`）。
+   - 若历史环境使用了不符合 `<prefix><suffix>` 规则的自定义表名，请在升级前通过应用迁移调整表名或对齐前缀。
+2. **更新直接构造 JDBC 存储的代码**：
+   - `JdbcOutboxMessageStore` 与 `JdbcIdempotencyStore` 构造器参数已改为 `tablePrefix`（例如
+     `new JdbcOutboxMessageStore(access, "app_")`）。
+3. **确保启动前完成必要建表与增量索引**：
+   - 在默认 `MANUAL` 模式下，只要启用了对应存储且缺少 `REQUIRED` 表、列、主键或唯一约束，启动会直接失败；
+     只读检查不需要 DDL 权限。
+   - 从 2.0.0 升级且尚缺 `jfoundry_workflow_task` 三个 `V002` 任务索引的数据库默认输出持续 `WARN` 并允许启动
+     （设置 `jfoundry.schema.validation.fail-on-recommended=true` 时阻断）。可通过应用迁移执行
+     `jfoundry/sql/workflow/{mysql,postgresql}/migrations/V002__add_workflow_task_indexes.sql`，
+     或按[框架表结构管理](../persistence/schema-management.md)显式启用 `jfoundry-schema-migrator-jdbc`。

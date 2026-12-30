@@ -7,9 +7,9 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.ServiceLoader;
 
-record InboxInsertSql(String dialectId, String statement) implements InboxInsertStrategy {
+record InboxInsertSql(String dialectId, String template) implements InboxInsertStrategy {
     private static final String INSERT = """
-            INSERT INTO jfoundry_inbox_message
+            INSERT INTO %s
                 (id, message_id, consumer_name, status, claimed_at, claim_token, created_at, updated_at)
             VALUES (?, ?, ?, 'PROCESSING', ?, ?, ?, ?)
             """;
@@ -17,7 +17,13 @@ record InboxInsertSql(String dialectId, String statement) implements InboxInsert
     @Override
     public void insertIfAbsent(JdbcStatements sql, String id, String messageId, String consumerName,
                                Instant now, String claimToken) throws SQLException {
-        sql.write(statement, id, messageId, consumerName, now, claimToken, now, now);
+        insertIfAbsent(sql, JdbcInboxMessageStore.DEFAULT_TABLE_NAME, id, messageId, consumerName, now, claimToken);
+    }
+
+    @Override
+    public void insertIfAbsent(JdbcStatements sql, String tableName, String id, String messageId,
+                               String consumerName, Instant now, String claimToken) throws SQLException {
+        sql.write(template.formatted(tableName), id, messageId, consumerName, now, claimToken, now, now);
     }
 
     static InboxInsertStrategy[] discover() {

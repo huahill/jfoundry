@@ -102,7 +102,17 @@
         </dependency>
         <dependency>
             <groupId>io.github.huahill</groupId>
+            <artifactId>jfoundry-idempotency-jdbc</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.github.huahill</groupId>
             <artifactId>jfoundry-workflow-jdbc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.huahill</groupId>
+            <artifactId>jfoundry-schema-migrator-jdbc</artifactId>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>io.github.huahill</groupId>
@@ -149,6 +159,11 @@
         <dependency>
             <groupId>io.github.huahill</groupId>
             <artifactId>jfoundry-inbox-spring-boot-autoconfigure</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.huahill</groupId>
+            <artifactId>jfoundry-idempotency-spring-boot-autoconfigure</artifactId>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>io.github.huahill</groupId>
@@ -374,6 +389,12 @@
         </profile>
         <profile>
             <id>native</id>
+            <dependencies>
+                <dependency>
+                    <groupId>io.github.huahill</groupId>
+                    <artifactId>jfoundry-domain-core</artifactId>
+                </dependency>
+            </dependencies>
             <build>
                 <plugins>
                     <plugin>
@@ -601,6 +622,10 @@
         <profile>
             <id>native-redisson</id>
             <dependencies>
+                <dependency>
+                    <groupId>io.github.huahill</groupId>
+                    <artifactId>jfoundry-domain-core</artifactId>
+                </dependency>
                 <dependency>
                     <groupId>io.github.huahill</groupId>
                     <artifactId>jfoundry-lock-redisson-spring-boot-starter</artifactId>

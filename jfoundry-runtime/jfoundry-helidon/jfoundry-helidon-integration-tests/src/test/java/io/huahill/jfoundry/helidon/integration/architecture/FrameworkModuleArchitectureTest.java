@@ -56,6 +56,7 @@ class FrameworkModuleArchitectureTest {
                 "io.huahill.jfoundry.infrastructure.outbox.helidon.HelidonOutboxDispatchProducer",
                 "io.huahill.jfoundry.infrastructure.outbox.helidon.jpa.HelidonJpaOutboxMessageStoreProducer",
                 "io.huahill.jfoundry.infrastructure.workflow.helidon.HelidonJpaWorkflowProducer",
+                "io.huahill.jfoundry.infrastructure.idempotency.helidon.HelidonJpaIdempotencyProducer",
                 "io.huahill.jfoundry.infrastructure.inbox.helidon.HelidonJpaInboxProducer",
                 "io.huahill.jfoundry.infrastructure.messaging.kafka.helidon.HelidonKafkaMessageSender",
                 "io.huahill.jfoundry.infrastructure.messaging.rabbitmq.helidon.HelidonRabbitMessageSender")) {

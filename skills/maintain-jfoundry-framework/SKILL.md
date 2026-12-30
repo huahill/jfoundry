@@ -21,7 +21,7 @@ When framework docs, examples, or test fixtures mention DDD modeling concepts, k
    - `references/feature-placement.md` before adding or moving code.
    - `references/starters-and-boms.md` before changing dependency management or starter modules.
    - `references/testing.md` before choosing verification commands.
-   - `references/common-change-recipes.md` for recurring framework changes.
+   - `references/common-change-recipes.md` for recurring framework changes (including hot-path JDBC store queries).
 3. Inspect existing modules and tests that already implement the same pattern.
 4. For a shared contract or runtime lifecycle behavior, inventory every supported runtime with an equivalent capability before editing. Today that normally means Spring, Quarkus, and Helidon; do not infer that an optional capability exists in all three.
 5. Make the smallest change that preserves framework-neutral core contracts and explicit runtime integration.
@@ -116,6 +116,12 @@ Prefer current repository documents and code over memory:
 - `AGENTS.md` for repository-wide language, SQL template, and project skill policy
 - top-level `pom.xml` and module POMs
 - nearby tests in the module being changed
+
+## Changelog
+
+Follow the repository changelog policy for user-facing changes. Record the affected
+capability, compatibility impact and an upgrade link when needed in
+[Unreleased](../../CHANGELOG.md#unreleased). Leave version assignment to release preparation.
 
 ## Output Discipline
 

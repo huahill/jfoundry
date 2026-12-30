@@ -2,6 +2,8 @@ package io.huahill.jfoundry.application.workflow;
 
 import java.time.Duration;
 import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
@@ -13,12 +15,15 @@ import java.util.function.Consumer;
 /// A bounded local worker. Runtime adapters own start and shutdown. A supplied executor
 /// remains caller-owned. Closing stops admission and drains accepted work without interrupting it.
 public final class WorkflowRuntime implements AutoCloseable {
+    private static final long MIN_RECOVERY_INTERVAL_NANOS = TimeUnit.SECONDS.toNanos(1);
+    private static final int MAX_CHAINED_STEPS = 16;
     private final WorkflowEngine engine;
     private final String worker;
     private final Semaphore slots;
     private final int capacity;
     private final Executor executor;
     private final Consumer<RuntimeException> errors;
+    private final Set<String> claiming = ConcurrentHashMap.newKeySet();
     private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor(
             Thread.ofPlatform().daemon().name("workflow-scan").factory());
     private final ScheduledExecutorService heartbeat = Executors.newScheduledThreadPool(2,
@@ -26,6 +31,7 @@ public final class WorkflowRuntime implements AutoCloseable {
     private volatile boolean closed;
     private boolean started;
     private boolean queued;
+    private long nextRecoveryNanos;
 
     /// Coalesce notifications. The scheduled scan remains the fallback after missed notifications.
     public synchronized void wakeUp() {
@@ -33,7 +39,7 @@ public final class WorkflowRuntime implements AutoCloseable {
         queued = true;
         timer.execute(() -> {
             synchronized (this) { queued = false; }
-            tick();
+            tick(false);
         });
     }
 
@@ -55,17 +61,76 @@ public final class WorkflowRuntime implements AutoCloseable {
     public synchronized void start(Duration interval) {
         if (started || closed) throw new IllegalStateException("Worker already started or stopped");
         if (interval.toMillis() <= 0) throw new IllegalArgumentException("Invalid polling interval");
-        timer.scheduleWithFixedDelay(this::tick, 0, interval.toMillis(), TimeUnit.MILLISECONDS);
+        timer.scheduleWithFixedDelay(() -> tick(true), 0, interval.toMillis(), TimeUnit.MILLISECONDS);
         started = true;
     }
 
-    private void tick() {
+    private void tick(boolean allowRecovery) {
         try {
-            engine.recoverExpired();
+            if (allowRecovery) {
+                long now = System.nanoTime();
+                if (now >= nextRecoveryNanos) {
+                    nextRecoveryNanos = now + MIN_RECOVERY_INTERVAL_NANOS;
+                    engine.recoverExpired();
+                }
+            }
             int free = slots.availablePermits();
-            for (int i = 0; i < free; i++) if (!dispatch()) break;
+            if (free <= 0) return;
+            int pageSize = Math.max(free, 64);
+            int dispatched = 0;
+            String after = "";
+            while (dispatched < free && !closed) {
+                var candidates = engine.claimableCandidates(after, pageSize);
+                if (candidates.isEmpty()) break;
+                for (var id : candidates) {
+                    if (dispatched >= free || closed) break;
+                    if (!claiming.add(id)) continue;
+                    if (!dispatchWorkflow(id)) {
+                        claiming.remove(id);
+                        return;
+                    }
+                    dispatched++;
+                }
+                if (candidates.size() < pageSize) break;
+                after = candidates.getLast();
+            }
         } catch (RuntimeException failure) {
             errors.accept(failure);
+        }
+    }
+
+    private boolean dispatchWorkflow(String id) {
+        if (closed || !slots.tryAcquire()) return false;
+        try {
+            executor.execute(() -> {
+                boolean progressed = false;
+                boolean[] holdingClaim = {true};
+                try {
+                    for (int step = 0; step < MAX_CHAINED_STEPS && !closed; step++) {
+                        if (step > 0) {
+                            if (!claiming.add(id)) break;
+                            holdingClaim[0] = true;
+                        }
+                        var outcome = engine.dispatchWorkflow(id, worker, this::beginHeartbeat, () -> {
+                            holdingClaim[0] = false;
+                            claiming.remove(id);
+                        });
+                        if (outcome.progressed()) progressed = true;
+                        if (!outcome.moreReady()) break;
+                    }
+                } catch (RuntimeException failure) {
+                    errors.accept(failure);
+                } finally {
+                    if (holdingClaim[0]) claiming.remove(id);
+                    slots.release();
+                    if (progressed && !closed) wakeUp();
+                }
+            });
+            return true;
+        } catch (RejectedExecutionException failure) {
+            slots.release();
+            errors.accept(failure);
+            return false;
         }
     }
 

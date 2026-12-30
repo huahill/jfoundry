@@ -14,7 +14,13 @@ import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import io.huahill.jfoundry.application.exception.InvalidArgumentException;
+import io.huahill.jfoundry.application.idempotency.IdempotencyConflictException;
+import io.huahill.jfoundry.application.idempotency.IdempotencyInProgressException;
+import io.huahill.jfoundry.application.idempotency.IdempotencyKey;
+import io.huahill.jfoundry.application.idempotency.IdempotencyOutcomeUnknownException;
+import io.huahill.jfoundry.application.idempotency.IdempotencyScope;
 
+import java.time.Instant;
 import java.util.List;
 
 /// Consumer endpoint for the shared JFoundry problem response contract.
@@ -25,6 +31,26 @@ public class ProblemDetailsResource {
     @GET
     public String invalidArgument() {
         throw new InvalidArgumentException("order id is required");
+    }
+
+    @GET
+    @Path("/idempotency-conflict")
+    public String idempotencyConflict() {
+        throw new IdempotencyConflictException(IdempotencyScope.of("ci.env.update"), IdempotencyKey.of("k-1"));
+    }
+
+    @GET
+    @Path("/idempotency-in-progress")
+    public String idempotencyInProgress() {
+        throw new IdempotencyInProgressException(
+                IdempotencyScope.of("ci.release.push"), IdempotencyKey.of("k-2"), Instant.parse("2026-12-26T00:01:00Z"));
+    }
+
+    @GET
+    @Path("/idempotency-outcome-unknown")
+    public String idempotencyOutcomeUnknown() {
+        throw new IdempotencyOutcomeUnknownException(
+                IdempotencyScope.of("ci.release.push"), IdempotencyKey.of("k-3"), "HTTP_504", "Gateway timeout");
     }
 
     @POST

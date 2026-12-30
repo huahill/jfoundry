@@ -74,7 +74,9 @@ Transactions 没有可移植的事务名称和只读语义，因此会拒绝这�
 `jfoundry-persistence-jpa-helidon` 还会将已识别的 Hibernate 连接和查询超时失败转换为
 `ExternalAccessException`。`EntityManager` 由 Helidon 应用提供。
 
-JPA 适配器在 JTA 事务内解析当前实体管理器的委托。Outbox 与 Inbox 通过 JDBC 操作框架表。请按[可靠消息](../capabilities/reliable-messaging.md)中的模板迁移表结构。
+JPA 适配器在 JTA 事务内解析当前实体管理器的委托。Outbox、Inbox、工作流与命令幂等通过 JDBC 操作框架表，
+并自动引入 `jfoundry-schema-helidon` 在后台 worker 启动前执行默认只读表结构校验（`MANUAL` 模式）。
+迁移与校验配置见[可靠消息](../capabilities/reliable-messaging.md)与[框架表结构管理](../persistence/schema-management.md)。
 
 `jfoundry-outbox-helidon` 会生产 `OutboxDispatcher` 服务端口，并在存储和消息代理发送器可用时启动
 `JdkOutboxWorker`。worker 默认开启；仅记录进程才设置 `jfoundry.outbox.dispatcher.enabled=false`。

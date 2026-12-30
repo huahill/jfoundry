@@ -33,7 +33,14 @@
 |--------|--------|------|
 | `jfoundry.lock.annotation.enabled` | `true` | 当存在 `DistributedLockClient` Bean 时，开启 `@DistributedLock` advisor。 |
 | `jfoundry.domain.event.dispatch.outbox.enabled` | `false` | 当存在 `DomainEventOutboxRecorder` Bean 时，开启 Outbox 领域事件派发。 |
-| `jfoundry.outbox.table-name` | `jfoundry_outbox_event` | JDBC 存储使用的物理表名，由应用建表。 |
+| `jfoundry.outbox.table-prefix` | `jfoundry_` | JDBC Outbox 表前缀（派生 `<prefix>outbox_event`）；替代已移除的 `jfoundry.outbox.table-name`。 |
+| `jfoundry.inbox.table-prefix` | `jfoundry_` | JDBC Inbox 表前缀（派生 `<prefix>inbox_message`）。 |
+| `jfoundry.idempotency.table-prefix` | `jfoundry_` | JDBC 幂等表前缀（派生 `<prefix>idempotency_record`）。 |
+| `jfoundry.schema.migration.mode` | `MANUAL` | 全局框架表结构模式：`MANUAL`（只读）、`AUTO_SAFE` 或 `AUTO`（自动执行需显式引入 `jfoundry-schema-migrator-jdbc`）。 |
+| `jfoundry.schema.validation.fail-on-recommended` | `false` | 缺失 `RECOMMENDED` 结构项（如工作流 `V002` 任务索引）时是否阻断启动。 |
+| `jfoundry.schema.lock.timeout` | `30s` | 自动迁移获取数据库咨询锁的最大等待时长。 |
+| `jfoundry.schema.capabilities.<cap>.migration.mode` | 全局模式 | 按能力（`workflow`、`outbox`、`inbox`、`idempotency`）仅收紧覆盖迁移模式。 |
+| `jfoundry.schema.capabilities.<cap>.validation.fail-on-recommended` | 全局设置 | 按能力仅收紧覆盖推荐项严格程度。 |
 | `jfoundry.web.rest-client.logging.level` | `NONE` | 为 Spring Boot 管理的出站 `RestClient.Builder` 选择 `NONE`、`BASIC`、`HEADERS` 或 `FULL` 日志级别。 |
 | `jfoundry.web.rest-client.logging.format` | `HUMAN` | 为出站 `RestClient` 日志选择 `HUMAN`（Feign 风格：`-->` 请求、`<--` 响应，body 仍一行，并以 `END HTTP` 收尾）或 `INLINE` 单行 `key=value` 事件。 |
 | `jfoundry.web.rest-client.logging.included-headers` | `accept`、`authorization`、`content-type`、`content-length`、`location`、`x-request-id` | `HEADERS` 或 `FULL` 时出站 `RestClient` 日志包含的 header 名；配置列表会替换默认值。使用 `*` 可在脱敏后输出全部 header。 |
@@ -80,6 +87,7 @@ Bean 注入默认记录器。应用通常只需提供这些映射，无需替换
 | `OutboxJdbcAutoConfiguration` | `JdbcOutboxMessageStore` | 存在对应 JDBC 构件和连接访问实现，且未自定义该存储。 |
 | `InboxJdbcAutoConfiguration` | `JdbcInboxMessageStore` | 存在对应 JDBC 构件和连接访问实现，且未自定义该存储。 |
 | `WorkflowJdbcAutoConfiguration` | `JdbcWorkflowStore` | 存在对应 JDBC 构件和连接访问实现，且未自定义该存储。 |
+| `SchemaAutoConfiguration` | `SchemaManager`、`SchemaStatusRegistry`、`SchemaStartupVerifier`，可选 `JdbcSchemaMigrator`、`HealthIndicator` 与 Micrometer `MeterBinder` | 存在唯一候选 `DataSource` 且至少存在一个 `SchemaContractProvider` Bean；排在 `DataSource`、Flyway、Liquibase 与 Spring SQL 初始化之后、工作流与 Outbox worker 之前执行。 |
 | `OutboxDispatcherAutoConfiguration` | `BackoffStrategy`、`OutboxDispatcher`、`DefaultOutboxMaintenance`、`JdkOutboxWorker` | 存在 Outbox 存储、消息发送器和 `TransactionRunner`。除非 `jfoundry.outbox.dispatcher.enabled=false`，否则会启动 worker。 |
 | `InboxAutoConfiguration` | `InboxTemplate` | 类路径中存在 `InboxTemplate`，且存在 `InboxMessageStore` 和 `TransactionRunner` Bean。 |
 | `WebMvcProblemDetailAutoConfiguration` | `ProblemDetailsExceptionHandler` | Servlet Web MVC 应用且处理器类存在；没有已有 JFoundry 处理器。它先于 Spring Boot Web MVC 自动配置运行，使 Boot 的通用问题详情处理器回退。 |

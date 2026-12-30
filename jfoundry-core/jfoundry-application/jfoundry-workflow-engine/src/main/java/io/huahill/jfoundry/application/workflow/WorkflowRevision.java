@@ -2,6 +2,7 @@ package io.huahill.jfoundry.application.workflow;
 
 import org.jmolecules.event.types.DomainEvent;
 
+import io.huahill.jfoundry.domain.identifier.UuidV7;
 import io.huahill.jfoundry.domain.workflow.*;
 
 import java.time.Instant;
@@ -9,7 +10,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 import static io.huahill.jfoundry.domain.workflow.WorkflowDefinition.*;
@@ -20,11 +20,13 @@ final class WorkflowRevision {
     final long version;
     final Map<String, Task> tasks;
     final Map<String, Boolean> conditions;
+    private final WorkflowSnapshot previousSnapshot;
     private final List<WorkflowEvent> history;
     private final int previousSize;
     private final Map<String, Task> previousTasks;
 
     WorkflowRevision(WorkflowSnapshot snapshot) {
+        previousSnapshot = snapshot;
         workflow = snapshot.workflow();
         version = snapshot.version();
         previousTasks = snapshot.tasks();
@@ -34,9 +36,13 @@ final class WorkflowRevision {
         previousSize = history.size();
     }
 
+    WorkflowSnapshot previous() {
+        return previousSnapshot;
+    }
+
     static WorkflowSnapshot create(Workflow workflow, Instant now) {
         var tasks = workflow.definition().tasks().stream().collect(Collectors.toMap(
-                Step::key, step -> Task.create(UUID.randomUUID().toString(), step)));
+                Step::key, step -> Task.create(UuidV7.generateString(), step)));
         var created = new WorkflowEvent(workflow.id(), 1, WorkflowEvent.Kind.CREATED, now, 1);
         return new WorkflowSnapshot(workflow, 0, tasks, Map.of(), List.of(created));
     }

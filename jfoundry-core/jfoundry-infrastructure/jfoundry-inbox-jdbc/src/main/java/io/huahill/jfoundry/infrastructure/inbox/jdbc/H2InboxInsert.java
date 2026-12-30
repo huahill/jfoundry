@@ -7,7 +7,7 @@ import java.time.Instant;
 
 final class H2InboxInsert implements InboxInsertStrategy {
     private static final InboxInsertSql MERGE = new InboxInsertSql("h2", """
-            MERGE INTO jfoundry_inbox_message t
+            MERGE INTO %s t
             USING (VALUES (CAST(? AS VARCHAR), CAST(? AS VARCHAR), CAST(? AS VARCHAR),
                    CAST(? AS TIMESTAMP), CAST(? AS VARCHAR), CAST(? AS TIMESTAMP), CAST(? AS TIMESTAMP)))
                 s(id, mid, consumer, claimed, token, created, updated)
@@ -23,13 +23,19 @@ final class H2InboxInsert implements InboxInsertStrategy {
     @Override
     public void insertIfAbsent(JdbcStatements sql, String id, String messageId, String consumerName,
                                Instant now, String claimToken) throws SQLException {
+        insertIfAbsent(sql, JdbcInboxMessageStore.DEFAULT_TABLE_NAME, id, messageId, consumerName, now, claimToken);
+    }
+
+    @Override
+    public void insertIfAbsent(JdbcStatements sql, String tableName, String id, String messageId,
+                               String consumerName, Instant now, String claimToken) throws SQLException {
         try {
-            MERGE.insertIfAbsent(sql, id, messageId, consumerName, now, claimToken);
+            MERGE.insertIfAbsent(sql, tableName, id, messageId, consumerName, now, claimToken);
         } catch (SQLException failure) {
             // H2 can evaluate WHEN NOT MATCHED before the concurrent winner commits. Re-evaluate
             // once with the same identity. An unrelated unique constraint must still fail.
             if (!"23505".equals(failure.getSQLState())) throw failure;
-            MERGE.insertIfAbsent(sql, id, messageId, consumerName, now, claimToken);
+            MERGE.insertIfAbsent(sql, tableName, id, messageId, consumerName, now, claimToken);
         }
     }
 }

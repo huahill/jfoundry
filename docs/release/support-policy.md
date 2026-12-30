@@ -14,7 +14,9 @@ JFoundry uses Semantic Versioning.
 - The latest stable release identifies the maintained major line. Report security issues as
   described in [SECURITY.md](../../SECURITY.md).
 
-Publish version-specific changes in [GitHub Releases](https://github.com/huahill/jfoundry/releases).
+Record notable changes and deprecations in the [changelog](../../CHANGELOG.md).
+[GitHub Releases](https://github.com/huahill/jfoundry/releases) publishes the matching version
+entry with its comparison link and release evidence.
 Keep migration steps in the [upgrade guide](../i18n/en/integration/upgrade.md).
 Before each stable release, CI must compare the public APIs against the previous stable tag and
 maintainers must verify the release build on every maintained expense-approval demo branch.

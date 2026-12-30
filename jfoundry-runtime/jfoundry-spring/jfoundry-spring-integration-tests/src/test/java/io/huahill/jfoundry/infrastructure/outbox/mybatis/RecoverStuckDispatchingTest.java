@@ -24,7 +24,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class RecoverStuckDispatchingTest {
 
     @SpringBootConfiguration
-    @EnableAutoConfiguration
+    @EnableAutoConfiguration(excludeName = {
+            "io.huahill.jfoundry.autoconfigure.inbox.InboxJdbcAutoConfiguration",
+            "io.huahill.jfoundry.autoconfigure.idempotency.IdempotencyJdbcAutoConfiguration",
+            "io.huahill.jfoundry.autoconfigure.workflow.WorkflowJdbcAutoConfiguration"
+    })
     static class TestApp extends OutboxPersistenceTestConfig {
     }
 

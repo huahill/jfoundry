@@ -6,7 +6,11 @@ Align all workflow modules through the JFoundry BOM. Replace the former `jfoundr
 Add `jfoundry-statemachine-core` for direct state machine use. `jfoundry-workflow-core` contains the
 domain model and `jfoundry-workflow-engine` runs it. Use `jfoundry-workflow-jdbc` with the current transaction connection. Install the five tables from
 `jfoundry/sql/workflow/{mysql,postgresql}/create_workflow.sql` through your migration tool.
-The service owns its schema. The default table prefix is `jfoundry_`.
+For databases upgraded from 2.0.0 without the task dispatch/lease/timeout indexes, apply the
+immutable incremental script under `jfoundry/sql/workflow/{mysql,postgresql}/migrations/V002__add_workflow_task_indexes.sql`
+or opt into online migration as described in [Framework Schema Management](../persistence/schema-management.md).
+The service owns its schema. The default table prefix is `jfoundry_`. Startup verification runs read-only
+before the workflow worker begins polling.
 
 Spring Boot applications can select `jfoundry-workflow-jpa-spring-boot-starter` or
 `jfoundry-workflow-mybatis-plus-spring-boot-starter`. Quarkus uses `jfoundry-workflow-jpa-quarkus-runtime`
@@ -31,7 +35,11 @@ var definition = new WorkflowDefinition("example", WorkflowDefinition.sequence("
 Use `jfoundry.workflow.worker.enabled=true` to opt into polling. The defaults are capacity 4,
 interval `PT1S` and lease `PT1M`. Override `jfoundry.workflow.worker.capacity`,
 `jfoundry.workflow.worker.interval`, `jfoundry.workflow.lease` and `jfoundry.workflow.table-prefix`
-as needed. Adjust the migration and prefix together. A rolling upgrade must keep handlers and codecs for
+as needed. Spring Boot (`WorkflowProperties`), Quarkus (`QuarkusWorkflowConfig`), and Helidon MP
+(`HelidonWorkflowConfig`) validate these keys fail-fast at startup: invalid values (such as
+non-positive `lease`, `worker.capacity < 1`, `worker.interval < 1ms`, or an invalid `table-prefix`)
+and unknown or flattened keys under `jfoundry.workflow.*` (such as `jfoundry.workflow.worker-enabled`)
+fail startup instead of silently falling back to defaults. Adjust the migration and prefix together. A rolling upgrade must keep handlers and codecs for
 in-flight definitions available. A node skips unknown codes. Diagnose them via `unavailableHandlers`.
 
 ## Transactions and recovery

@@ -1,0 +1,3 @@
+io.huahill.jfoundry.autoconfigure.idempotency.IdempotencyJdbcAutoConfiguration
+io.huahill.jfoundry.autoconfigure.idempotency.IdempotencyAutoConfiguration
+io.huahill.jfoundry.autoconfigure.idempotency.IdempotencyWebAutoConfiguration

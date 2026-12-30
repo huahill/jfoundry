@@ -305,7 +305,10 @@ jfoundry.domain.event.dispatch.outbox.enabled=true
 
 默认 CDI 实现 `JdbcInboxMessageStore` 复用 JPA 事务连接，应用可提供自己的 `InboxMessageStore`。默认的 `InboxTemplate` 使用 `TransactionRunner` 管理领取、处理和失败事务。
 
-应用仍负责把 Inbox SQL 模板复制到自己的迁移流程中，并维护 `jfoundry_inbox_message` 表。该能力只装配持久化，
+应用仍负责把 Inbox SQL 模板复制到自己的迁移流程中，并维护 `<prefix>inbox_message` 表。
+引入任意 JPA 存储扩展（`jfoundry-{workflow,outbox,inbox,idempotency}-jpa-quarkus-runtime`）都会自动引入
+`jfoundry-schema-quarkus-runtime`，在启动期执行默认只读表结构校验（`MANUAL` 模式）并注册原生镜像 SQL 资源；
+详见[框架表结构管理](../persistence/schema-management.md)。该能力只装配持久化，
 不提供派发器、调度器、序列化器、自动事件外部化或启动器。
 
 ## Problem Details（RFC 9457）

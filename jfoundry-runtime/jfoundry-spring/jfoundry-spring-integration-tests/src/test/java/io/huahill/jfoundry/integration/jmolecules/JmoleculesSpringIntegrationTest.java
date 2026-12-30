@@ -17,7 +17,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 class JmoleculesSpringIntegrationTest {
 
     @SpringBootConfiguration
-    @EnableAutoConfiguration
+    @EnableAutoConfiguration(excludeName = {
+            "io.huahill.jfoundry.autoconfigure.outbox.persistence.OutboxJdbcAutoConfiguration",
+            "io.huahill.jfoundry.autoconfigure.inbox.InboxJdbcAutoConfiguration",
+            "io.huahill.jfoundry.autoconfigure.idempotency.IdempotencyJdbcAutoConfiguration",
+            "io.huahill.jfoundry.autoconfigure.workflow.WorkflowJdbcAutoConfiguration"
+    })
     static class TestApp {
     }
 

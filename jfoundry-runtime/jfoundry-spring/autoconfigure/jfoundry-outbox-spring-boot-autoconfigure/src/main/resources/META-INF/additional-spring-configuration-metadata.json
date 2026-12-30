@@ -21,10 +21,10 @@
   ],
   "properties": [
     {
-      "name": "jfoundry.outbox.table-name",
+      "name": "jfoundry.outbox.table-prefix",
       "type": "java.lang.String",
-      "defaultValue": "jfoundry_outbox_event",
-      "description": "Physical JDBC Outbox table name. Applications must create the table themselves."
+      "defaultValue": "jfoundry_",
+      "description": "SQL table prefix for the Outbox table (<prefix>outbox_event). Must be empty or match [A-Za-z_][A-Za-z_0-9]{0,29}."
     },
     {
       "name": "jfoundry.outbox.dispatcher.enabled",

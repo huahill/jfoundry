@@ -28,6 +28,7 @@ class QuarkusRedissonLockIT {
                 GenericContainer<?> redis = new GenericContainer<>(DockerImageName.parse("redis:8-alpine"))
                         .withExposedPorts(6379)) {
             database.start();
+            initializeFrameworkSchema(database);
             redis.start();
             int port = availablePort();
             Process nativeImage = new ProcessBuilder(
@@ -48,6 +49,29 @@ class QuarkusRedissonLockIT {
                         .contains("\"locked\":true");
             } finally {
                 stop(nativeImage);
+            }
+        }
+    }
+
+    private static void initializeFrameworkSchema(PostgreSQLContainer database) throws Exception {
+        try (var connection = java.sql.DriverManager.getConnection(
+                database.getJdbcUrl(), database.getUsername(), database.getPassword());
+             var statement = connection.createStatement()) {
+            for (String path : java.util.List.of(
+                    "workflow/postgresql/create_workflow.sql",
+                    "inbox/common/create_inbox_message.sql",
+                    "idempotency/postgresql/create_idempotency_record.sql",
+                    "outbox/postgresql/create_outbox_event.sql")) {
+                try (var in = QuarkusRedissonLockIT.class.getResourceAsStream("/jfoundry/sql/" + path)) {
+                    assertThat(in).as("SQL template %s", path).isNotNull();
+                    String content = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)
+                            .replaceAll("(?m)--.*$", "");
+                    for (String sql : content.split(";")) {
+                        if (!sql.isBlank()) {
+                            statement.execute(sql);
+                        }
+                    }
+                }
             }
         }
     }

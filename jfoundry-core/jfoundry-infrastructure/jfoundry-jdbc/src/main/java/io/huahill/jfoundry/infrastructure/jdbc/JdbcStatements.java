@@ -33,17 +33,21 @@ public final class JdbcStatements {
     private PreparedStatement prepare(String sql, @Nullable Object... args) throws SQLException {
         var statement = connection.prepareStatement(sql);
         try {
-            for (int i = 0; i < args.length; i++) {
-                var value = args[i];
-                if (value instanceof Enum<?> e) value = e.name();
-                if (value instanceof Instant instant) value = Timestamp.from(instant);
-                statement.setObject(i + 1, value);
-            }
+            bind(statement, args);
         } catch (SQLException | RuntimeException failure) {
             try { statement.close(); } catch (SQLException close) { failure.addSuppressed(close); }
             throw failure;
         }
         return statement;
+    }
+
+    private static void bind(PreparedStatement statement, @Nullable Object[] args) throws SQLException {
+        for (int i = 0; i < args.length; i++) {
+            var value = args[i];
+            if (value instanceof Enum<?> e) value = e.name();
+            if (value instanceof Instant instant) value = Timestamp.from(instant);
+            statement.setObject(i + 1, value);
+        }
     }
 
     public <T> List<T> query(String sql, Read<T> reader, @Nullable Object... args) throws SQLException {
@@ -61,9 +65,27 @@ public final class JdbcStatements {
         return query(limited.sql(), reader, limited.parameters().toArray());
     }
 
+    public <T> List<T> queryLimitedForUpdateSkipLocked(String sql, int rows, Read<T> reader, @Nullable Object... args)
+            throws SQLException {
+        if (rows <= 0) throw new IllegalArgumentException("Row limit must be positive");
+        var limited = dialect.limitForUpdateSkipLocked(new JdbcQuery(sql, Arrays.asList(args)), rows);
+        return query(limited.sql(), reader, limited.parameters().toArray());
+    }
+
     public int write(String sql, @Nullable Object... args) throws SQLException {
         try (var statement = prepare(sql, args)) {
             return statement.executeUpdate();
+        }
+    }
+
+    public int[] writeBatch(String sql, List<@Nullable Object[]> batch) throws SQLException {
+        if (batch.isEmpty()) return new int[0];
+        try (var statement = connection.prepareStatement(sql)) {
+            for (var args : batch) {
+                bind(statement, args);
+                statement.addBatch();
+            }
+            return statement.executeBatch();
         }
     }
 

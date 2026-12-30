@@ -1,0 +1,61 @@
+name: Clean up merged Dependabot branches
+
+on:
+  pull_request_target:
+    types: [closed]
+    branches: [main]
+  # Bot merges may not emit a workflow-triggering event.
+  schedule:
+    - cron: '43 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency: dependabot-cleanup
+
+jobs:
+  cleanup:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'pull_request_target' ||
+       (github.event.pull_request.merged == true &&
+        github.event.pull_request.user.login == 'dependabot[bot]' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        startsWith(github.event.pull_request.head.ref, 'dependabot/')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Delete only unchanged heads of merged Dependabot PRs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          gh api --paginate "$repo/branches?per_page=100" \
+            --jq '.[] | select(.protected == false and (.name | startswith("dependabot/"))) | [.name, .commit.sha] | @tsv' > branches
+          gh api --paginate "$repo/pulls?state=open&per_page=100" --jq '.[].base.ref' > bases
+          # Never check out or execute PR code in this privileged workflow.
+          git init --quiet --bare cleanup.git
+          gh auth setup-git
+          while IFS=$'\t' read -r branch sha; do
+            if [[ -n "$HEAD_BRANCH" && "$branch" != "$HEAD_BRANCH" ]] || grep -Fxq "$branch" bases; then
+              continue
+            fi
+            gh api --method GET --paginate --slurp "$repo/pulls" -f state=all \
+              -f "head=$GITHUB_REPOSITORY_OWNER:$branch" -f sort=created -f direction=desc > pulls.json
+            if ! jq -e --arg repo "$GITHUB_REPOSITORY" --arg branch "$branch" --arg sha "$sha" '
+              add | all(.[]; .state == "closed") and
+              (.[0] | .merged_at != null and .base.ref == "main" and
+                .user.login == "dependabot[bot]" and .head.repo.full_name == $repo and
+                .head.ref == $branch and .head.sha == $sha)
+            ' pulls.json > /dev/null; then
+              continue
+            fi
+            ref="refs/heads/$branch"
+            # Reject deletion if someone pushes after the API checks.
+            git -C cleanup.git push --force-with-lease="$ref:$sha" \
+              "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" ":$ref"
+          done < branches

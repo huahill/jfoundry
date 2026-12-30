@@ -144,4 +144,44 @@ class JdbcOutboxMessageStoreTest {
         assertThrows(IllegalArgumentException.class, () -> store.deleteByStatusAndOccurredAtBefore(
                 OutboxMessageStatus.PUBLISHED, Instant.now(), 0));
     }
+
+    @Test
+    void claimsMultipleMessagesWithSingleBatchUpdateAndDeletesSingleBatch() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            store.append(message("m-" + i, Instant.EPOCH.plusSeconds(i)));
+        }
+        connection.commit();
+
+        var updates = new java.util.concurrent.atomic.AtomicInteger();
+        var counted = (Connection) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[] {Connection.class}, (proxy, method, args) -> {
+                    if ("prepareStatement".equals(method.getName())
+                            && args[0].toString().stripLeading().startsWith("UPDATE")) {
+                        updates.incrementAndGet();
+                    }
+                    try {
+                        return method.invoke(connection, args);
+                    } catch (InvocationTargetException failure) {
+                        throw failure.getCause();
+                    }
+                });
+        var countedStore = new JdbcOutboxMessageStore(JdbcConnectionAccess.borrowed(counted));
+        var claimed = countedStore.claimDispatchable(5, "worker-batch");
+        assertEquals(5, claimed.size());
+        assertEquals(1, updates.get(), "Expected a single batch UPDATE for 5 claimed messages");
+
+        for (var entry : claimed) {
+            store.markAsPublished(entry.getEventId(), entry.getClaimToken());
+        }
+        connection.commit();
+
+        assertEquals(2, store.deleteBatchByStatusAndOccurredAtBefore(
+                OutboxMessageStatus.PUBLISHED, Instant.EPOCH.plusSeconds(10), 2));
+        assertEquals(2, store.deleteBatchByStatusAndOccurredAtBefore(
+                OutboxMessageStatus.PUBLISHED, Instant.EPOCH.plusSeconds(10), 2));
+        assertEquals(1, store.deleteBatchByStatusAndOccurredAtBefore(
+                OutboxMessageStatus.PUBLISHED, Instant.EPOCH.plusSeconds(10), 2));
+        assertEquals(0, store.deleteBatchByStatusAndOccurredAtBefore(
+                OutboxMessageStatus.PUBLISHED, Instant.EPOCH.plusSeconds(10), 2));
+    }
 }

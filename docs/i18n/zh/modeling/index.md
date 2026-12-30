@@ -8,6 +8,9 @@
 - [领域事件](domain-event.md) — 由聚合记录的显式业务事实。
 - [Repository 与读侧契约迁移指南](repository-vs-read-contracts.md) — 写侧仓储与读侧查询。
 
+需要按时间递增的 `UUID` 或字符串数据库主键时，可使用 `io.huahill.jfoundry.domain.identifier.UuidV7`
+（`UuidV7.generate()`、`UuidV7.generateString()` 或 `UuidV7.withClock(clock)`）；需要不可预测性的安全令牌或租约令牌仍应使用 `UUID.randomUUID()`。
+
 相关运行时主题在其他章节：
 
 - 聚合映射与持久化适配器：[聚合持久化](../capabilities/aggregate-persistence.md)

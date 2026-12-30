@@ -68,19 +68,38 @@ upstream Native limitation explicitly instead of treating it as supported; Helid
 JPA are currently accepted exceptions, tracked with reproducible evidence in
 [Helidon issue #8863](https://github.com/helidon-io/helidon/issues/8863#issuecomment-5078931015).
 
+## Changelog
+
+Record notable user-facing changes in English in [CHANGELOG.md](CHANGELOG.md)
+under `Unreleased` in the same change. Use only populated sections in this order:
+`Security`, `Removed`, `Changed`, `Deprecated`, `Fixed`, `Added`. Describe the effect
+on users, mark incompatible entries with **Breaking:** and link substantial
+migration steps. Omit internal work and routine dependency updates unless users
+need to act. Run `python3 scripts/changelog.py check` before submitting.
+
+Prepare Release archives the entries. Keep detailed migration steps in the upgrade guide.
+
 ## Documentation Sync
 
 When changing framework behavior, public APIs, module boundaries, starter dependencies, auto-configuration, configuration properties, SQL templates, architecture rules, compatibility baselines, or user-facing workflows, check whether README, `docs/i18n/en/`, `docs/i18n/zh/`, and `skills/maintain-jfoundry-framework` need matching updates. Documentation updates should describe the current behavior, not historical implementation details. If an English user-facing doc is updated and a corresponding Chinese doc exists, update both or state why only one language is affected.
 
 When a code, module, or documentation change affects the repository module layout, dependency direction, runtime composition, BOM or parent structure, or architecture description, update `docs/i18n/assets/jfoundry-module-architecture.drawio` and regenerate `docs/i18n/assets/jfoundry-module-architecture.svg` from it. Verify that the shared diagram remains accurate for both `README.md` and `README_ZH.md`; do not edit the generated SVG independently.
 
-## SQL Templates
+## SQL Templates And Schema Management
 
-jfoundry ships SQL only as copyable templates. Do not place framework SQL templates under Flyway's default `db/migration` path, and do not make framework jars auto-create business tables. Business applications should copy templates into their own Flyway/Liquibase migrations or execute DDL manually through their operational process.
+jfoundry ships full creation templates and immutable incremental migration scripts for framework-owned tables, alongside runtime-neutral read-only schema verification (`jfoundry-schema-jdbc`) and an optional pure-JDBC migrator (`jfoundry-schema-migrator-jdbc`). Do not place framework SQL templates under Flyway's default `db/migration` path, and never auto-create or modify business tables. Default runtime startup runs read-only schema inspection (`MANUAL` mode) without requiring DDL privileges; automatic execution of framework-owned DDL happens only when explicitly authorized (`AUTO_SAFE` or `AUTO`) and when the optional migrator is present. Business applications can also copy templates or incremental scripts into their own Flyway/Liquibase migrations or execute DBA-reviewed plans manually.
 
-- Outbox templates live under `jfoundry/sql/outbox/{database}/create_outbox_event.sql`. Official templates are maintained only for databases this project chooses to support directly, currently MySQL and PostgreSQL.
-- Inbox currently uses a portable template under `jfoundry/sql/inbox/common/create_inbox_message.sql`. Add database-specific Inbox templates only when a supported database requires dialect-specific DDL.
+- Full creation templates live under `jfoundry/sql/{capability}/{database}/create_*.sql` (and `jfoundry/sql/inbox/common/create_inbox_message.sql` for Inbox); immutable incremental scripts live under the matching `migrations/` subdirectory. Official templates and online DDL migrations are maintained only for databases this project chooses to support directly, currently MySQL 8.0+ and PostgreSQL 14+.
 - Proprietary or domestic database templates are not maintained as official built-in templates in this repository. They should be supplied by vendors, third-party integration packages, or downstream applications.
+
+### Hot-Path JDBC Query Discipline
+
+Framework stores (`Workflow`, `Outbox`, `Inbox`, `Idempotency`) operate on high-churn tables whose optimizer statistics frequently lag or skew after bursts and cleanups. Follow these rules for hot-path JDBC queries:
+
+- When parent identifiers are already loaded in memory (for example `stage_id` or `task_id` lists during workflow hydration), query child tables directly with chunked single-table `WHERE parent_id IN (?, ...)` index range scans rather than joining back through parent tables. Redundant multi-table joins allow MySQL/InnoDB statistics drift to flip the driving table into full scans.
+- Limit hot-path joins to primary-key-driven `const` / `eq_ref` lookups (such as `WHERE t.id = ? JOIN ...`).
+- Do not add SQL `ORDER BY` clauses that cannot be satisfied directly by an index on tables containing `TEXT`, `LONGTEXT`, or `BLOB` columns; sort small per-aggregate collections in memory to prevent temporary-table and on-disk filesort spills.
+- Keep per-step lease or status checks single-query and projection-narrow instead of reloading full multi-table aggregate snapshots. Do not set `readOnly(true)` on shared `TransactionRunner` queries that run on JTA runtimes (Quarkus and Helidon).
 
 ## Commit & Pull Request Guidelines
 
@@ -100,7 +119,7 @@ to keep `main` linear. The squash commit subject is the pull request title, so k
 Commit form. Do not use merge commits or rebase-merge. Local verification accelerates feedback but does not
 replace the server-side merge gate.
 
-Documentation-only changes are explicitly limited to `README.md`, `README_ZH.md`, `AGENTS.md`,
+Documentation-only changes are explicitly limited to `README.md`, `README_ZH.md`, `CHANGELOG.md`, `AGENTS.md`,
 `docs/**`, and `skills/**`. These paths run documentation checks and the merge gate, but skip
 repository metadata, Dependency Review, Java, runtime, Native Image, Maven compatibility, and CodeQL
 checks. Changes to workflows, scripts, POMs, or source code remain full-validation changes. A pull

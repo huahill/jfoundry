@@ -1,0 +1,10 @@
+{
+  "properties": [
+    {
+      "name": "jfoundry.observability.jdbc.enabled",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "Wrap Spring DataSource beans with JdbcObservationDataSource to emit bounded Micrometer observations for raw JDBC statements."
+    }
+  ]
+}

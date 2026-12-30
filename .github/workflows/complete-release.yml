@@ -8,6 +8,10 @@ on:
         description: Stable version from Prepare Release
         type: string
         required: true
+      prepared_on:
+        description: UTC date from Prepare Release (YYYY-MM-DD)
+        type: string
+        required: true
       pr:
         description: Version PR number from Prepare Release
         type: string
@@ -42,6 +46,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
+          PREPARED_ON: ${{ inputs.prepared_on }}
           PR_NUMBER: ${{ inputs.pr }}
           AUTO_MERGE: ${{ inputs.auto_merge }}
         run: python3 .github/scripts/stable_release.py complete
