@@ -8,6 +8,8 @@ For older versions, see [GitHub Releases](https://github.com/huahill/jfoundry/re
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-30
+
 ### Removed
 
 - **Breaking:** Remove `jfoundry.outbox.table-name`, `jfoundry.idempotency.table-name`,
@@ -142,5 +144,6 @@ for dependency replacements and migration examples.
 - Architecture checks can target individual units and parameterized Hexagonal
   Architecture structures.
 
-[Unreleased]: https://github.com/huahill/jfoundry/compare/v2.0.0...main
+[Unreleased]: https://github.com/huahill/jfoundry/compare/v2.1.0...main
+[2.1.0]: https://github.com/huahill/jfoundry/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/huahill/jfoundry/compare/v1.8.0...v2.0.0
