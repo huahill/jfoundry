@@ -340,6 +340,12 @@
                             <publishingServerId>jfoundry</publishingServerId>
                             <autoPublish>true</autoPublish>
                             <waitUntil>PUBLISHED</waitUntil>
+                            <checksums>required</checksums>
+                            <excludeArtifacts>
+                                <excludeArtifact>jfoundry-spring-integration-tests</excludeArtifact>
+                                <excludeArtifact>jfoundry-quarkus-integration-tests</excludeArtifact>
+                                <excludeArtifact>jfoundry-helidon-integration-tests</excludeArtifact>
+                            </excludeArtifacts>
                         </configuration>
                     </plugin>
                     <plugin>
