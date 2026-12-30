@@ -159,6 +159,7 @@
                             <publishingServerId>jfoundry</publishingServerId>
                             <autoPublish>true</autoPublish>
                             <waitUntil>PUBLISHED</waitUntil>
+                            <checksums>required</checksums>
                         </configuration>
                     </plugin>
                 </plugins>
