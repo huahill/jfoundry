@@ -181,52 +181,43 @@ is published as the normal stable GitHub Release.
 
 ## Publish SNAPSHOTs
 
-Central Portal supports publishing `*-SNAPSHOT` versions when SNAPSHOT publishing is enabled for
-the namespace. SNAPSHOTs are deployed through Maven's standard deploy flow to the Central Portal
-snapshots repository. This avoids the release-only staging path and works for all reactor modules,
-including standalone BOM modules.
+JFoundry publishes `*-SNAPSHOT` versions to the public GitLab Package Registry (`huahill/jfoundry`,
+project `90939860`), while stable releases publish to both the GitLab Package Registry and Maven
+Central. This avoids Central Portal rate limits and monthly quotas during development while keeping
+stable releases available from both repositories.
 
-Publish the current development version locally with:
+Publish the current development version locally with a `gitlab-maven` server entry configured in
+`~/.m2/settings.xml` using a `Deploy-Token` HTTP header:
 
 ```bash
 ./mvnw -T 1 -DskipTests -nsu deploy \
-  -DaltDeploymentRepository=jfoundry::https://central.sonatype.com/repository/maven-snapshots/ \
+  -DaltDeploymentRepository=gitlab-maven::https://gitlab.com/api/v4/projects/90939860/packages/maven \
   -Daether.connector.basic.parallelPut=false \
   -Daether.connector.basic.upstreamThreads=1 \
   -Daether.transport.http.maxConnectionsPerRoute=1
 ```
 
 `.mvn/maven.config` otherwise selects `-T 1C`. `-T 1` only publishes one reactor module at a time.
-Resolver still uploads that module's JAR, POM, sources, Javadoc, and checksums together: the
-default is `aether.connector.basic.parallelPut=true` with five upstream threads. Central Portal
-answers that burst with Cloudflare error 1015 (HTTP 429). `-nsu` avoids refreshing snapshot
-metadata while publishing. Requests made during an active block refresh the block, so wait for it
-to expire instead of retrying immediately.
-
 The current reactor version must end with `-SNAPSHOT`. Do not use the release workflow for
 SNAPSHOTs; it intentionally rejects SNAPSHOT versions.
 
-GitHub Actions publishes SNAPSHOTs through `.github/workflows/snapshot.yml`. It runs when `main`
-is pushed and can also be started manually from the Actions tab. The workflow verifies that the
-current root version is a SNAPSHOT before deploying. It installs the reactor locally, then publishes
-up to 20 modules per chunk in reactor order. Maven 4 uses `-N` with `-pl` to prevent selected
-aggregators from pulling their children into the same chunk. The workflow waits 60 seconds between
-successful chunks. On HTTP 429 or Cloudflare error 1015, it waits 10 minutes before retrying the
-affected chunk, with at most three attempts per chunk. Other deployment failures stop the workflow.
+GitHub Actions publishes SNAPSHOTs through `.github/workflows/snapshot.yml` using the
+`GITLAB_DEPLOY_TOKEN` secret in the `jfoundry` environment. It runs when `main` is pushed and can
+also be started manually from the Actions tab. The workflow verifies that the current root version
+is a SNAPSHOT before deploying. It installs the reactor locally, then publishes up to 20 modules per
+chunk in reactor order using Maven 4 `-N` with `-pl` so selected aggregators do not pull children
+into the same chunk.
 
-Each module becomes available as its snapshot metadata is updated. During a publish or after a
-partial failure, consumers can resolve modules from different builds under the same `-SNAPSHOT`
-version. Wait for the workflow to succeed before refreshing a full set of dependencies with `-U`.
-
-Consumers must add the Central Portal snapshots repository to resolve these versions:
+Consumers can resolve JFoundry SNAPSHOTs (and GitLab-mirrored releases) anonymously without
+credentials from the `huahill` GitLab group Maven endpoint:
 
 ```xml
 <repositories>
   <repository>
-    <id>central-portal-snapshots</id>
-    <url>https://central.sonatype.com/repository/maven-snapshots/</url>
+    <id>huahill-gitlab</id>
+    <url>https://gitlab.com/api/v4/groups/151749372/-/packages/maven</url>
     <releases>
-      <enabled>false</enabled>
+      <enabled>true</enabled>
     </releases>
     <snapshots>
       <enabled>true</enabled>

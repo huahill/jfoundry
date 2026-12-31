@@ -133,6 +133,39 @@ jobs:
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
           gpg-passphrase: GPG_PASSPHRASE
 
+      - name: Configure GitLab Package Registry credentials
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          path = Path.home() / ".m2" / "settings.xml"
+          tree = ET.parse(path)
+          root = tree.getroot()
+          ns = root.tag[:root.tag.index("}") + 1] if root.tag.startswith("{") else ""
+          if ns:
+              ET.register_namespace("", ns[1:-1])
+
+          servers = root.find(f"{ns}servers")
+          if servers is None:
+              servers = ET.SubElement(root, f"{ns}servers")
+          for existing in list(servers.findall(f"{ns}server")):
+              server_id = existing.find(f"{ns}id")
+              if server_id is not None and server_id.text == "gitlab-maven":
+                  servers.remove(existing)
+
+          server = ET.SubElement(servers, f"{ns}server")
+          ET.SubElement(server, f"{ns}id").text = "gitlab-maven"
+          configuration = ET.SubElement(server, f"{ns}configuration")
+          headers = ET.SubElement(configuration, f"{ns}httpHeaders")
+          prop = ET.SubElement(headers, f"{ns}property")
+          ET.SubElement(prop, f"{ns}name").text = "Deploy-Token"
+          ET.SubElement(prop, f"{ns}value").text = "${env.GITLAB_DEPLOY_TOKEN}"
+
+          ET.indent(tree, space="  ")
+          tree.write(path, encoding="utf-8", xml_declaration=True)
+          PY
+
       - name: Verify signed release artifacts
         env:
           GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
@@ -173,6 +206,26 @@ jobs:
             exit 1
           fi
 
+      - name: Check GitLab Package Registry publication
+        id: gitlab_publication
+        env:
+          RELEASE_VERSION: ${{ steps.release_source.outputs.version }}
+        run: |
+          set -euo pipefail
+
+          gitlab_pom_url="https://gitlab.com/api/v4/projects/90939860/packages/maven/io/github/huahill/jfoundry-parent/${RELEASE_VERSION}/jfoundry-parent-${RELEASE_VERSION}.pom"
+          gitlab_status="$(
+            curl --silent --show-error --output /dev/null --write-out '%{http_code}' --head "${gitlab_pom_url}"
+          )"
+          case "${gitlab_status}" in
+            200) echo "already_published=true" >> "${GITHUB_OUTPUT}" ;;
+            404) echo "already_published=false" >> "${GITHUB_OUTPUT}" ;;
+            *)
+              echo "GitLab Package Registry lookup returned unexpected HTTP status: ${gitlab_status}" >&2
+              exit 1
+              ;;
+          esac
+
       - name: Check Maven Central publication
         id: central_publication
         env:
@@ -195,7 +248,7 @@ jobs:
 
       - name: Install Apache Maven 3 for Central publication
         id: maven_3
-        if: steps.central_publication.outputs.already_published != 'true'
+        if: steps.central_publication.outputs.already_published != 'true' || steps.gitlab_publication.outputs.already_published != 'true'
         env:
           MAVEN_3_VERSION: 3.9.16
           MAVEN_3_SHA512: 831a8591fe20c8243b1dbe7d71e3244f31d1665b0804b2e825e38cbbe5ce0cafb8338851f90780735568773e0a6cd07bbec107cda0b896b008b861075358b6f6
@@ -214,7 +267,7 @@ jobs:
 
       - name: Generate Maven 3 publication tree
         id: maven_3_tree
-        if: steps.central_publication.outputs.already_published != 'true'
+        if: steps.central_publication.outputs.already_published != 'true' || steps.gitlab_publication.outputs.already_published != 'true'
         run: |
           set -euo pipefail
 
@@ -224,6 +277,52 @@ jobs:
           publication_tree="${RUNNER_TEMP}/jfoundry-maven3-publication-tree"
           bash "${generator}" "${publication_tree}" "${GITHUB_WORKSPACE}"
           echo "path=${publication_tree}" >> "${GITHUB_OUTPUT}"
+
+      - name: Publish GitLab Package Registry deployment
+        id: publish_gitlab
+        if: steps.gitlab_publication.outputs.already_published != 'true'
+        env:
+          GITLAB_DEPLOY_TOKEN: ${{ secrets.GITLAB_DEPLOY_TOKEN }}
+        run: |
+          set -euo pipefail
+          cd "${{ steps.maven_3_tree.outputs.path }}"
+          "${{ steps.maven_3.outputs.executable }}" -B -T 1 -DskipTests -Denforcer.skip=true deploy \
+            "-DaltDeploymentRepository=gitlab-maven::https://gitlab.com/api/v4/projects/90939860/packages/maven" \
+            -Daether.connector.basic.parallelPut=false \
+            -Daether.connector.basic.upstreamThreads=1 \
+            -Daether.transport.http.maxConnectionsPerRoute=1 \
+            2>&1 | tee "${GITHUB_WORKSPACE}/gitlab-deploy.log"
+          "${{ steps.maven_3.outputs.executable }}" -B -q clean
+
+      - name: Verify GitLab Package Registry publication
+        id: gitlab_publication_complete
+        env:
+          RELEASE_VERSION: ${{ steps.release_source.outputs.version }}
+        run: |
+          set -euo pipefail
+
+          gitlab_group_pom_url="https://gitlab.com/api/v4/groups/151749372/-/packages/maven/io/github/huahill/jfoundry-parent/${RELEASE_VERSION}/jfoundry-parent-${RELEASE_VERSION}.pom"
+          for attempt in $(seq 1 12); do
+            gitlab_status="$(
+              curl --silent --show-error --output /dev/null --write-out '%{http_code}' --head \
+                --connect-timeout 5 --max-time 5 "${gitlab_group_pom_url}"
+            )"
+            case "${gitlab_status}" in
+              200)
+                echo "published=true" >> "${GITHUB_OUTPUT}"
+                exit 0
+                ;;
+              404) ;;
+              *)
+                echo "GitLab group publication lookup returned unexpected HTTP status: ${gitlab_status}" >&2
+                exit 1
+                ;;
+            esac
+            sleep 5
+          done
+
+          echo "GitLab Package Registry did not expose io.github.huahill:jfoundry-parent:${RELEASE_VERSION} via group 151749372." >&2
+          exit 1
 
       - name: Publish Maven Central deployment
         id: publish_central

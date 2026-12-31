@@ -22,22 +22,59 @@ permissions:
 
 jobs:
   publish-snapshot:
-    name: Publish SNAPSHOT to Maven Central
+    name: Publish SNAPSHOT to GitLab Package Registry
     runs-on: ubuntu-latest
     environment: jfoundry
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
-      - name: Set up Java and Maven Central credentials
+      - name: Set up Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 25
           cache: maven
-          server-id: jfoundry
-          server-username: CENTRAL_USERNAME
-          server-password: CENTRAL_PASSWORD
+
+      - name: Configure GitLab Package Registry credentials
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          path = Path.home() / ".m2" / "settings.xml"
+          path.parent.mkdir(parents=True, exist_ok=True)
+          default_ns = "http://maven.apache.org/SETTINGS/1.0.0"
+          if path.is_file():
+              tree = ET.parse(path)
+              root = tree.getroot()
+          else:
+              root = ET.Element(f"{{{default_ns}}}settings")
+              tree = ET.ElementTree(root)
+
+          ns = root.tag[:root.tag.index("}") + 1] if root.tag.startswith("{") else ""
+          if ns:
+              ET.register_namespace("", ns[1:-1])
+
+          servers = root.find(f"{ns}servers")
+          if servers is None:
+              servers = ET.SubElement(root, f"{ns}servers")
+          for existing in list(servers.findall(f"{ns}server")):
+              server_id = existing.find(f"{ns}id")
+              if server_id is not None and server_id.text == "gitlab-maven":
+                  servers.remove(existing)
+
+          server = ET.SubElement(servers, f"{ns}server")
+          ET.SubElement(server, f"{ns}id").text = "gitlab-maven"
+          configuration = ET.SubElement(server, f"{ns}configuration")
+          headers = ET.SubElement(configuration, f"{ns}httpHeaders")
+          prop = ET.SubElement(headers, f"{ns}property")
+          ET.SubElement(prop, f"{ns}name").text = "Deploy-Token"
+          ET.SubElement(prop, f"{ns}value").text = "${env.GITLAB_DEPLOY_TOKEN}"
+
+          ET.indent(tree, space="  ")
+          tree.write(path, encoding="utf-8", xml_declaration=True)
+          PY
 
       - name: Resolve version
         id: version
@@ -58,11 +95,10 @@ jobs:
               ;;
           esac
 
-      - name: Publish SNAPSHOT
+      - name: Publish SNAPSHOT to GitLab Package Registry
         if: steps.version.outputs.is_snapshot == 'true'
         env:
-          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
-          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+          GITLAB_DEPLOY_TOKEN: ${{ secrets.GITLAB_DEPLOY_TOKEN }}
         run: |
           set -euo pipefail
 
@@ -86,7 +122,7 @@ jobs:
           deploy_chunk() {
             # Maven 4 otherwise expands selected aggregators to include their children.
             ./mvnw -B -T 1 -DskipTests -nsu -N deploy \
-              -DaltDeploymentRepository=jfoundry::https://central.sonatype.com/repository/maven-snapshots/ \
+              -DaltDeploymentRepository=gitlab-maven::https://gitlab.com/api/v4/projects/90939860/packages/maven \
               -Daether.connector.basic.parallelPut=false \
               -Daether.connector.basic.upstreamThreads=1 \
               -Daether.transport.http.maxConnectionsPerRoute=1 \
@@ -108,7 +144,7 @@ jobs:
               selector+=":${artifacts[cursor]}"
             done
 
-            echo "Publishing Central snapshot chunk $(( index / chunk_size + 1 )): ${selector}"
+            echo "Publishing GitLab snapshot chunk $(( index / chunk_size + 1 )): ${selector}"
             attempt=1
             while true; do
               set +e
@@ -124,14 +160,14 @@ jobs:
               if (( attempt >= max_attempts )); then
                 exit "${status}"
               fi
-              echo "Central Portal rate limited snapshot chunk $(( index / chunk_size + 1 )) (attempt ${attempt}/${max_attempts}). Waiting ${rate_limit_delay_seconds}s before retrying the same chunk."
+              echo "GitLab Package Registry rate limited snapshot chunk $(( index / chunk_size + 1 )) (attempt ${attempt}/${max_attempts}). Waiting ${rate_limit_delay_seconds}s before retrying the same chunk."
               sleep "${rate_limit_delay_seconds}"
               attempt=$(( attempt + 1 ))
             done
 
             index="${chunk_end}"
             if (( index < total )); then
-              echo "Waiting ${chunk_delay_seconds}s before the next Central snapshot deploy chunk."
+              echo "Waiting ${chunk_delay_seconds}s before the next GitLab snapshot deploy chunk."
               sleep "${chunk_delay_seconds}"
             fi
           done
