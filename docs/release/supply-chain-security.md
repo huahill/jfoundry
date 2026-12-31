@@ -99,9 +99,7 @@ Repository administrators must enable all of the following in GitHub repository 
 1. Dependency Graph, Dependabot alerts, and Dependabot security updates.
 2. Secret scanning and push protection.
 3. GitHub Actions full-length SHA pinning after verifying every workflow is pinned.
-4. The `jfoundry` deployment environment with Maven Central and GPG secrets, and a separate
-   `jfoundry-release-approval` environment restricted to `main` with required release reviewers
-   and administrator bypass disabled.
+4. The `jfoundry` deployment environment with Maven Central and GPG secrets.
 5. An active tag ruleset for `refs/tags/v*` that prohibits deletion and updates without bypass actors.
 6. The active main-branch ruleset that requires the `Merge gate` status check and allows only
    `Squash and merge`. `Merge gate` requires the CI-integrated Dependency Review job for every full-change

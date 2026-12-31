@@ -38,17 +38,9 @@ permissions:
   attestations: write
   id-token: write
 jobs:
-  approve:
-    name: Approve ${{ inputs.release_tag }}
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions: {}
-    environment: jfoundry-release-approval
-    steps:
-      - run: echo "Release approved."
-
   publish:
-    needs: approve
+    if: github.ref == 'refs/heads/main'
+    environment: jfoundry
     env:
       RELEASE_TAG: ${{ inputs.release_tag }}
     steps:
@@ -197,7 +189,7 @@ cat >> "${complete_workflow}" <<'YAML'
           gh release edit "${RELEASE_TAG}" --title "${RELEASE_TAG}" --draft=false --prerelease="${is_prerelease}"
 YAML
 assert_accepts "${complete_workflow}"
-for guard in 'needs: approve' 'environment: jfoundry-release-approval' 'python3 scripts/verify-release-sbom.py' 'cp target/bom.json'; do
+for guard in "if: github.ref == 'refs/heads/main'" 'environment: jfoundry' 'python3 scripts/verify-release-sbom.py' 'cp target/bom.json'; do
     grep -Fv "${guard}" "${complete_workflow}" > "${temp_dir}/missing-guard.yml"
     assert_rejects "${temp_dir}/missing-guard.yml"
 done

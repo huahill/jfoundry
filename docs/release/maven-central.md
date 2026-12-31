@@ -58,9 +58,7 @@ needs only the Central credentials; releases also need GPG.
 | `GPG_PASSPHRASE` (release only) | Passphrase for `GPG_PRIVATE_KEY` |
 
 GitHub path: repository `Settings` -> `Environments` -> `jfoundry` -> `Environment secrets`.
-Keep the credential-free `jfoundry-release-approval` environment separate. Restrict it to
-`main`, require a maintainer review, and disable administrator bypass. The `publish` job waits
-for the approval job before accessing `jfoundry`. Snapshot builds use only `jfoundry`.
+Both snapshot and release jobs use the `jfoundry` environment without a separate manual approval gate.
 
 ## Local Verification
 
@@ -200,12 +198,11 @@ credentials from the `huahill` GitLab group Maven endpoint:
    with no prerelease suffix. A prerelease tag keeps its Maven qualifier.
 3. Pushing the stable tag starts `Dispatch stable release`. That workflow has no Central or signing
    secrets. It verifies that the tag is annotated and reachable from `main`, then starts the trusted
-   `Release` workflow on `main` with `release_tag` set to the tag. Approve `jfoundry-release-approval`
-   after reviewing the tagged build and acceptance results. The publish job rejects a run whose workflow ref
+   `Release` workflow on `main` with `release_tag` set to the tag. The publish job rejects a run whose workflow ref
    is not `refs/heads/main`, so publication always uses the reviewed workflow definition and then
    checks out the immutable tag as its source. Prerelease tags do not start the dispatcher. For a
    prerelease, or to retry a publication, manually run `Release` from the Actions page on `main`
-   with the exact `release_tag` and approve the environment again.
+   with the exact `release_tag`.
 4. Wait for the workflow to publish Central, verify public availability, upload and attest release
    evidence, and create the GitHub Release. The Release display title matches the immutable tag exactly,
    including its leading `v`; rerunning the workflow also restores that title if it was edited manually.

@@ -53,8 +53,8 @@ revision, version and results. Repeat acceptance if the artifacts change.
 
 1. The annotated tag must point to the committed non-SNAPSHOT version. The complete CI matrix
    must pass for that exact commit.
-2. Review compatibility, demo results, BOM imports and dependency alerts before approving
-   publication. Open High or Critical Dependabot alerts block publication.
+2. Review compatibility, demo results, BOM imports and dependency alerts before tagging and
+   publishing. Open High or Critical Dependabot alerts block publication.
 3. The release profile must produce signed artifacts, source and Javadoc JARs and an aggregate
    CycloneDX SBOM. The workflow checks the consumer POMs and both SBOM formats before deployment.
 4. After Central publication, check public resolution, signatures, checksums and GitHub provenance.

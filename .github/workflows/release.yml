@@ -21,17 +21,8 @@ permissions:
   id-token: write
 
 jobs:
-  approve:
-    name: Approve ${{ inputs.release_tag }}
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions: {}
-    environment: jfoundry-release-approval
-    steps:
-      - run: echo "Release approved."
-
   publish:
-    needs: approve
+    if: github.ref == 'refs/heads/main'
     env:
       RELEASE_TAG: ${{ inputs.release_tag }}
     name: Verify and publish Maven Central release
