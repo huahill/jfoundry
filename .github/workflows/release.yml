@@ -204,18 +204,22 @@ jobs:
         run: |
           set -euo pipefail
 
-          gitlab_pom_url="https://gitlab.com/api/v4/projects/90939860/packages/maven/io/github/huahill/jfoundry-parent/${RELEASE_VERSION}/jfoundry-parent-${RELEASE_VERSION}.pom"
-          gitlab_status="$(
-            curl --silent --show-error --output /dev/null --write-out '%{http_code}' --head "${gitlab_pom_url}"
-          )"
-          case "${gitlab_status}" in
-            200) echo "already_published=true" >> "${GITHUB_OUTPUT}" ;;
-            404) echo "already_published=false" >> "${GITHUB_OUTPUT}" ;;
-            *)
-              echo "GitLab Package Registry lookup returned unexpected HTTP status: ${gitlab_status}" >&2
-              exit 1
-              ;;
-          esac
+          all_published=true
+          for artifact in jfoundry-parent jfoundry-lock-redisson-helidon; do
+            gitlab_pom_url="https://gitlab.com/api/v4/projects/90939860/packages/maven/io/github/huahill/${artifact}/${RELEASE_VERSION}/${artifact}-${RELEASE_VERSION}.pom"
+            gitlab_status="$(
+              curl --silent --show-error --output /dev/null --write-out '%{http_code}' --head "${gitlab_pom_url}"
+            )"
+            case "${gitlab_status}" in
+              200) ;;
+              404) all_published=false ;;
+              *)
+                echo "GitLab Package Registry lookup for ${artifact} returned unexpected HTTP status: ${gitlab_status}" >&2
+                exit 1
+                ;;
+            esac
+          done
+          echo "already_published=${all_published}" >> "${GITHUB_OUTPUT}"
 
       - name: Check Maven Central publication
         id: central_publication
@@ -274,15 +278,79 @@ jobs:
         if: steps.gitlab_publication.outputs.already_published != 'true'
         env:
           GITLAB_DEPLOY_TOKEN: ${{ secrets.GITLAB_DEPLOY_TOKEN }}
+          RELEASE_VERSION: ${{ steps.release_source.outputs.version }}
         run: |
           set -euo pipefail
           cd "${{ steps.maven_3_tree.outputs.path }}"
-          "${{ steps.maven_3.outputs.executable }}" -B -T 1 -DskipTests -Denforcer.skip=true deploy \
-            "-DaltDeploymentRepository=gitlab-maven::https://gitlab.com/api/v4/projects/90939860/packages/maven" \
-            -Daether.connector.basic.parallelPut=false \
-            -Daether.connector.basic.upstreamThreads=1 \
-            -Daether.transport.http.maxConnectionsPerRoute=1 \
-            2>&1 | tee "${GITHUB_WORKSPACE}/gitlab-deploy.log"
+
+          order_log="${RUNNER_TEMP}/gitlab-release-reactor-order.log"
+          module_log="${RUNNER_TEMP}/gitlab-module-deploy.log"
+          : > "${GITHUB_WORKSPACE}/gitlab-deploy.log"
+
+          "${{ steps.maven_3.outputs.executable }}" -B -T 1 -DskipTests -Denforcer.skip=true validate | tee "${order_log}"
+          mapfile -t artifacts < <(sed -nE 's/.*< [^:>]+:([^ >]+) >.*/\1/p' "${order_log}" | awk '!seen[$0]++')
+          if (( ${#artifacts[@]} == 0 )); then
+            echo "Could not read the Maven 3 reactor order for GitLab deployment." >&2
+            exit 1
+          fi
+
+          "${{ steps.maven_3.outputs.executable }}" -B -DskipTests -Denforcer.skip=true install
+
+          gitlab_base_url="https://gitlab.com/api/v4/projects/90939860/packages/maven"
+          retry_delays=(15 30 60)
+
+          for artifact in "${artifacts[@]}"; do
+            case "${artifact}" in
+              jfoundry-spring-integration-tests|jfoundry-quarkus-integration-tests|jfoundry-helidon-integration-tests)
+                continue
+                ;;
+            esac
+
+            pom_url="${gitlab_base_url}/io/github/huahill/${artifact}/${RELEASE_VERSION}/${artifact}-${RELEASE_VERSION}.pom"
+            metadata_url="${gitlab_base_url}/io/github/huahill/${artifact}/maven-metadata.xml"
+            pom_status="$(curl --silent --output /dev/null --write-out '%{http_code}' --head --connect-timeout 10 --max-time 20 "${pom_url}" || echo 000)"
+            if [[ "${pom_status}" == "200" ]]; then
+              metadata_body="$(curl --silent --connect-timeout 10 --max-time 20 "${metadata_url}" || true)"
+              if grep -Fq "<version>${RELEASE_VERSION}</version>" <<< "${metadata_body}"; then
+                echo "Skipping already-published GitLab module: ${artifact}" | tee -a "${GITHUB_WORKSPACE}/gitlab-deploy.log"
+                continue
+              fi
+            fi
+
+            attempt=1
+            max_attempts=$(( ${#retry_delays[@]} + 1 ))
+            while true; do
+              echo "Deploying ${artifact}:${RELEASE_VERSION} to GitLab Package Registry (attempt ${attempt}/${max_attempts})"
+              set +e
+              "${{ steps.maven_3.outputs.executable }}" -B -T 1 -DskipTests -Denforcer.skip=true -nsu \
+                -pl ":${artifact}" \
+                -DretryFailedDeploymentCount=5 \
+                -Daether.transport.http.retryHandler.count=5 \
+                -Daether.connector.basic.parallelPut=false \
+                -Daether.connector.basic.upstreamThreads=1 \
+                -Daether.transport.http.maxConnectionsPerRoute=1 \
+                "-DaltDeploymentRepository=gitlab-maven::${gitlab_base_url}" \
+                deploy 2>&1 | tee "${module_log}"
+              status="${PIPESTATUS[0]}"
+              set -e
+              cat "${module_log}" >> "${GITHUB_WORKSPACE}/gitlab-deploy.log"
+              if [[ "${status}" -eq 0 ]]; then
+                break
+              fi
+              if (( attempt >= max_attempts )); then
+                echo "Failed to deploy ${artifact} to GitLab after ${max_attempts} attempts." >&2
+                exit "${status}"
+              fi
+              if ! grep -Eiq 'status( code)?[=: ]+(429|500|502|503|504)([^0-9]|$)|Bad Gateway|Service Unavailable|Gateway Time-out|Connection reset|timed out' "${module_log}"; then
+                exit "${status}"
+              fi
+              delay="${retry_delays[attempt - 1]}"
+              echo "Transient GitLab error while deploying ${artifact} (attempt ${attempt}/${max_attempts}); retrying in ${delay}s."
+              sleep "${delay}"
+              attempt=$(( attempt + 1 ))
+            done
+          done
+
           "${{ steps.maven_3.outputs.executable }}" -B -q clean
 
       - name: Verify GitLab Package Registry publication
@@ -292,28 +360,33 @@ jobs:
         run: |
           set -euo pipefail
 
-          gitlab_group_pom_url="https://gitlab.com/api/v4/groups/151749372/-/packages/maven/io/github/huahill/jfoundry-parent/${RELEASE_VERSION}/jfoundry-parent-${RELEASE_VERSION}.pom"
-          for attempt in $(seq 1 12); do
-            gitlab_status="$(
-              curl --silent --show-error --output /dev/null --write-out '%{http_code}' --head \
-                --connect-timeout 5 --max-time 5 "${gitlab_group_pom_url}"
-            )"
-            case "${gitlab_status}" in
-              200)
-                echo "published=true" >> "${GITHUB_OUTPUT}"
-                exit 0
-                ;;
-              404) ;;
-              *)
-                echo "GitLab group publication lookup returned unexpected HTTP status: ${gitlab_status}" >&2
-                exit 1
-                ;;
-            esac
-            sleep 5
+          for artifact in jfoundry-parent jfoundry-lock-redisson-helidon; do
+            gitlab_group_pom_url="https://gitlab.com/api/v4/groups/151749372/-/packages/maven/io/github/huahill/${artifact}/${RELEASE_VERSION}/${artifact}-${RELEASE_VERSION}.pom"
+            published=false
+            for attempt in $(seq 1 12); do
+              gitlab_status="$(
+                curl --silent --show-error --output /dev/null --write-out '%{http_code}' --head \
+                  --connect-timeout 5 --max-time 5 "${gitlab_group_pom_url}"
+              )"
+              case "${gitlab_status}" in
+                200)
+                  published=true
+                  break
+                  ;;
+                404) ;;
+                *)
+                  echo "GitLab group publication lookup for ${artifact} returned unexpected HTTP status: ${gitlab_status}" >&2
+                  exit 1
+                  ;;
+              esac
+              sleep 5
+            done
+            if [[ "${published}" != "true" ]]; then
+              echo "GitLab Package Registry did not expose io.github.huahill:${artifact}:${RELEASE_VERSION} via group 151749372." >&2
+              exit 1
+            fi
           done
-
-          echo "GitLab Package Registry did not expose io.github.huahill:jfoundry-parent:${RELEASE_VERSION} via group 151749372." >&2
-          exit 1
+          echo "published=true" >> "${GITHUB_OUTPUT}"
 
       - name: Publish Maven Central deployment
         id: publish_central
