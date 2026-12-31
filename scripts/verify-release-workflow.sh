@@ -68,8 +68,8 @@ forbid_text() {
 
 require_text "workflow_dispatch:"
 require_text "release_tag:"
-require_text "environment: jfoundry-release-approval"
-require_text "needs: approve"
+require_text "if: github.ref == 'refs/heads/main'"
+require_text "environment: jfoundry"
 require_text 'RELEASE_TAG: ${{ inputs.release_tag }}'
 require_text 'python3 scripts/verify-release-sbom.py target "${version}"'
 require_text 'cp target/bom.json target/bom.xml release-evidence/sboms/'
