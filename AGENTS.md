@@ -77,7 +77,7 @@ on users, mark incompatible entries with **Breaking:** and link substantial
 migration steps. Omit internal work and routine dependency updates unless users
 need to act. Run `python3 scripts/changelog.py check` before submitting.
 
-Prepare Release archives the entries. Keep detailed migration steps in the upgrade guide.
+Run `python3 scripts/changelog.py prepare X.Y.Z` when preparing a stable release to archive the entries. Keep detailed migration steps in the upgrade guide.
 
 ## Documentation Sync
 
