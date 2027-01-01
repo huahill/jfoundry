@@ -7,6 +7,11 @@ on:
         description: Annotated release tag to publish, for example v1.0.0-RC1.
         required: true
         type: string
+      publish_central:
+        description: Also publish to Maven Central (GitLab Package Registry is always published).
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: release-${{ inputs.release_tag }}
@@ -223,6 +228,7 @@ jobs:
 
       - name: Check Maven Central publication
         id: central_publication
+        if: inputs.publish_central == true
         env:
           RELEASE_VERSION: ${{ steps.release_source.outputs.version }}
         run: |
@@ -243,7 +249,7 @@ jobs:
 
       - name: Install Apache Maven 3 for Central publication
         id: maven_3
-        if: steps.central_publication.outputs.already_published != 'true' || steps.gitlab_publication.outputs.already_published != 'true'
+        if: steps.gitlab_publication.outputs.already_published != 'true' || (inputs.publish_central == true && steps.central_publication.outputs.already_published != 'true')
         env:
           MAVEN_3_VERSION: 3.9.16
           MAVEN_3_SHA512: 831a8591fe20c8243b1dbe7d71e3244f31d1665b0804b2e825e38cbbe5ce0cafb8338851f90780735568773e0a6cd07bbec107cda0b896b008b861075358b6f6
@@ -262,7 +268,7 @@ jobs:
 
       - name: Generate Maven 3 publication tree
         id: maven_3_tree
-        if: steps.central_publication.outputs.already_published != 'true' || steps.gitlab_publication.outputs.already_published != 'true'
+        if: steps.gitlab_publication.outputs.already_published != 'true' || (inputs.publish_central == true && steps.central_publication.outputs.already_published != 'true')
         run: |
           set -euo pipefail
 
@@ -390,7 +396,7 @@ jobs:
 
       - name: Publish Maven Central deployment
         id: publish_central
-        if: steps.central_publication.outputs.already_published != 'true'
+        if: inputs.publish_central == true && steps.central_publication.outputs.already_published != 'true'
         env:
           CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
           CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
@@ -410,7 +416,7 @@ jobs:
 
       - name: Record existing Maven Central publication
         id: record_existing_publication
-        if: steps.central_publication.outputs.already_published == 'true'
+        if: inputs.publish_central == true && steps.central_publication.outputs.already_published == 'true'
         env:
           RELEASE_VERSION: ${{ steps.release_source.outputs.version }}
         run: |
@@ -420,6 +426,7 @@ jobs:
 
       - name: Verify Maven Central publication
         id: central_publication_complete
+        if: inputs.publish_central == true
         env:
           RELEASE_VERSION: ${{ steps.release_source.outputs.version }}
         run: |
@@ -479,6 +486,8 @@ jobs:
           if-no-files-found: error
 
       - name: Assemble release evidence
+        env:
+          PUBLISH_CENTRAL: ${{ inputs.publish_central }}
         run: |
           set -euo pipefail
 
@@ -508,7 +517,15 @@ jobs:
             exit 1
           fi
           cp target/bom.json target/bom.xml release-evidence/sboms/
-          cp central-deploy.log release-evidence/central-deploy.log
+          if [[ -f central-deploy.log ]]; then
+            cp central-deploy.log release-evidence/central-deploy.log
+          else
+            printf 'Maven Central publication was skipped (publish_central=%s). Release was published to GitLab Package Registry (https://gitlab.com/api/v4/groups/151749372/-/packages/maven).\n' \
+              "${PUBLISH_CENTRAL}" > release-evidence/central-deploy.log
+          fi
+          if [[ -f gitlab-deploy.log ]]; then
+            cp gitlab-deploy.log release-evidence/gitlab-deploy.log
+          fi
           {
             echo "release_tag=${RELEASE_TAG}"
             echo "source_commit=$(git rev-parse HEAD)"
