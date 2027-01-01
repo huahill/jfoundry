@@ -8,11 +8,18 @@ Choose Hexagonal, Onion Simple, Onion Classical, or no full style according to t
 
 For AI-assisted development, the optional [`domain-architecture-skills`](https://github.com/huahill/domain-architecture-skills) workflow can make the same decision from requirements and project evidence.
 
-## 2. Add the core BOM
+## 2. Add the repository and core BOM
 
-Every application uses `jfoundry-dependencies` for DDD, architecture styles, application contracts, and framework-neutral adapters. The Spring Boot parent includes it through the Boot consumer BOM; other applications import it explicitly with their runtime BOM.
+JFoundry releases (`2.1.0` and newer) and snapshots are hosted on the public `huahill` GitLab Package Registry (anonymous access, no credentials required). Every application imports `jfoundry-dependencies` for DDD, architecture styles, application contracts, and framework-neutral adapters. The Spring Boot parent includes it through the Boot consumer BOM; other applications import it explicitly with their runtime BOM.
 
 ```xml
+<repositories>
+    <repository>
+        <id>huahill-gitlab</id>
+        <url>https://gitlab.com/api/v4/groups/151749372/-/packages/maven</url>
+    </repository>
+</repositories>
+
 <dependencyManagement>
     <dependencies>
         <dependency>

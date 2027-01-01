@@ -143,12 +143,15 @@ Maven versions with a prerelease qualifier produce a GitHub prerelease and
 are explicitly excluded from GitHub's Latest release selection. A release without such a qualifier
 is published as the normal stable GitHub Release.
 
-## Publish SNAPSHOTs
+## Publish SNAPSHOTs and Releases (GitLab Primary, Optional Maven Central)
 
-JFoundry publishes `*-SNAPSHOT` versions to the public GitLab Package Registry (`huahill/jfoundry`,
-project `90939860`), while stable releases publish to both the GitLab Package Registry and Maven
-Central. This avoids Central Portal rate limits and monthly quotas during development while keeping
-stable releases available from both repositories.
+JFoundry publishes `*-SNAPSHOT` versions and stable releases to the public GitLab Package Registry
+(`huahill/jfoundry`, project `90939860`) as its primary distribution channel. Because a full JFoundry
+release spans 155 publishable modules (~2,200+ files even with required MD5/SHA1 checksums), it
+exceeds Maven Central's free 1,000-files/month organization limit. The `Release` workflow therefore
+publishes and verifies every release on GitLab Package Registry by default (`publish_central: false`)
+and keeps Maven Central publication behind an opt-in `publish_central` workflow input in case a
+higher Central quota or exemption becomes available later.
 
 Publish the current development version locally with a `gitlab-maven` server entry configured in
 `~/.m2/settings.xml` using a `Deploy-Token` HTTP header:

@@ -109,9 +109,16 @@ JFoundry 的能力可以独立选择。一个典型应用通常只选择适合�
 
 ## 最小接入
 
-所有应用都引入运行时无关 BOM，再只添加应用需要的启动器与能力实现。Spring Boot、Quarkus 与 Helidon 应用还要额外引入各自的运行时 BOM；运行时 BOM 只管理平台生态版本，不能替代 JFoundry BOM。
+JFoundry 正式版本（`2.1.0` 及以上）与快照均发布到公开的 `huahill` GitLab 软件包库（支持免登录匿名拉取，无需配置凭据；若本机 `~/.m2/settings.xml` 配置了 `<mirrorOf>*</mirrorOf>`，请将其调整为 `<mirrorOf>*,!huahill-gitlab</mirrorOf>`）。先添加仓库地址，再引入运行时无关 BOM 和应用需要的启动器与能力实现。Spring Boot、Quarkus 与 Helidon 应用还要额外引入各自的运行时 BOM；运行时 BOM 只管理平台生态版本，不能替代 JFoundry BOM。
 
 ```xml
+<repositories>
+    <repository>
+        <id>huahill-gitlab</id>
+        <url>https://gitlab.com/api/v4/groups/151749372/-/packages/maven</url>
+    </repository>
+</repositories>
+
 <dependencyManagement>
     <dependencies>
         <dependency>
