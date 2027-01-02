@@ -54,7 +54,7 @@ class SchemaStartupTest {
                 .withPropertyValues(
                         "spring.datasource.url=jdbc:h2:mem:" + dbName + ";MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
                         "spring.sql.init.mode=always",
-                        "spring.sql.init.schema-locations=classpath:jfoundry/sql/outbox/postgresql/create_outbox_event.sql",
+                        "spring.sql.init.schema-locations=classpath:jfoundry/sql/outbox/postgresql/create_outbox_message.sql",
                         "jfoundry.outbox.dispatcher.enabled=true",
                         "jfoundry.schema.validation.fail-on-recommended=true"
                 )

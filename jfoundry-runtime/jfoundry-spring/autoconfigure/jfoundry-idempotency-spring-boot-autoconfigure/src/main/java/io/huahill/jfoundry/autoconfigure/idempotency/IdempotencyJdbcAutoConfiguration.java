@@ -3,6 +3,7 @@ package io.huahill.jfoundry.autoconfigure.idempotency;
 import io.huahill.jfoundry.application.idempotency.IdempotencyStore;
 import io.huahill.jfoundry.autoconfigure.jdbc.JpaConnectionAutoConfiguration;
 import io.huahill.jfoundry.autoconfigure.jdbc.MybatisPlusConnectionAutoConfiguration;
+import io.huahill.jfoundry.autoconfigure.schema.SchemaProperties;
 import io.huahill.jfoundry.infrastructure.idempotency.jdbc.JdbcIdempotencyStore;
 import io.huahill.jfoundry.infrastructure.jdbc.JdbcConnectionAccess;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -16,12 +17,12 @@ import org.springframework.context.annotation.Bean;
 @AutoConfiguration(after = {MybatisPlusConnectionAutoConfiguration.class, JpaConnectionAutoConfiguration.class})
 @ConditionalOnClass(JdbcIdempotencyStore.class)
 @ConditionalOnBean(JdbcConnectionAccess.class)
-@EnableConfigurationProperties(IdempotencyProperties.class)
+@EnableConfigurationProperties({IdempotencyProperties.class, SchemaProperties.class})
 public class IdempotencyJdbcAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(IdempotencyStore.class)
-    public JdbcIdempotencyStore idempotencyStore(JdbcConnectionAccess access, IdempotencyProperties properties) {
-        return new JdbcIdempotencyStore(access, properties.getTablePrefix());
+    public JdbcIdempotencyStore idempotencyStore(JdbcConnectionAccess access, SchemaProperties schemaProperties) {
+        return new JdbcIdempotencyStore(access, schemaProperties.getTablePrefix());
     }
 }

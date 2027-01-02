@@ -37,13 +37,15 @@ class HelidonJpaInboxProducerTest {
         assertThat(defaultStore.tableName()).isEqualTo("jfoundry_inbox_message");
 
         var customStore = (JdbcInboxMessageStore) producer.inboxMessageStore(
-                unusedEntityManager, mapConfig(Map.of("jfoundry.inbox.table-prefix", "ci_")));
+                unusedEntityManager, mapConfig(Map.of("jfoundry.schema.table-prefix", "ci_")));
         assertThat(customStore.tableName()).isEqualTo("ci_inbox_message");
 
         assertThatIllegalArgumentException().isThrownBy(() -> producer.inboxMessageStore(
                 unusedEntityManager, mapConfig(Map.of("jfoundry.inbox.table-name", "legacy_inbox"))));
         assertThatIllegalArgumentException().isThrownBy(() -> producer.inboxMessageStore(
-                unusedEntityManager, mapConfig(Map.of("jfoundry.inbox.table-prefix", "bad-prefix"))));
+                unusedEntityManager, mapConfig(Map.of("jfoundry.inbox.table-prefix", "ci_"))));
+        assertThatIllegalArgumentException().isThrownBy(() -> producer.inboxMessageStore(
+                unusedEntityManager, mapConfig(Map.of("jfoundry.schema.table-prefix", "bad-prefix"))));
     }
 
     private static Config mapConfig(Map<String, String> values) {

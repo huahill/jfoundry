@@ -24,7 +24,7 @@
       "name": "jfoundry.schema.table-prefix",
       "type": "java.lang.String",
       "defaultValue": "jfoundry_",
-      "description": "Default SQL table prefix for framework tables when a capability does not specify its own prefix."
+      "description": "Unified SQL table prefix for all JFoundry framework tables (<prefix>workflow*, <prefix>outbox_message, <prefix>inbox_message, <prefix>idempotency_record, and <prefix>schema_history). Must be empty or match [A-Za-z_][A-Za-z_0-9]{0,29}."
     },
     {
       "name": "jfoundry.schema.lock-timeout",

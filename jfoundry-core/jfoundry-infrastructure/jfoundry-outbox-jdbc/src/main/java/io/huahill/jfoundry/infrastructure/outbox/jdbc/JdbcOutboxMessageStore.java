@@ -27,7 +27,7 @@ import java.util.UUID;
 import static io.huahill.jfoundry.infrastructure.jdbc.JdbcStatements.timestamp;
 
 public final class JdbcOutboxMessageStore implements OutboxMessageStore, SchemaContractProvider {
-    public static final String LOGICAL_TABLE = "outbox_event";
+    public static final String LOGICAL_TABLE = "outbox_message";
     private static final String DUE = " AND (next_retry_at IS NULL OR next_retry_at <= ?)";
     private final JdbcConnectionAccess access;
     private final String tablePrefix;

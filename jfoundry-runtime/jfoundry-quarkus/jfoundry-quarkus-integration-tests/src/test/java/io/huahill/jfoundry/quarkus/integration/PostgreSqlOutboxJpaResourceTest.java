@@ -43,7 +43,7 @@ class PostgreSqlOutboxJpaResourceTest {
     private int outboxMessageCount() throws Exception {
         try (Connection connection = dataSource.getConnection();
                 var statement = connection.createStatement();
-                var resultSet = statement.executeQuery("select count(*) from jfoundry_outbox_event")) {
+                var resultSet = statement.executeQuery("select count(*) from jfoundry_outbox_message")) {
             resultSet.next();
             return resultSet.getInt(1);
         }

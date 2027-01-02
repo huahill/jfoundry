@@ -8,6 +8,32 @@ For older versions, see [GitHub Releases](https://github.com/huahill/jfoundry/re
 
 ## [Unreleased]
 
+### Removed
+
+- **Breaking:** Remove per-capability `table-prefix` properties
+  (`jfoundry.workflow.table-prefix`, `jfoundry.outbox.table-prefix`,
+  `jfoundry.inbox.table-prefix`, `jfoundry.idempotency.table-prefix`) and the
+  single-property Spring Boot classes `JfoundryOutboxProperties` and
+  `InboxProperties`. Configure the single unified `jfoundry.schema.table-prefix`
+  property (default `jfoundry_`) across Spring Boot, Quarkus, and Helidon MP so
+  all framework tables share one prefix. See the
+  [upgrade guide](docs/i18n/en/integration/upgrade.md).
+
+### Changed
+
+- **Breaking:** Rename the JDBC Outbox logical table from `outbox_event` to `outbox_message`
+  (default physical table `jfoundry_outbox_message`, schema requirement `outbox.table.outbox_message`,
+  and SQL templates `jfoundry/sql/outbox/{mysql,postgresql}/create_outbox_message.sql`) to match
+  `OutboxMessage` and `jfoundry_inbox_message`. See the
+  [upgrade guide](docs/i18n/en/integration/upgrade.md).
+- Wire `jfoundry.schema.table-prefix` into all four framework JDBC stores
+  (`Workflow`, `Outbox`, `Inbox`, and `Idempotency`) across Spring Boot, Quarkus,
+  and Helidon MP so configuring the unified prefix takes effect consistently.
+- Package all framework SQL templates uniformly in the JDBC infrastructure
+  modules (`jfoundry-outbox-jdbc`, `jfoundry-inbox-jdbc`,
+  `jfoundry-idempotency-jdbc`, and `jfoundry-workflow-jdbc`) instead of
+  splitting them between `jfoundry-application` and `jfoundry-infrastructure`.
+
 ## [2.1.0] - 2026-12-30
 
 ### Removed

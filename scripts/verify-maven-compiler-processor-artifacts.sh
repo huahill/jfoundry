@@ -65,11 +65,7 @@ verify_quarkus_build_steps() {
 verify_spring_metadata \
     'jfoundry-runtime/jfoundry-spring/autoconfigure/jfoundry-outbox-spring-boot-autoconfigure' \
     'jfoundry-outbox-spring-boot-autoconfigure' \
-    'jfoundry.outbox.table-prefix'
-verify_spring_metadata \
-    'jfoundry-runtime/jfoundry-spring/autoconfigure/jfoundry-inbox-spring-boot-autoconfigure' \
-    'jfoundry-inbox-spring-boot-autoconfigure' \
-    'jfoundry.inbox.table-prefix'
+    'jfoundry.outbox.dispatcher.enabled'
 verify_spring_metadata \
     'jfoundry-runtime/jfoundry-spring/autoconfigure/jfoundry-restclient-spring-boot-autoconfigure' \
     'jfoundry-restclient-spring-boot-autoconfigure' \
@@ -85,11 +81,15 @@ verify_spring_metadata \
 verify_spring_metadata \
     'jfoundry-runtime/jfoundry-spring/autoconfigure/jfoundry-idempotency-spring-boot-autoconfigure' \
     'jfoundry-idempotency-spring-boot-autoconfigure' \
-    'jfoundry.idempotency.table-prefix'
+    'jfoundry.idempotency.default-lease'
 verify_spring_metadata \
     'jfoundry-runtime/jfoundry-spring/autoconfigure/jfoundry-schema-spring-boot-autoconfigure' \
     'jfoundry-schema-spring-boot-autoconfigure' \
     'jfoundry.schema.migration.mode'
+verify_spring_metadata \
+    'jfoundry-runtime/jfoundry-spring/autoconfigure/jfoundry-schema-spring-boot-autoconfigure' \
+    'jfoundry-schema-spring-boot-autoconfigure' \
+    'jfoundry.schema.table-prefix'
 
 verify_quarkus_build_steps \
     'jfoundry-runtime/jfoundry-quarkus/deployment/jfoundry-transaction-quarkus-deployment' \

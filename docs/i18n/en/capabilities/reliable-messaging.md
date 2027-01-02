@@ -138,17 +138,17 @@ the `(status, claimed_at)` lookup index.
 
 ## SQL Templates And Schema Verification
 
-Full creation templates are packaged under `jfoundry/sql/` (`jfoundry-outbox-core` owns Outbox paths
-and `jfoundry-inbox-core` owns the common Inbox path). In the default `MANUAL` mode, JFoundry runs
+Full creation templates are packaged under `jfoundry/sql/` (`jfoundry-outbox-jdbc` owns Outbox paths
+and `jfoundry-inbox-jdbc` owns the common Inbox path). In the default `MANUAL` mode, JFoundry runs
 read-only startup schema verification without DDL privileges and never auto-creates tables. Copy the
 needed template into the application's migration process, or opt into `jfoundry-schema-migrator-jdbc`
 as described in [Framework Schema Management](../persistence/schema-management.md). Both stores derive
-their physical table names from `jfoundry.outbox.table-prefix` and `jfoundry.inbox.table-prefix`
+their physical table names from the unified `jfoundry.schema.table-prefix` property
 (default `jfoundry_`):
 
 ```text
-jfoundry/sql/outbox/mysql/create_outbox_event.sql
-jfoundry/sql/outbox/postgresql/create_outbox_event.sql
+jfoundry/sql/outbox/mysql/create_outbox_message.sql
+jfoundry/sql/outbox/postgresql/create_outbox_message.sql
 jfoundry/sql/inbox/common/create_inbox_message.sql
 ```
 

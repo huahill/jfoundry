@@ -77,17 +77,39 @@ A repository built with the `EntityManager`-only constructor still runs on the J
 analysis cannot resolve those calls and the native build fails. Spring Boot and Helidon repository
 assembly is unchanged.
 
+## Outbox Table Rename And Unified Framework Table Prefix
+
+1. **Rename the Outbox table**: the JDBC Outbox logical table is renamed from `outbox_event` to
+   `outbox_message` (default physical table `jfoundry_outbox_message`), matching `OutboxMessage`
+   and `jfoundry_inbox_message`.
+   - Rename existing Outbox tables from `<prefix>outbox_event` to `<prefix>outbox_message` in your
+     application migration before starting the upgraded application.
+   - Update SQL template references from
+     `jfoundry/sql/outbox/{mysql,postgresql}/create_outbox_event.sql` to
+     `jfoundry/sql/outbox/{mysql,postgresql}/create_outbox_message.sql`.
+   - Update custom queries or tests referencing `jfoundry_outbox_event` or schema requirement
+     `outbox.table.outbox_event` (`outbox.table.outbox_message`).
+2. **Consolidate table-prefix configuration to `jfoundry.schema.table-prefix`**: per-capability
+   prefix properties (`jfoundry.workflow.table-prefix`, `jfoundry.outbox.table-prefix`,
+   `jfoundry.inbox.table-prefix`, `jfoundry.idempotency.table-prefix`) have been removed across
+   Spring Boot, Quarkus, and Helidon MP so all framework tables share one prefix.
+   - Replace any per-capability `table-prefix` settings with a single
+     `jfoundry.schema.table-prefix` property (default `jfoundry_`).
+   - If different capabilities previously used different prefixes in the same database, align all
+     framework tables to the single shared prefix before upgrading.
+
 ## Unified Table Prefix And Startup Schema Verification
 
-All four JDBC storage capabilities (`workflow`, `outbox`, `inbox`, and `idempotency`) now derive
-their physical table names from a unified `table-prefix` property (default `jfoundry_`) and run
-read-only startup schema verification by default:
+All four JDBC storage capabilities (`workflow`, `outbox`, `inbox`, and `idempotency`) derive
+their physical table names from the unified `jfoundry.schema.table-prefix` property (default
+`jfoundry_`) and run read-only startup schema verification by default:
 
-1. **Replace removed `table-name` configuration**:
-   - Replace `jfoundry.outbox.table-name` with `jfoundry.outbox.table-prefix` (physical table
-     `<prefix>outbox_event`).
-   - Replace `jfoundry.idempotency.table-name` with `jfoundry.idempotency.table-prefix` (physical
-     table `<prefix>idempotency_record`).
+1. **Replace removed `table-name` / per-capability `table-prefix` configuration**:
+   - Replace `jfoundry.outbox.table-name`, `jfoundry.idempotency.table-name`, and any per-capability
+     `jfoundry.{workflow,outbox,inbox,idempotency}.table-prefix` keys with
+     `jfoundry.schema.table-prefix` (physical tables `<prefix>workflow*`,
+     `<prefix>outbox_message`, `<prefix>inbox_message`, `<prefix>idempotency_record`, and
+     `<prefix>schema_history`).
    - If you previously used an arbitrary table name that does not follow `<prefix><suffix>`, rename
      the table in your migration or align the prefix before upgrading.
 2. **Update direct JDBC store constructors**:

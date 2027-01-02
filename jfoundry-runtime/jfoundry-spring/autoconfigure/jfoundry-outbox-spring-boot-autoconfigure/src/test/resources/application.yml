@@ -14,4 +14,4 @@ spring:
   sql:
     init:
       mode: always
-      schema-locations: classpath:outbox_event.sql
+      schema-locations: classpath:outbox_message.sql

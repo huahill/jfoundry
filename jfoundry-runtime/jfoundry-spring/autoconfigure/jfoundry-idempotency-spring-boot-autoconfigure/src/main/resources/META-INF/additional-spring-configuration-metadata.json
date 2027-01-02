@@ -9,12 +9,6 @@
   ],
   "properties": [
     {
-      "name": "jfoundry.idempotency.table-prefix",
-      "type": "java.lang.String",
-      "defaultValue": "jfoundry_",
-      "description": "SQL table prefix for the idempotency table (<prefix>idempotency_record). Must be empty or match [A-Za-z_][A-Za-z_0-9]{0,29}."
-    },
-    {
       "name": "jfoundry.idempotency.default-lease",
       "type": "java.time.Duration",
       "defaultValue": "60s",

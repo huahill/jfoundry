@@ -1,4 +1,4 @@
-package io.huahill.jfoundry.application.inbox;
+package io.huahill.jfoundry.infrastructure.inbox.jdbc;
 
 import org.junit.jupiter.api.Test;
 

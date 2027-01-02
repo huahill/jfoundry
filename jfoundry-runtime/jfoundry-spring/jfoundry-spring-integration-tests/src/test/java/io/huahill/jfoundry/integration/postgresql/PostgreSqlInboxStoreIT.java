@@ -47,7 +47,7 @@ class PostgreSqlInboxStoreIT {
         registry.add("spring.datasource.driver-class-name", postgres::getDriverClassName);
         registry.add("spring.sql.init.mode", () -> "always");
         registry.add("spring.sql.init.schema-locations", () ->
-                "classpath:jfoundry/sql/outbox/postgresql/create_outbox_event.sql,"
+                "classpath:jfoundry/sql/outbox/postgresql/create_outbox_message.sql,"
                         + "classpath:jfoundry/sql/inbox/common/create_inbox_message.sql,"
                         + "classpath:jfoundry/sql/idempotency/postgresql/create_idempotency_record.sql");
     }

@@ -60,14 +60,14 @@ class RabbitOutboxDispatchIT {
         registry.add("spring.datasource.driver-class-name", mysql::getDriverClassName);
         registry.add("spring.sql.init.mode", () -> "always");
         registry.add("spring.sql.init.schema-locations", () ->
-                "classpath:jfoundry/sql/outbox/mysql/create_outbox_event.sql,"
+                "classpath:jfoundry/sql/outbox/mysql/create_outbox_message.sql,"
                         + "classpath:jfoundry/sql/inbox/common/create_inbox_message.sql,"
                         + "classpath:jfoundry/sql/idempotency/mysql/create_idempotency_record.sql");
     }
 
     @BeforeEach
     void cleanDb() throws Exception {
-        jdbc.update("DELETE FROM jfoundry_outbox_event");
+        jdbc.update("DELETE FROM jfoundry_outbox_message");
         try (Connection connection = connectionFactory().newConnection();
              Channel channel = connection.createChannel()) {
             channel.exchangeDeclare(EXCHANGE, "direct", true, false, null);
@@ -98,7 +98,7 @@ class RabbitOutboxDispatchIT {
         String payload = singleMessage();
 
         assertThat(payload).isEqualTo("{\"event\":\"created\"}");
-        var data = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_event WHERE event_id = ?", "evt-rabbit-1");
+        var data = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_message WHERE event_id = ?", "evt-rabbit-1");
         assertThat(data.get("status")).isEqualTo("PUBLISHED");
         assertThat(data.get("claim_token")).isNull();
         assertThat(data.get("claimed_at")).isNull();
@@ -120,7 +120,7 @@ class RabbitOutboxDispatchIT {
                 retry -> Duration.ofMillis(10),
                 "it-pod").dispatch(10);
 
-        var data = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_event WHERE event_id = ?", "evt-rabbit-fail");
+        var data = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_message WHERE event_id = ?", "evt-rabbit-fail");
         assertThat(data.get("status")).isEqualTo("FAILED");
         assertThat(data.get("retry_count")).isEqualTo(1);
         assertThat(((String) data.get("error_message"))).contains("broker down");

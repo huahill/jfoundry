@@ -80,7 +80,7 @@ invalid values and unknown or flattened keys under `jfoundry.idempotency.*` fail
 
 | Property | Default | Constraint |
 |---|---|---|
-| `jfoundry.idempotency.table-prefix` | `jfoundry_` | Matches `(?:[A-Za-z_][A-Za-z_0-9]{0,29})?` (derives `<prefix>idempotency_record`) |
+| `jfoundry.schema.table-prefix` | `jfoundry_` | Unified framework table prefix matching `(?:[A-Za-z_][A-Za-z_0-9]{0,29})?` (derives `<prefix>idempotency_record`) |
 | `jfoundry.idempotency.default-lease` | `60s` | Positive duration |
 | `jfoundry.idempotency.default-retention` | `7d` | Positive duration |
 

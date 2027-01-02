@@ -28,7 +28,7 @@ class MybatisPlusOutboxMessageStoreTest {
 
     @BeforeEach
     void cleanDb(@Autowired org.springframework.jdbc.core.JdbcTemplate jdbc) {
-        jdbc.update("DELETE FROM jfoundry_outbox_event");
+        jdbc.update("DELETE FROM jfoundry_outbox_message");
     }
 
     @Test
@@ -112,8 +112,8 @@ class MybatisPlusOutboxMessageStoreTest {
         var claim = repository.claimDispatchable(1, "pod-a").getFirst();
         repository.markAsPublished("evt-1", null);
         repository.markAsFailed("evt-1", null, "failure", 1, fixedBackoff);
-        assertThat(jdbc.queryForObject("SELECT status FROM jfoundry_outbox_event WHERE event_id = ?", String.class, "evt-1")).isEqualTo("DISPATCHING");
-        assertThat(jdbc.queryForObject("SELECT claim_token FROM jfoundry_outbox_event WHERE event_id = ?", String.class, "evt-1")).isEqualTo(claim.getClaimToken());
+        assertThat(jdbc.queryForObject("SELECT status FROM jfoundry_outbox_message WHERE event_id = ?", String.class, "evt-1")).isEqualTo("DISPATCHING");
+        assertThat(jdbc.queryForObject("SELECT claim_token FROM jfoundry_outbox_message WHERE event_id = ?", String.class, "evt-1")).isEqualTo(claim.getClaimToken());
     }
 
 
@@ -146,7 +146,7 @@ class MybatisPlusOutboxMessageStoreTest {
 
         repository.markAsPublished("evt-1", firstClaim.getClaimToken());
 
-        var data = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_event WHERE event_id = ?", "evt-1");
+        var data = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_message WHERE event_id = ?", "evt-1");
         assertThat(data.get("status")).isEqualTo("DISPATCHING");
         assertThat(data.get("claim_token")).isEqualTo(secondClaim.getClaimToken());
     }
@@ -182,7 +182,7 @@ class MybatisPlusOutboxMessageStoreTest {
 
         repository.markAsFailed("evt-1", firstClaim.getClaimToken(), "boom", 5, fixedBackoff);
 
-        var data = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_event WHERE event_id = ?", "evt-1");
+        var data = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_message WHERE event_id = ?", "evt-1");
         assertThat(data.get("status")).isEqualTo("DISPATCHING");
         assertThat(data.get("claim_token")).isEqualTo(secondClaim.getClaimToken());
         assertThat(((String) data.get("error_message"))).isNull();

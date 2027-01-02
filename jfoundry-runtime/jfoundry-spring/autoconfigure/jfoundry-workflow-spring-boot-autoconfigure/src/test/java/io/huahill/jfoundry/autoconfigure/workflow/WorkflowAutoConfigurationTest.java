@@ -41,7 +41,6 @@ class WorkflowAutoConfigurationTest {
                     assertThat(context).doesNotHaveBean(WorkflowRuntime.class);
 
                     var properties = context.getBean(WorkflowProperties.class);
-                    assertThat(properties.getTablePrefix()).isEqualTo("jfoundry_");
                     assertThat(properties.getLease()).isEqualTo(Duration.ofSeconds(60));
                     assertThat(properties.getWorker().isEnabled()).isFalse();
                     assertThat(properties.getWorker().getCapacity()).isEqualTo(4);
@@ -58,7 +57,7 @@ class WorkflowAutoConfigurationTest {
                 .withBean(JdbcConnectionAccess.class, () -> mock(JdbcConnectionAccess.class))
                 .withBean(TransactionRunner.class, () -> mock(TransactionRunner.class))
                 .withPropertyValues(
-                        "jfoundry.workflow.table-prefix=ci_",
+                        "jfoundry.schema.table-prefix=ci_",
                         "jfoundry.workflow.lease=2m",
                         "jfoundry.workflow.worker.enabled=true",
                         "jfoundry.workflow.worker.capacity=8",
@@ -71,7 +70,6 @@ class WorkflowAutoConfigurationTest {
                             .hasSingleBean(WorkflowRuntime.class);
 
                     var properties = context.getBean(WorkflowProperties.class);
-                    assertThat(properties.getTablePrefix()).isEqualTo("ci_");
                     assertThat(properties.getLease()).isEqualTo(Duration.ofMinutes(2));
                     assertThat(properties.getWorker().isEnabled()).isTrue();
                     assertThat(properties.getWorker().getCapacity()).isEqualTo(8);
@@ -88,9 +86,6 @@ class WorkflowAutoConfigurationTest {
     @Test
     void failsFastOnInvalidPropertyValues() {
         String[][] invalidCases = {
-                {"jfoundry.workflow.table-prefix=123_bad"},
-                {"jfoundry.workflow.table-prefix=bad-prefix"},
-                {"jfoundry.workflow.table-prefix=" + "a".repeat(31)},
                 {"jfoundry.workflow.lease=0s"},
                 {"jfoundry.workflow.lease=-5s"},
                 {"jfoundry.workflow.worker.capacity=0"},
@@ -115,6 +110,7 @@ class WorkflowAutoConfigurationTest {
     @Test
     void failsFastOnMisconfiguredFlatOrUnknownWorkflowKeys() {
         String[] misconfiguredKeys = {
+                "jfoundry.workflow.table-prefix=ci_",
                 "jfoundry.workflow.worker-enabled=true",
                 "jfoundry.workflow.worker-capacity=8",
                 "jfoundry.workflow.worker-interval=2s",
@@ -144,11 +140,11 @@ class WorkflowAutoConfigurationTest {
             assertThat(json)
                     .contains("\"name\": \"jfoundry.workflow\"")
                     .contains("\"name\": \"jfoundry.workflow.worker\"")
-                    .contains("\"name\": \"jfoundry.workflow.table-prefix\"")
                     .contains("\"name\": \"jfoundry.workflow.lease\"")
                     .contains("\"name\": \"jfoundry.workflow.worker.enabled\"")
                     .contains("\"name\": \"jfoundry.workflow.worker.capacity\"")
-                    .contains("\"name\": \"jfoundry.workflow.worker.interval\"");
+                    .contains("\"name\": \"jfoundry.workflow.worker.interval\"")
+                    .doesNotContain("\"name\": \"jfoundry.workflow.table-prefix\"");
         }
     }
 }

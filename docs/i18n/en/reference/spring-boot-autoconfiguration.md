@@ -35,12 +35,11 @@ technology-specific setup, use the [implementation guides](../runtimes/spring-bo
 |----------|---------|--------|
 | `jfoundry.lock.annotation.enabled` | `true` | Enables `@DistributedLock` advisor when a `DistributedLockClient` bean exists. |
 | `jfoundry.domain.event.dispatch.outbox.enabled` | `false` | Enables Outbox-backed domain event dispatch when a `DomainEventOutboxRecorder` bean exists. |
-| `jfoundry.outbox.table-prefix` | `jfoundry_` | Table prefix for the JDBC Outbox table (`<prefix>outbox_event`). Replaces removed `jfoundry.outbox.table-name`. |
-| `jfoundry.inbox.table-prefix` | `jfoundry_` | Table prefix for the JDBC Inbox table (`<prefix>inbox_message`). |
-| `jfoundry.idempotency.table-prefix` | `jfoundry_` | Table prefix for the JDBC Idempotency table (`<prefix>idempotency_record`). |
+| `jfoundry.schema.table-prefix` | `jfoundry_` | Unified SQL table prefix for all framework JDBC tables (`<prefix>workflow*`, `<prefix>outbox_message`, `<prefix>inbox_message`, `<prefix>idempotency_record`, `<prefix>schema_history`). Replaces removed per-capability `table-prefix` / `table-name` properties. |
 | `jfoundry.schema.migration.mode` | `MANUAL` | Global framework schema mode: `MANUAL` (read-only), `AUTO_SAFE`, or `AUTO` (requires optional `jfoundry-schema-migrator-jdbc`). |
 | `jfoundry.schema.validation.fail-on-recommended` | `false` | Whether missing `RECOMMENDED` schema objects (such as Workflow `V002` task indexes) block startup. |
-| `jfoundry.schema.lock.timeout` | `30s` | Maximum wait duration for database advisory lock acquisition during migration. |
+| `jfoundry.schema.lock-timeout` | `30s` | Maximum wait duration for database advisory lock acquisition during migration. |
+| `jfoundry.schema.statement-timeout` | `120s` | Maximum execution time per DDL statement during authorized migration. |
 | `jfoundry.schema.capabilities.<cap>.migration.mode` | Global mode | Per-capability tightening-only override (`workflow`, `outbox`, `inbox`, `idempotency`). |
 | `jfoundry.schema.capabilities.<cap>.validation.fail-on-recommended` | Global setting | Per-capability tightening-only strictness override. |
 | `jfoundry.web.rest-client.logging.level` | `NONE` | Selects `NONE`, `BASIC`, `HEADERS`, or `FULL` logging for Spring Boot-managed outbound `RestClient.Builder` instances. |

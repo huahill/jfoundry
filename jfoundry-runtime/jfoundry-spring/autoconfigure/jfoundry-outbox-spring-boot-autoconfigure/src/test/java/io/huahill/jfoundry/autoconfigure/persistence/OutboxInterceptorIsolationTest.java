@@ -18,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         "jfoundry.outbox.dispatcher.enabled=false",
         "spring.autoconfigure.exclude=io.huahill.jfoundry.autoconfigure.outbox.dispatcher.OutboxDispatcherAutoConfiguration",
         "spring.datasource.url=jdbc:h2:mem:jfoundry-db-type-default;DB_CLOSE_DELAY=-1",
-        "spring.sql.init.schema-locations=classpath:outbox_event.sql,classpath:jfoundry/sql/inbox/common/create_inbox_message.sql"
+        "spring.sql.init.schema-locations=classpath:outbox_message.sql,classpath:jfoundry/sql/inbox/common/create_inbox_message.sql"
 })
 class OutboxInterceptorIsolationTest {
 

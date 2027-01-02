@@ -14,7 +14,7 @@ class TablePrefixTest {
         assertThat(TablePrefix.validate("ci_")).isEqualTo("ci_");
         assertThat(TablePrefix.validate("_tenant1_")).isEqualTo("_tenant1_");
         assertThat(TablePrefix.validate("a".repeat(30))).hasSize(30);
-        assertThat(TablePrefix.table("ci_", "outbox_event")).isEqualTo("ci_outbox_event");
+        assertThat(TablePrefix.table("ci_", "outbox_message")).isEqualTo("ci_outbox_message");
         assertThat(TablePrefix.table("", "inbox_message")).isEqualTo("inbox_message");
     }
 

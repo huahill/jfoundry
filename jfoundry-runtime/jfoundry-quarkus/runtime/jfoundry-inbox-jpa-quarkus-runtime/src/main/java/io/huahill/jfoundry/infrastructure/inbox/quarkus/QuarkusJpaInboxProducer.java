@@ -6,6 +6,7 @@ import io.huahill.jfoundry.application.transaction.TransactionRunner;
 import io.huahill.jfoundry.infrastructure.inbox.jdbc.JdbcInboxMessageStore;
 import io.huahill.jfoundry.infrastructure.jdbc.TablePrefix;
 import io.huahill.jfoundry.infrastructure.persistence.jpa.JpaConnectionAccess;
+import io.huahill.jfoundry.infrastructure.schema.quarkus.QuarkusSchemaConfig;
 import io.quarkus.arc.DefaultBean;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
@@ -17,12 +18,18 @@ import org.eclipse.microprofile.config.Config;
 public final class QuarkusJpaInboxProducer {
 
     static final String PREFIX = "jfoundry.inbox.";
-    static final String TABLE_PREFIX_KEY = "jfoundry.inbox.table-prefix";
+    static final String REMOVED_TABLE_PREFIX_KEY = "jfoundry.inbox.table-prefix";
+    static final String REMOVED_TABLE_NAME_KEY = "jfoundry.inbox.table-name";
 
     @Produces
     @DefaultBean
-    JdbcInboxMessageStore inboxMessageStore(EntityManager entityManager, Config config) {
-        return new JdbcInboxMessageStore(new JpaConnectionAccess(entityManager), resolveTablePrefix(config));
+    JdbcInboxMessageStore inboxMessageStore(EntityManager entityManager,
+                                            QuarkusSchemaConfig schemaConfig,
+                                            Config config) {
+        rejectRemovedAndUnknownProperties(config);
+        return new JdbcInboxMessageStore(
+                new JpaConnectionAccess(entityManager),
+                TablePrefix.validate(schemaConfig.tablePrefix()));
     }
 
     @Produces
@@ -31,13 +38,15 @@ public final class QuarkusJpaInboxProducer {
         return new InboxTemplate(store, transactionRunner);
     }
 
-    static String resolveTablePrefix(Config config) {
+    static void rejectRemovedAndUnknownProperties(Config config) {
         for (String name : config.getPropertyNames()) {
-            if (name.startsWith(PREFIX) && !TABLE_PREFIX_KEY.equals(name)) {
+            if (REMOVED_TABLE_PREFIX_KEY.equals(name) || REMOVED_TABLE_NAME_KEY.equals(name)) {
+                throw new IllegalArgumentException(
+                        name + " has been removed; configure jfoundry.schema.table-prefix instead");
+            }
+            if (name.startsWith(PREFIX)) {
                 throw new IllegalArgumentException("Unknown inbox configuration property: " + name);
             }
         }
-        String prefix = config.getOptionalValue(TABLE_PREFIX_KEY, String.class).orElse(TablePrefix.DEFAULT);
-        return TablePrefix.validate(prefix);
     }
 }

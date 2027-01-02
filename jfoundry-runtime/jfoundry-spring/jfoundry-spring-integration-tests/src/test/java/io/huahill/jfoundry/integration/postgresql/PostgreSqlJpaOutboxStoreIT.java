@@ -59,14 +59,14 @@ class PostgreSqlJpaOutboxStoreIT {
         registry.add("spring.datasource.driver-class-name", postgres::getDriverClassName);
         registry.add("spring.sql.init.mode", () -> "always");
         registry.add("spring.sql.init.schema-locations", () ->
-                "classpath:jfoundry/sql/outbox/postgresql/create_outbox_event.sql,"
+                "classpath:jfoundry/sql/outbox/postgresql/create_outbox_message.sql,"
                         + "classpath:jfoundry/sql/inbox/common/create_inbox_message.sql,"
                         + "classpath:jfoundry/sql/idempotency/postgresql/create_idempotency_record.sql");
     }
 
     @BeforeEach
     void cleanDb() {
-        jdbcTemplate.update("delete from jfoundry_outbox_event");
+        jdbcTemplate.update("delete from jfoundry_outbox_message");
     }
 
     @Test
@@ -116,16 +116,16 @@ class PostgreSqlJpaOutboxStoreIT {
             store.markAsPublished("evt-1", firstClaim.getClaimToken());
             return null;
         });
-        assertThat(value("select status from jfoundry_outbox_event where event_id = 'evt-1'"))
+        assertThat(value("select status from jfoundry_outbox_message where event_id = 'evt-1'"))
                 .isEqualTo(OutboxMessageStatus.DISPATCHING.name());
-        assertThat(value("select claim_token from jfoundry_outbox_event where event_id = 'evt-1'"))
+        assertThat(value("select claim_token from jfoundry_outbox_message where event_id = 'evt-1'"))
                 .isEqualTo(secondClaim.getClaimToken());
 
         inTransaction(() -> {
             store.markAsPublished("evt-1", secondClaim.getClaimToken());
             return null;
         });
-        assertThat(value("select status from jfoundry_outbox_event where event_id = 'evt-1'"))
+        assertThat(value("select status from jfoundry_outbox_message where event_id = 'evt-1'"))
                 .isEqualTo(OutboxMessageStatus.PUBLISHED.name());
     }
 
@@ -147,8 +147,8 @@ class PostgreSqlJpaOutboxStoreIT {
 
         assertThat(inTransaction(() -> store.deleteByStatusAndOccurredAtBefore(
                 OutboxMessageStatus.PUBLISHED, Instant.now().plusSeconds(1), 1))).isEqualTo(1);
-        assertThat(jdbcTemplate.queryForObject("select count(*) from jfoundry_outbox_event", Integer.class)).isEqualTo(1);
-        assertThat(value("select status from jfoundry_outbox_event where event_id = 'evt-active'"))
+        assertThat(jdbcTemplate.queryForObject("select count(*) from jfoundry_outbox_message", Integer.class)).isEqualTo(1);
+        assertThat(value("select status from jfoundry_outbox_message where event_id = 'evt-active'"))
                 .isEqualTo(OutboxMessageStatus.PENDING.name());
     }
 

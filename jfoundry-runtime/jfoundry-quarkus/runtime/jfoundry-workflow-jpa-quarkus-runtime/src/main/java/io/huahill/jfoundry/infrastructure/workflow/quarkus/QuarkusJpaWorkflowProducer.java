@@ -8,7 +8,9 @@ import io.huahill.jfoundry.application.workflow.WorkflowEngine;
 import io.huahill.jfoundry.application.workflow.WorkflowEvents;
 import io.huahill.jfoundry.application.workflow.WorkflowRuntime;
 import io.huahill.jfoundry.application.workflow.WorkflowStore;
+import io.huahill.jfoundry.infrastructure.jdbc.TablePrefix;
 import io.huahill.jfoundry.infrastructure.persistence.jpa.JpaConnectionAccess;
+import io.huahill.jfoundry.infrastructure.schema.quarkus.QuarkusSchemaConfig;
 import io.huahill.jfoundry.infrastructure.workflow.jdbc.JdbcWorkflowStore;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.Dependent;
@@ -31,9 +33,13 @@ import java.util.UUID;
 public class QuarkusJpaWorkflowProducer {
     @Produces
     @Singleton
-    JdbcWorkflowStore workflowStore(EntityManager manager, QuarkusWorkflowConfig config) {
+    JdbcWorkflowStore workflowStore(EntityManager manager,
+                                    QuarkusWorkflowConfig config,
+                                    QuarkusSchemaConfig schemaConfig) {
         QuarkusWorkflowConfig.validate(config);
-        return new JdbcWorkflowStore(new JpaConnectionAccess(manager), config.tablePrefix());
+        return new JdbcWorkflowStore(
+                new JpaConnectionAccess(manager),
+                TablePrefix.validate(schemaConfig.tablePrefix()));
     }
 
     @Produces

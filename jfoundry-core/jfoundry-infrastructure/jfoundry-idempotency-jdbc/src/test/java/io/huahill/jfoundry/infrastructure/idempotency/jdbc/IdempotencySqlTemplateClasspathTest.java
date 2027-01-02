@@ -1,4 +1,4 @@
-package io.huahill.jfoundry.application.idempotency;
+package io.huahill.jfoundry.infrastructure.idempotency.jdbc;
 
 import org.junit.jupiter.api.Test;
 

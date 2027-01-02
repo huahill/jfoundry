@@ -29,15 +29,12 @@ class HelidonJpaIdempotencyProducerTest {
     @Test
     void bindsDefaultsAndCustomIdempotencyConfiguration() {
         var defaults = HelidonIdempotencyConfig.from(mapConfig(Map.of()));
-        assertThat(defaults.tablePrefix()).isEqualTo("jfoundry_");
         assertThat(defaults.defaultLease()).isEqualTo(Duration.ofSeconds(60));
         assertThat(defaults.defaultRetention()).isEqualTo(Duration.ofDays(7));
 
         var custom = HelidonIdempotencyConfig.from(mapConfig(Map.of(
-                "jfoundry.idempotency.table-prefix", "ci_",
                 "jfoundry.idempotency.default-lease", "45s",
                 "jfoundry.idempotency.default-retention", "PT24H")));
-        assertThat(custom.tablePrefix()).isEqualTo("ci_");
         assertThat(custom.defaultLease()).isEqualTo(Duration.ofSeconds(45));
         assertThat(custom.defaultRetention()).isEqualTo(Duration.ofHours(24));
     }
@@ -45,8 +42,7 @@ class HelidonJpaIdempotencyProducerTest {
     @Test
     void rejectsInvalidValuesAndUnknownIdempotencyKeys() {
         List<Map<String, String>> invalidCases = List.of(
-                Map.of("jfoundry.idempotency.table-prefix", "bad-prefix"),
-                Map.of("jfoundry.idempotency.table-prefix", "123_bad"),
+                Map.of("jfoundry.idempotency.table-prefix", "ci_"),
                 Map.of("jfoundry.idempotency.default-lease", "0s"),
                 Map.of("jfoundry.idempotency.default-lease", "-1s"),
                 Map.of("jfoundry.idempotency.default-retention", "0s"),

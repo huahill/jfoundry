@@ -1,6 +1,6 @@
 CREATE TABLE native_order (id VARCHAR(64) PRIMARY KEY);
 
-CREATE TABLE jfoundry_outbox_event (
+CREATE TABLE jfoundry_outbox_message (
     event_id        VARCHAR(64)   NOT NULL,
     topic           VARCHAR(255)  NOT NULL,
     payload_key     VARCHAR(255),
@@ -28,13 +28,13 @@ CREATE TABLE jfoundry_outbox_event (
     claim_token     VARCHAR(36),
     PRIMARY KEY (event_id)
 );
-CREATE INDEX idx_outbox_status_retry ON jfoundry_outbox_event (status, next_retry_at);
+CREATE INDEX idx_outbox_status_retry ON jfoundry_outbox_message (status, next_retry_at);
 -- Composite index for dispatcher claim predicates.
-CREATE INDEX idx_outbox_claim ON jfoundry_outbox_event (status, claimed_at);
-CREATE INDEX idx_outbox_cleanup ON jfoundry_outbox_event (status, occurred_at, event_id);
+CREATE INDEX idx_outbox_claim ON jfoundry_outbox_message (status, claimed_at);
+CREATE INDEX idx_outbox_cleanup ON jfoundry_outbox_message (status, occurred_at, event_id);
 -- Lookup records claimed by the current claim batch.
-CREATE INDEX idx_outbox_claim_token ON jfoundry_outbox_event (claim_token);
-CREATE INDEX idx_outbox_aggregate ON jfoundry_outbox_event (aggregate_type, aggregate_id, aggregate_version);
+CREATE INDEX idx_outbox_claim_token ON jfoundry_outbox_message (claim_token);
+CREATE INDEX idx_outbox_aggregate ON jfoundry_outbox_message (aggregate_type, aggregate_id, aggregate_version);
 
 CREATE TABLE jfoundry_inbox_message (
     id            VARCHAR(64)   NOT NULL,

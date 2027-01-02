@@ -6,7 +6,6 @@ import org.springframework.validation.Validator;
 import org.springframework.validation.annotation.Validated;
 
 import java.time.Duration;
-import java.util.regex.Pattern;
 
 /// Spring Boot configuration properties for embedded workflow execution.
 ///
@@ -16,21 +15,9 @@ import java.util.regex.Pattern;
 @ConfigurationProperties(prefix = "jfoundry.workflow", ignoreUnknownFields = false)
 public class WorkflowProperties implements Validator {
 
-    private static final Pattern TABLE_PREFIX_PATTERN = Pattern.compile("(?:[A-Za-z_][A-Za-z_0-9]{0,29})?");
-
-    private String tablePrefix = "jfoundry_";
-
     private Duration lease = Duration.ofSeconds(60);
 
     private final Worker worker = new Worker();
-
-    public String getTablePrefix() {
-        return tablePrefix;
-    }
-
-    public void setTablePrefix(String tablePrefix) {
-        this.tablePrefix = tablePrefix;
-    }
 
     public Duration getLease() {
         return lease;
@@ -52,10 +39,6 @@ public class WorkflowProperties implements Validator {
     @Override
     public void validate(Object target, Errors errors) {
         WorkflowProperties properties = (WorkflowProperties) target;
-        if (properties.tablePrefix == null || !TABLE_PREFIX_PATTERN.matcher(properties.tablePrefix).matches()) {
-            errors.rejectValue("tablePrefix", "jfoundry.workflow.table-prefix.invalid",
-                    "table-prefix must be empty or match [A-Za-z_][A-Za-z_0-9]{0,29}");
-        }
         if (properties.lease == null || !properties.lease.isPositive()) {
             errors.rejectValue("lease", "jfoundry.workflow.lease.invalid",
                     "lease must be a positive duration");

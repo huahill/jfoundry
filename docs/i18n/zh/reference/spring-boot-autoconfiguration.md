@@ -33,12 +33,11 @@
 |--------|--------|------|
 | `jfoundry.lock.annotation.enabled` | `true` | 当存在 `DistributedLockClient` Bean 时，开启 `@DistributedLock` advisor。 |
 | `jfoundry.domain.event.dispatch.outbox.enabled` | `false` | 当存在 `DomainEventOutboxRecorder` Bean 时，开启 Outbox 领域事件派发。 |
-| `jfoundry.outbox.table-prefix` | `jfoundry_` | JDBC Outbox 表前缀（派生 `<prefix>outbox_event`）；替代已移除的 `jfoundry.outbox.table-name`。 |
-| `jfoundry.inbox.table-prefix` | `jfoundry_` | JDBC Inbox 表前缀（派生 `<prefix>inbox_message`）。 |
-| `jfoundry.idempotency.table-prefix` | `jfoundry_` | JDBC 幂等表前缀（派生 `<prefix>idempotency_record`）。 |
+| `jfoundry.schema.table-prefix` | `jfoundry_` | 所有框架 JDBC 表统一前缀（派生 `<prefix>workflow*`、`<prefix>outbox_message`、`<prefix>inbox_message`、`<prefix>idempotency_record`、`<prefix>schema_history`）；替代已移除的按能力 `table-prefix` / `table-name` 配置。 |
 | `jfoundry.schema.migration.mode` | `MANUAL` | 全局框架表结构模式：`MANUAL`（只读）、`AUTO_SAFE` 或 `AUTO`（自动执行需显式引入 `jfoundry-schema-migrator-jdbc`）。 |
 | `jfoundry.schema.validation.fail-on-recommended` | `false` | 缺失 `RECOMMENDED` 结构项（如工作流 `V002` 任务索引）时是否阻断启动。 |
-| `jfoundry.schema.lock.timeout` | `30s` | 自动迁移获取数据库咨询锁的最大等待时长。 |
+| `jfoundry.schema.lock-timeout` | `30s` | 自动迁移获取数据库咨询锁的最大等待时长。 |
+| `jfoundry.schema.statement-timeout` | `120s` | 自动迁移单条 DDL 语句的最大执行时长。 |
 | `jfoundry.schema.capabilities.<cap>.migration.mode` | 全局模式 | 按能力（`workflow`、`outbox`、`inbox`、`idempotency`）仅收紧覆盖迁移模式。 |
 | `jfoundry.schema.capabilities.<cap>.validation.fail-on-recommended` | 全局设置 | 按能力仅收紧覆盖推荐项严格程度。 |
 | `jfoundry.web.rest-client.logging.level` | `NONE` | 为 Spring Boot 管理的出站 `RestClient.Builder` 选择 `NONE`、`BASIC`、`HEADERS` 或 `FULL` 日志级别。 |

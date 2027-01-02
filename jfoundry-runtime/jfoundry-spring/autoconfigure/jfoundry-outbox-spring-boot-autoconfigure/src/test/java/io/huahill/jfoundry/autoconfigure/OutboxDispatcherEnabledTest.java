@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         properties = {
                 "jfoundry.outbox.dispatcher.enabled=false",
                 "spring.datasource.url=jdbc:h2:mem:jfoundry-outbox-dispatcher-enabled;DB_CLOSE_DELAY=-1",
-                "spring.sql.init.schema-locations=classpath:outbox_event.sql,classpath:jfoundry/sql/inbox/common/create_inbox_message.sql"
+                "spring.sql.init.schema-locations=classpath:outbox_message.sql,classpath:jfoundry/sql/inbox/common/create_inbox_message.sql"
         }
 )
 class OutboxDispatcherEnabledTest {

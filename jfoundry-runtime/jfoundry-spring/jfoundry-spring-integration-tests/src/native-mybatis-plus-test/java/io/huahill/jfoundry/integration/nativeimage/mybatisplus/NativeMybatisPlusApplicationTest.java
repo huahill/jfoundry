@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
                 "spring.datasource.username=sa",
                 "spring.sql.init.mode=always",
                 "spring.sql.init.schema-locations=classpath:jfoundry/sql/workflow/postgresql/create_workflow.sql,"
-                        + "classpath:jfoundry/sql/outbox/postgresql/create_outbox_event.sql,"
+                        + "classpath:jfoundry/sql/outbox/postgresql/create_outbox_message.sql,"
                         + "classpath:jfoundry/sql/inbox/common/create_inbox_message.sql,"
                         + "classpath:jfoundry/sql/idempotency/postgresql/create_idempotency_record.sql"
         })
@@ -38,7 +38,7 @@ class NativeMybatisPlusApplicationTest {
     @BeforeEach
     void createTable() {
         jdbcTemplate.execute("drop table if exists native_audit_record");
-        jdbcTemplate.execute("delete from jfoundry_outbox_event");
+        jdbcTemplate.execute("delete from jfoundry_outbox_message");
         jdbcTemplate.execute("delete from jfoundry_inbox_message");
         jdbcTemplate.execute("""
                 create table native_audit_record (

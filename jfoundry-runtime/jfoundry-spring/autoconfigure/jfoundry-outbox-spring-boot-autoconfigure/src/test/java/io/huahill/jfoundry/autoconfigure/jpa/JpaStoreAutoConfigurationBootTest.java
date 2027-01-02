@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(classes = JpaStoreAutoConfigurationBootTest.Application.class, properties = {
         "spring.datasource.url=jdbc:h2:mem:jpa-store-auto-configuration;DB_CLOSE_DELAY=-1",
         "spring.jpa.hibernate.ddl-auto=create-drop",
-        "spring.sql.init.schema-locations=classpath:outbox_event.sql,classpath:jfoundry/sql/inbox/common/create_inbox_message.sql",
+        "spring.sql.init.schema-locations=classpath:outbox_message.sql,classpath:jfoundry/sql/inbox/common/create_inbox_message.sql",
         "spring.autoconfigure.exclude=io.huahill.jfoundry.autoconfigure.jdbc.MybatisPlusConnectionAutoConfiguration,io.huahill.jfoundry.autoconfigure.outbox.dispatcher.OutboxDispatcherAutoConfiguration"
 })
 class JpaStoreAutoConfigurationBootTest {
@@ -60,7 +60,7 @@ class JpaStoreAutoConfigurationBootTest {
 
     @BeforeEach
     void cleanStoreTables() {
-        jdbcTemplate.update("delete from jfoundry_outbox_event");
+        jdbcTemplate.update("delete from jfoundry_outbox_message");
         jdbcTemplate.update("delete from jfoundry_inbox_message");
     }
 
@@ -89,7 +89,7 @@ class JpaStoreAutoConfigurationBootTest {
                 OutboxMessage.newPending("evt-transactional", "topic", null, "example.Event", "{}", Instant.now())));
 
         assertThat(jdbcTemplate.queryForObject(
-                "select status from jfoundry_outbox_event where event_id = ?",
+                "select status from jfoundry_outbox_message where event_id = ?",
                 String.class,
                 "evt-transactional"))
                 .isEqualTo("PENDING");
@@ -115,7 +115,7 @@ class JpaStoreAutoConfigurationBootTest {
             tx.setRollbackOnly();
         });
         assertThat(jdbcTemplate.queryForObject("select count(*) from jfoundry_inbox_message", Long.class)).isZero();
-        assertThat(jdbcTemplate.queryForObject("select count(*) from jfoundry_outbox_event", Long.class)).isZero();
+        assertThat(jdbcTemplate.queryForObject("select count(*) from jfoundry_outbox_message", Long.class)).isZero();
         assertThat(entityManager.find(JpaStoreApplicationEntity.class, "order")).isNull();
     }
 

@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         "jfoundry.outbox.cleanup.dead-lettered-retention-days=30",
         "jfoundry.outbox.cleanup.batch-size=100",
         "spring.datasource.url=jdbc:h2:mem:jfoundry-cleanup-test;DB_CLOSE_DELAY=-1",
-        "spring.sql.init.schema-locations=classpath:outbox_event.sql,classpath:jfoundry/sql/inbox/common/create_inbox_message.sql"
+        "spring.sql.init.schema-locations=classpath:outbox_message.sql,classpath:jfoundry/sql/inbox/common/create_inbox_message.sql"
 })
 class OutboxCleanupJobTest {
 
@@ -61,7 +61,7 @@ class OutboxCleanupJobTest {
 
     @BeforeEach
     void cleanDb() {
-        jdbc.update("DELETE FROM jfoundry_outbox_event");
+        jdbc.update("DELETE FROM jfoundry_outbox_message");
     }
 
     @Test
@@ -74,8 +74,8 @@ class OutboxCleanupJobTest {
         int deleted = cleanup();
 
         assertThat(deleted).isEqualTo(1);
-        assertThat(jdbc.queryForList("SELECT event_id FROM jfoundry_outbox_event WHERE event_id = ?", "evt-old")).isEmpty();
-        assertThat(jdbc.queryForList("SELECT event_id FROM jfoundry_outbox_event WHERE event_id = ?", "evt-recent")).isNotEmpty();
+        assertThat(jdbc.queryForList("SELECT event_id FROM jfoundry_outbox_message WHERE event_id = ?", "evt-old")).isEmpty();
+        assertThat(jdbc.queryForList("SELECT event_id FROM jfoundry_outbox_message WHERE event_id = ?", "evt-recent")).isNotEmpty();
     }
 
     @Test
@@ -89,8 +89,8 @@ class OutboxCleanupJobTest {
         int deleted = cleanup();
 
         assertThat(deleted).isEqualTo(1);
-        assertThat(jdbc.queryForList("SELECT event_id FROM jfoundry_outbox_event WHERE event_id = ?", "evt-dead-old")).isEmpty();
-        assertThat(jdbc.queryForList("SELECT event_id FROM jfoundry_outbox_event WHERE event_id = ?", "evt-dead-recent")).isNotEmpty();
+        assertThat(jdbc.queryForList("SELECT event_id FROM jfoundry_outbox_message WHERE event_id = ?", "evt-dead-old")).isEmpty();
+        assertThat(jdbc.queryForList("SELECT event_id FROM jfoundry_outbox_message WHERE event_id = ?", "evt-dead-recent")).isNotEmpty();
     }
 
     @Test
@@ -103,8 +103,8 @@ class OutboxCleanupJobTest {
         int deleted = cleanup();
 
         assertThat(deleted).isZero();
-        assertThat(jdbc.queryForList("SELECT event_id FROM jfoundry_outbox_event WHERE event_id = ?", "evt-pending")).isNotEmpty();
-        assertThat(jdbc.queryForList("SELECT event_id FROM jfoundry_outbox_event WHERE event_id = ?", "evt-failed")).isNotEmpty();
+        assertThat(jdbc.queryForList("SELECT event_id FROM jfoundry_outbox_message WHERE event_id = ?", "evt-pending")).isNotEmpty();
+        assertThat(jdbc.queryForList("SELECT event_id FROM jfoundry_outbox_message WHERE event_id = ?", "evt-failed")).isNotEmpty();
     }
 
     @Test
@@ -120,8 +120,8 @@ class OutboxCleanupJobTest {
 
         assertThat(deleted).isEqualTo(250);
         // Spot-check: first and last should be gone.
-        assertThat(jdbc.queryForList("SELECT event_id FROM jfoundry_outbox_event WHERE event_id = ?", "evt-batch-0")).isEmpty();
-        assertThat(jdbc.queryForList("SELECT event_id FROM jfoundry_outbox_event WHERE event_id = ?", "evt-batch-249")).isEmpty();
+        assertThat(jdbc.queryForList("SELECT event_id FROM jfoundry_outbox_message WHERE event_id = ?", "evt-batch-0")).isEmpty();
+        assertThat(jdbc.queryForList("SELECT event_id FROM jfoundry_outbox_message WHERE event_id = ?", "evt-batch-249")).isEmpty();
     }
 
     @Test
@@ -130,16 +130,16 @@ class OutboxCleanupJobTest {
 
         outboxDispatcher.dispatch(1);
 
-        assertThat(jdbc.queryForObject("SELECT status FROM jfoundry_outbox_event WHERE event_id = ?", String.class, "evt-dispatch")).isEqualTo(OutboxMessageStatus.PUBLISHED.name());
+        assertThat(jdbc.queryForObject("SELECT status FROM jfoundry_outbox_message WHERE event_id = ?", String.class, "evt-dispatch")).isEqualTo(OutboxMessageStatus.PUBLISHED.name());
     }
 
     private void seed(String id, OutboxMessageStatus status, Instant occurredAt) {
         OutboxMessage entry = OutboxMessage.newPending(
                 id, "test.event", null, "test.type", "{}", occurredAt);
         repository.append(entry);
-        jdbc.update("UPDATE jfoundry_outbox_event SET status = ? WHERE event_id = ?", status.name(), id);
+        jdbc.update("UPDATE jfoundry_outbox_message SET status = ? WHERE event_id = ?", status.name(), id);
         // Sanity: verify the seed actually landed in the expected terminal state.
-        var seeded = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_event WHERE event_id = ?", id);
+        var seeded = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_message WHERE event_id = ?", id);
         assertThat(seeded).as("seeded entry must exist with status=%s", status).isNotNull();
         assertThat(seeded.get("status")).isEqualTo(status.name());
     }

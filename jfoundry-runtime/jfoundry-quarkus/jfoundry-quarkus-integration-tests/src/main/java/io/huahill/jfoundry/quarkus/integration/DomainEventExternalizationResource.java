@@ -43,7 +43,7 @@ public class DomainEventExternalizationResource {
         return transactionRunner.call(() -> {
             List<?> rows = entityManager.createNativeQuery("""
                     select topic, payload_key, status, payload_json
-                    from jfoundry_outbox_event
+                    from jfoundry_outbox_message
                     where event_id = ?1
                     """)
                     .setParameter(1, eventId)

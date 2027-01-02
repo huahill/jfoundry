@@ -5,7 +5,6 @@ import io.smallrye.config.WithDefault;
 
 import java.time.Duration;
 import java.util.Objects;
-import java.util.regex.Pattern;
 
 /// SmallRye {@code @ConfigMapping} for {@code jfoundry.workflow.*} in Quarkus.
 ///
@@ -13,12 +12,6 @@ import java.util.regex.Pattern;
 /// mapping validation instead of silently falling back to defaults.
 @ConfigMapping(prefix = "jfoundry.workflow")
 public interface QuarkusWorkflowConfig {
-
-    Pattern TABLE_PREFIX_PATTERN = Pattern.compile("(?:[A-Za-z_][A-Za-z_0-9]{0,29})?");
-
-    /// SQL table prefix for the five workflow tables.
-    @WithDefault("jfoundry_")
-    String tablePrefix();
 
     /// Positive lease duration for an executing workflow task attempt.
     @WithDefault("PT60S")
@@ -45,11 +38,6 @@ public interface QuarkusWorkflowConfig {
     /// Validates bound workflow configuration values fail-fast at startup.
     static void validate(QuarkusWorkflowConfig config) {
         Objects.requireNonNull(config, "config must not be null");
-        String tablePrefix = config.tablePrefix();
-        if (tablePrefix == null || !TABLE_PREFIX_PATTERN.matcher(tablePrefix).matches()) {
-            throw new IllegalArgumentException(
-                    "jfoundry.workflow.table-prefix must be empty or match [A-Za-z_][A-Za-z_0-9]{0,29}: " + tablePrefix);
-        }
         Duration lease = config.lease();
         if (lease == null || !lease.isPositive()) {
             throw new IllegalArgumentException("jfoundry.workflow.lease must be a positive duration: " + lease);

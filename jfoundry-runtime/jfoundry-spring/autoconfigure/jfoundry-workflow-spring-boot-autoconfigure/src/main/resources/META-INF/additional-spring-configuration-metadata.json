@@ -15,12 +15,6 @@
   ],
   "properties": [
     {
-      "name": "jfoundry.workflow.table-prefix",
-      "type": "java.lang.String",
-      "defaultValue": "jfoundry_",
-      "description": "SQL table prefix for the five workflow tables. Must be empty or match [A-Za-z_][A-Za-z_0-9]{0,29}."
-    },
-    {
       "name": "jfoundry.workflow.lease",
       "type": "java.time.Duration",
       "defaultValue": "60s",
