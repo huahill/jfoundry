@@ -8,11 +8,18 @@ JFoundry 将领域、应用和架构决策与应用运行时分开。先确定�
 
 需要 AI 辅助时，可选使用 [`domain-architecture-skills`](https://github.com/huahill/domain-architecture-skills) 工作流，从需求和项目证据完成同一决策。
 
-## 2. 添加核心 BOM
+## 2. 添加仓库与核心 BOM
 
-所有应用使用 `jfoundry-dependencies` 管理 DDD、架构风格、应用契约和框架无关适配器。Spring Boot Parent 通过 Boot 消费者 BOM 间接包含它；其他应用与运行时 BOM 一起显式导入。
+JFoundry 正式版本（`2.1.0` 及以上）与快照托管在公开的 `huahill` GitLab 软件包库（支持匿名拉取，无需凭据；若本机配置了全局镜像 `<mirrorOf>*</mirrorOf>`，请排除 `!huahill-gitlab`）。所有应用使用 `jfoundry-dependencies` 管理 DDD、架构风格、应用契约和框架无关适配器。Spring Boot Parent 通过 Boot 消费者 BOM 间接包含它；其他应用与运行时 BOM 一起显式导入。
 
 ```xml
+<repositories>
+    <repository>
+        <id>huahill-gitlab</id>
+        <url>https://gitlab.com/api/v4/groups/151749372/-/packages/maven</url>
+    </repository>
+</repositories>
+
 <dependencyManagement>
     <dependencies>
         <dependency>

@@ -58,9 +58,7 @@ needs only the Central credentials; releases also need GPG.
 | `GPG_PASSPHRASE` (release only) | Passphrase for `GPG_PRIVATE_KEY` |
 
 GitHub path: repository `Settings` -> `Environments` -> `jfoundry` -> `Environment secrets`.
-Keep the credential-free `jfoundry-release-approval` environment separate. Restrict it to
-`main`, require a maintainer review, and disable administrator bypass. The `publish` job waits
-for the approval job before accessing `jfoundry`. Snapshot builds use only `jfoundry`.
+Both snapshot and release jobs use the `jfoundry` environment without a separate manual approval gate.
 
 ## Local Verification
 
@@ -80,40 +78,6 @@ The `verify` phase checks local artifact generation and signatures up to the GPG
 
 If GPG is not configured locally, the release-profile verification may fail at the signing step. Failures before signing, including compilation, source JARs, Javadocs, metadata, placeholder metadata guards, or Central publishing plugin setup, must be fixed before release.
 
-## Start a stable release from GitHub
-
-Use [Actions → Prepare Release](https://github.com/huahill/jfoundry/actions/workflows/prepare-release.yml)
-after the next development SNAPSHOT has merged. Complete the [acceptance checks](support-policy.md#stable-release-acceptance)
-for the version you intend to publish. No local checkout is needed.
-
-1. Select **Run workflow** on `main`. Enter a stable Maven version in `X.Y.Z` form, without
-   `v`. Leave **Squash the version PR after its full CI passes** selected for automatic merge.
-2. Review the version PR and the [changelog](../../CHANGELOG.md) from the run summary.
-   Preparation archives the nonempty `Unreleased` section using the UTC preparation date.
-   The completion workflow reuses that date when verifying the tree. With the default repository token, GitHub may
-   require **Approve workflows** on the PR. Approve those checks to start CI. If automatic
-   merge is off, squash the PR yourself once the full matrix passes.
-3. Follow **Complete Release Preparation**. It regenerates the version change from the trusted
-   base, checks the PR head, waits for Dependency Review and the merge gate, and verifies
-   that the squash commit has the expected parent and tree. It then waits for CI on that
-   exact commit and pushes an annotated tag. Token-created merges and tags need explicit
-   workflow dispatches. The automation starts CI and Release for those events.
-4. Review the API report and release checks. In **Release**, use **Review deployments**
-   to approve `jfoundry-release-approval`. Publication credentials stay in the existing
-   protected job. The next development version still arrives in a separate PR.
-
-To avoid the PR workflow approval prompt, configure an optional private GitHub App owned by
-the repository organization. Install it only on this repository with Contents read and Pull
-requests write. Configure [GitHub Actions OIDC](https://github.com/actions/create-github-app-token#create-a-token-using-github-actions-oidc)
-to trust only this repository's `prepare-release.yml` workflow on `refs/heads/main`.
-Set the repository Actions variable `RELEASE_APP_CLIENT_ID` to its client ID. The installation
-token is used only to open the PR. This setup does not remove the final publication approval.
-
-If a check fails, the PR changes, or another commit reaches main, inspect the existing PR
-before proceeding. Do not move a tag or overwrite a branch. If the completion run times out
-while waiting for approval or CI, resolve the cause and re-run that job on its original ref.
-After a tag has been pushed, retry **Release** with the existing tag instead of preparing it again.
-
 ## Publish
 
 Release publication is performed by the protected GitHub Actions environment, not from an arbitrary
@@ -125,7 +89,7 @@ bash scripts/set-maven-reactor-version.sh "$PWD" "${RELEASE_VERSION}"
 bash scripts/verify-release-pom-metadata.sh
 ```
 
-For manual stable preparation, also run `python3 scripts/changelog.py prepare "$RELEASE_VERSION"`
+For a stable release, also run `python3 scripts/changelog.py prepare "$RELEASE_VERSION"`
 once and commit the changelog alongside the POMs. For prereleases, leave `Unreleased` in place.
 Preview either form with `python3 scripts/changelog.py notes "v$RELEASE_VERSION"`. The Release
 workflow reads the tagged copy before deployment and uses the same notes on creation and retry.
@@ -179,54 +143,48 @@ Maven versions with a prerelease qualifier produce a GitHub prerelease and
 are explicitly excluded from GitHub's Latest release selection. A release without such a qualifier
 is published as the normal stable GitHub Release.
 
-## Publish SNAPSHOTs
+## Publish SNAPSHOTs and Releases (GitLab Primary, Optional Maven Central)
 
-Central Portal supports publishing `*-SNAPSHOT` versions when SNAPSHOT publishing is enabled for
-the namespace. SNAPSHOTs are deployed through Maven's standard deploy flow to the Central Portal
-snapshots repository. This avoids the release-only staging path and works for all reactor modules,
-including standalone BOM modules.
+JFoundry publishes `*-SNAPSHOT` versions and stable releases to the public GitLab Package Registry
+(`huahill/jfoundry`, project `90939860`) as its primary distribution channel. Because a full JFoundry
+release spans 155 publishable modules (~2,200+ files even with required MD5/SHA1 checksums), it
+exceeds Maven Central's free 1,000-files/month organization limit. The `Release` workflow therefore
+publishes and verifies every release on GitLab Package Registry by default (`publish_central: false`)
+and keeps Maven Central publication behind an opt-in `publish_central` workflow input in case a
+higher Central quota or exemption becomes available later.
 
-Publish the current development version locally with:
+Publish the current development version locally with a `gitlab-maven` server entry configured in
+`~/.m2/settings.xml` using a `Deploy-Token` HTTP header:
 
 ```bash
 ./mvnw -T 1 -DskipTests -nsu deploy \
-  -DaltDeploymentRepository=jfoundry::https://central.sonatype.com/repository/maven-snapshots/ \
+  -DaltDeploymentRepository=gitlab-maven::https://gitlab.com/api/v4/projects/90939860/packages/maven \
   -Daether.connector.basic.parallelPut=false \
   -Daether.connector.basic.upstreamThreads=1 \
   -Daether.transport.http.maxConnectionsPerRoute=1
 ```
 
 `.mvn/maven.config` otherwise selects `-T 1C`. `-T 1` only publishes one reactor module at a time.
-Resolver still uploads that module's JAR, POM, sources, Javadoc, and checksums together: the
-default is `aether.connector.basic.parallelPut=true` with five upstream threads. Central Portal
-answers that burst with Cloudflare error 1015 (HTTP 429). `-nsu` avoids refreshing snapshot
-metadata while publishing. Requests made during an active block refresh the block, so wait for it
-to expire instead of retrying immediately.
-
 The current reactor version must end with `-SNAPSHOT`. Do not use the release workflow for
 SNAPSHOTs; it intentionally rejects SNAPSHOT versions.
 
-GitHub Actions publishes SNAPSHOTs through `.github/workflows/snapshot.yml`. It runs when `main`
-is pushed and can also be started manually from the Actions tab. The workflow verifies that the
-current root version is a SNAPSHOT before deploying. It installs the reactor locally, then publishes
-up to 20 modules per chunk in reactor order. Maven 4 uses `-N` with `-pl` to prevent selected
-aggregators from pulling their children into the same chunk. The workflow waits 60 seconds between
-successful chunks. On HTTP 429 or Cloudflare error 1015, it waits 10 minutes before retrying the
-affected chunk, with at most three attempts per chunk. Other deployment failures stop the workflow.
+GitHub Actions publishes SNAPSHOTs through `.github/workflows/snapshot.yml` using the
+`GITLAB_DEPLOY_TOKEN` secret in the `jfoundry` environment. It runs when `main` is pushed and can
+also be started manually from the Actions tab. The workflow verifies that the current root version
+is a SNAPSHOT before deploying. It installs the reactor locally, then publishes up to 20 modules per
+chunk in reactor order using Maven 4 `-N` with `-pl` so selected aggregators do not pull children
+into the same chunk.
 
-Each module becomes available as its snapshot metadata is updated. During a publish or after a
-partial failure, consumers can resolve modules from different builds under the same `-SNAPSHOT`
-version. Wait for the workflow to succeed before refreshing a full set of dependencies with `-U`.
-
-Consumers must add the Central Portal snapshots repository to resolve these versions:
+Consumers can resolve JFoundry SNAPSHOTs (and GitLab-mirrored releases) anonymously without
+credentials from the `huahill` GitLab group Maven endpoint:
 
 ```xml
 <repositories>
   <repository>
-    <id>central-portal-snapshots</id>
-    <url>https://central.sonatype.com/repository/maven-snapshots/</url>
+    <id>huahill-gitlab</id>
+    <url>https://gitlab.com/api/v4/groups/151749372/-/packages/maven</url>
     <releases>
-      <enabled>false</enabled>
+      <enabled>true</enabled>
     </releases>
     <snapshots>
       <enabled>true</enabled>
@@ -243,12 +201,11 @@ Consumers must add the Central Portal snapshots repository to resolve these vers
    with no prerelease suffix. A prerelease tag keeps its Maven qualifier.
 3. Pushing the stable tag starts `Dispatch stable release`. That workflow has no Central or signing
    secrets. It verifies that the tag is annotated and reachable from `main`, then starts the trusted
-   `Release` workflow on `main` with `release_tag` set to the tag. Approve `jfoundry-release-approval`
-   after reviewing the tagged build and acceptance results. The publish job rejects a run whose workflow ref
+   `Release` workflow on `main` with `release_tag` set to the tag. The publish job rejects a run whose workflow ref
    is not `refs/heads/main`, so publication always uses the reviewed workflow definition and then
    checks out the immutable tag as its source. Prerelease tags do not start the dispatcher. For a
    prerelease, or to retry a publication, manually run `Release` from the Actions page on `main`
-   with the exact `release_tag` and approve the environment again.
+   with the exact `release_tag`.
 4. Wait for the workflow to publish Central, verify public availability, upload and attest release
    evidence, and create the GitHub Release. The Release display title matches the immutable tag exactly,
    including its leading `v`; rerunning the workflow also restores that title if it was edited manually.

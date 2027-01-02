@@ -114,9 +114,16 @@ This composition model keeps the default footprint small while allowing the fram
 
 ## Minimal Setup
 
-Every application imports the runtime-neutral BOM, then adds only the starters and capability implementations it requires. A Spring Boot, Quarkus, or Helidon application additionally imports its matching runtime BOM; runtime BOMs manage their platform ecosystems and do not replace the JFoundry BOM.
+JFoundry releases (`2.1.0` and newer) and snapshots are published to the public `huahill` GitLab Package Registry (anonymous read access, no credentials required). Add the repository once, then import the runtime-neutral BOM and only the starters and capability implementations your application requires. A Spring Boot, Quarkus, or Helidon application additionally imports its matching runtime BOM; runtime BOMs manage their platform ecosystems and do not replace the JFoundry BOM.
 
 ```xml
+<repositories>
+    <repository>
+        <id>huahill-gitlab</id>
+        <url>https://gitlab.com/api/v4/groups/151749372/-/packages/maven</url>
+    </repository>
+</repositories>
+
 <dependencyManagement>
     <dependencies>
         <dependency>

@@ -7,6 +7,11 @@ on:
         description: Annotated release tag to publish, for example v1.0.0-RC1.
         required: true
         type: string
+      publish_central:
+        description: Also publish to Maven Central (GitLab Package Registry is always published).
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: release-${{ inputs.release_tag }}
@@ -21,17 +26,8 @@ permissions:
   id-token: write
 
 jobs:
-  approve:
-    name: Approve ${{ inputs.release_tag }}
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions: {}
-    environment: jfoundry-release-approval
-    steps:
-      - run: echo "Release approved."
-
   publish:
-    needs: approve
+    if: github.ref == 'refs/heads/main'
     env:
       RELEASE_TAG: ${{ inputs.release_tag }}
     name: Verify and publish Maven Central release
@@ -133,6 +129,39 @@ jobs:
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
           gpg-passphrase: GPG_PASSPHRASE
 
+      - name: Configure GitLab Package Registry credentials
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          path = Path.home() / ".m2" / "settings.xml"
+          tree = ET.parse(path)
+          root = tree.getroot()
+          ns = root.tag[:root.tag.index("}") + 1] if root.tag.startswith("{") else ""
+          if ns:
+              ET.register_namespace("", ns[1:-1])
+
+          servers = root.find(f"{ns}servers")
+          if servers is None:
+              servers = ET.SubElement(root, f"{ns}servers")
+          for existing in list(servers.findall(f"{ns}server")):
+              server_id = existing.find(f"{ns}id")
+              if server_id is not None and server_id.text == "gitlab-maven":
+                  servers.remove(existing)
+
+          server = ET.SubElement(servers, f"{ns}server")
+          ET.SubElement(server, f"{ns}id").text = "gitlab-maven"
+          configuration = ET.SubElement(server, f"{ns}configuration")
+          headers = ET.SubElement(configuration, f"{ns}httpHeaders")
+          prop = ET.SubElement(headers, f"{ns}property")
+          ET.SubElement(prop, f"{ns}name").text = "Deploy-Token"
+          ET.SubElement(prop, f"{ns}value").text = "${env.GITLAB_DEPLOY_TOKEN}"
+
+          ET.indent(tree, space="  ")
+          tree.write(path, encoding="utf-8", xml_declaration=True)
+          PY
+
       - name: Verify signed release artifacts
         env:
           GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
@@ -173,8 +202,33 @@ jobs:
             exit 1
           fi
 
+      - name: Check GitLab Package Registry publication
+        id: gitlab_publication
+        env:
+          RELEASE_VERSION: ${{ steps.release_source.outputs.version }}
+        run: |
+          set -euo pipefail
+
+          all_published=true
+          for artifact in jfoundry-parent jfoundry-lock-redisson-helidon; do
+            gitlab_pom_url="https://gitlab.com/api/v4/projects/90939860/packages/maven/io/github/huahill/${artifact}/${RELEASE_VERSION}/${artifact}-${RELEASE_VERSION}.pom"
+            gitlab_status="$(
+              curl --silent --show-error --output /dev/null --write-out '%{http_code}' --head "${gitlab_pom_url}"
+            )"
+            case "${gitlab_status}" in
+              200) ;;
+              404) all_published=false ;;
+              *)
+                echo "GitLab Package Registry lookup for ${artifact} returned unexpected HTTP status: ${gitlab_status}" >&2
+                exit 1
+                ;;
+            esac
+          done
+          echo "already_published=${all_published}" >> "${GITHUB_OUTPUT}"
+
       - name: Check Maven Central publication
         id: central_publication
+        if: inputs.publish_central == true
         env:
           RELEASE_VERSION: ${{ steps.release_source.outputs.version }}
         run: |
@@ -195,7 +249,7 @@ jobs:
 
       - name: Install Apache Maven 3 for Central publication
         id: maven_3
-        if: steps.central_publication.outputs.already_published != 'true'
+        if: steps.gitlab_publication.outputs.already_published != 'true' || (inputs.publish_central == true && steps.central_publication.outputs.already_published != 'true')
         env:
           MAVEN_3_VERSION: 3.9.16
           MAVEN_3_SHA512: 831a8591fe20c8243b1dbe7d71e3244f31d1665b0804b2e825e38cbbe5ce0cafb8338851f90780735568773e0a6cd07bbec107cda0b896b008b861075358b6f6
@@ -214,7 +268,7 @@ jobs:
 
       - name: Generate Maven 3 publication tree
         id: maven_3_tree
-        if: steps.central_publication.outputs.already_published != 'true'
+        if: steps.gitlab_publication.outputs.already_published != 'true' || (inputs.publish_central == true && steps.central_publication.outputs.already_published != 'true')
         run: |
           set -euo pipefail
 
@@ -225,9 +279,124 @@ jobs:
           bash "${generator}" "${publication_tree}" "${GITHUB_WORKSPACE}"
           echo "path=${publication_tree}" >> "${GITHUB_OUTPUT}"
 
+      - name: Publish GitLab Package Registry deployment
+        id: publish_gitlab
+        if: steps.gitlab_publication.outputs.already_published != 'true'
+        env:
+          GITLAB_DEPLOY_TOKEN: ${{ secrets.GITLAB_DEPLOY_TOKEN }}
+          RELEASE_VERSION: ${{ steps.release_source.outputs.version }}
+        run: |
+          set -euo pipefail
+          cd "${{ steps.maven_3_tree.outputs.path }}"
+
+          order_log="${RUNNER_TEMP}/gitlab-release-reactor-order.log"
+          module_log="${RUNNER_TEMP}/gitlab-module-deploy.log"
+          : > "${GITHUB_WORKSPACE}/gitlab-deploy.log"
+
+          "${{ steps.maven_3.outputs.executable }}" -B -T 1 -DskipTests -Denforcer.skip=true validate | tee "${order_log}"
+          mapfile -t artifacts < <(sed -nE 's/.*< [^:>]+:([^ >]+) >.*/\1/p' "${order_log}" | awk '!seen[$0]++')
+          if (( ${#artifacts[@]} == 0 )); then
+            echo "Could not read the Maven 3 reactor order for GitLab deployment." >&2
+            exit 1
+          fi
+
+          "${{ steps.maven_3.outputs.executable }}" -B -DskipTests -Denforcer.skip=true install
+
+          gitlab_base_url="https://gitlab.com/api/v4/projects/90939860/packages/maven"
+          retry_delays=(15 30 60)
+
+          for artifact in "${artifacts[@]}"; do
+            case "${artifact}" in
+              jfoundry-spring-integration-tests|jfoundry-quarkus-integration-tests|jfoundry-helidon-integration-tests)
+                continue
+                ;;
+            esac
+
+            pom_url="${gitlab_base_url}/io/github/huahill/${artifact}/${RELEASE_VERSION}/${artifact}-${RELEASE_VERSION}.pom"
+            metadata_url="${gitlab_base_url}/io/github/huahill/${artifact}/maven-metadata.xml"
+            pom_status="$(curl --silent --output /dev/null --write-out '%{http_code}' --head --connect-timeout 10 --max-time 20 "${pom_url}" || echo 000)"
+            if [[ "${pom_status}" == "200" ]]; then
+              metadata_body="$(curl --silent --connect-timeout 10 --max-time 20 "${metadata_url}" || true)"
+              if grep -Fq "<version>${RELEASE_VERSION}</version>" <<< "${metadata_body}"; then
+                echo "Skipping already-published GitLab module: ${artifact}" | tee -a "${GITHUB_WORKSPACE}/gitlab-deploy.log"
+                continue
+              fi
+            fi
+
+            attempt=1
+            max_attempts=$(( ${#retry_delays[@]} + 1 ))
+            while true; do
+              echo "Deploying ${artifact}:${RELEASE_VERSION} to GitLab Package Registry (attempt ${attempt}/${max_attempts})"
+              set +e
+              "${{ steps.maven_3.outputs.executable }}" -B -T 1 -DskipTests -Denforcer.skip=true -nsu \
+                -pl ":${artifact}" \
+                -DretryFailedDeploymentCount=5 \
+                -Daether.transport.http.retryHandler.count=5 \
+                -Daether.connector.basic.parallelPut=false \
+                -Daether.connector.basic.upstreamThreads=1 \
+                -Daether.transport.http.maxConnectionsPerRoute=1 \
+                "-DaltDeploymentRepository=gitlab-maven::${gitlab_base_url}" \
+                deploy 2>&1 | tee "${module_log}"
+              status="${PIPESTATUS[0]}"
+              set -e
+              cat "${module_log}" >> "${GITHUB_WORKSPACE}/gitlab-deploy.log"
+              if [[ "${status}" -eq 0 ]]; then
+                break
+              fi
+              if (( attempt >= max_attempts )); then
+                echo "Failed to deploy ${artifact} to GitLab after ${max_attempts} attempts." >&2
+                exit "${status}"
+              fi
+              if ! grep -Eiq 'status( code)?[=: ]+(429|500|502|503|504)([^0-9]|$)|Bad Gateway|Service Unavailable|Gateway Time-out|Connection reset|timed out' "${module_log}"; then
+                exit "${status}"
+              fi
+              delay="${retry_delays[attempt - 1]}"
+              echo "Transient GitLab error while deploying ${artifact} (attempt ${attempt}/${max_attempts}); retrying in ${delay}s."
+              sleep "${delay}"
+              attempt=$(( attempt + 1 ))
+            done
+          done
+
+          "${{ steps.maven_3.outputs.executable }}" -B -q clean
+
+      - name: Verify GitLab Package Registry publication
+        id: gitlab_publication_complete
+        env:
+          RELEASE_VERSION: ${{ steps.release_source.outputs.version }}
+        run: |
+          set -euo pipefail
+
+          for artifact in jfoundry-parent jfoundry-lock-redisson-helidon; do
+            gitlab_group_pom_url="https://gitlab.com/api/v4/groups/151749372/-/packages/maven/io/github/huahill/${artifact}/${RELEASE_VERSION}/${artifact}-${RELEASE_VERSION}.pom"
+            published=false
+            for attempt in $(seq 1 12); do
+              gitlab_status="$(
+                curl --silent --show-error --output /dev/null --write-out '%{http_code}' --head \
+                  --connect-timeout 5 --max-time 5 "${gitlab_group_pom_url}"
+              )"
+              case "${gitlab_status}" in
+                200)
+                  published=true
+                  break
+                  ;;
+                404) ;;
+                *)
+                  echo "GitLab group publication lookup for ${artifact} returned unexpected HTTP status: ${gitlab_status}" >&2
+                  exit 1
+                  ;;
+              esac
+              sleep 5
+            done
+            if [[ "${published}" != "true" ]]; then
+              echo "GitLab Package Registry did not expose io.github.huahill:${artifact}:${RELEASE_VERSION} via group 151749372." >&2
+              exit 1
+            fi
+          done
+          echo "published=true" >> "${GITHUB_OUTPUT}"
+
       - name: Publish Maven Central deployment
         id: publish_central
-        if: steps.central_publication.outputs.already_published != 'true'
+        if: inputs.publish_central == true && steps.central_publication.outputs.already_published != 'true'
         env:
           CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
           CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
@@ -247,7 +416,7 @@ jobs:
 
       - name: Record existing Maven Central publication
         id: record_existing_publication
-        if: steps.central_publication.outputs.already_published == 'true'
+        if: inputs.publish_central == true && steps.central_publication.outputs.already_published == 'true'
         env:
           RELEASE_VERSION: ${{ steps.release_source.outputs.version }}
         run: |
@@ -257,6 +426,7 @@ jobs:
 
       - name: Verify Maven Central publication
         id: central_publication_complete
+        if: inputs.publish_central == true
         env:
           RELEASE_VERSION: ${{ steps.release_source.outputs.version }}
         run: |
@@ -316,6 +486,8 @@ jobs:
           if-no-files-found: error
 
       - name: Assemble release evidence
+        env:
+          PUBLISH_CENTRAL: ${{ inputs.publish_central }}
         run: |
           set -euo pipefail
 
@@ -345,7 +517,15 @@ jobs:
             exit 1
           fi
           cp target/bom.json target/bom.xml release-evidence/sboms/
-          cp central-deploy.log release-evidence/central-deploy.log
+          if [[ -f central-deploy.log ]]; then
+            cp central-deploy.log release-evidence/central-deploy.log
+          else
+            printf 'Maven Central publication was skipped (publish_central=%s). Release was published to GitLab Package Registry (https://gitlab.com/api/v4/groups/151749372/-/packages/maven).\n' \
+              "${PUBLISH_CENTRAL}" > release-evidence/central-deploy.log
+          fi
+          if [[ -f gitlab-deploy.log ]]; then
+            cp gitlab-deploy.log release-evidence/gitlab-deploy.log
+          fi
           {
             echo "release_tag=${RELEASE_TAG}"
             echo "source_commit=$(git rev-parse HEAD)"
