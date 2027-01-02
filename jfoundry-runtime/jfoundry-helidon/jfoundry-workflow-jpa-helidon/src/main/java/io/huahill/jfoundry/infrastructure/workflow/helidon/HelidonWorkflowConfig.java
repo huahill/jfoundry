@@ -15,7 +15,6 @@ import java.util.regex.Pattern;
 /// Rejects unknown or flattened keys under {@code jfoundry.workflow.*} and invalid values at startup
 /// instead of silently falling back to defaults.
 public record HelidonWorkflowConfig(
-        String tablePrefix,
         Duration lease,
         boolean workerEnabled,
         int workerCapacity,
@@ -23,22 +22,17 @@ public record HelidonWorkflowConfig(
 ) {
 
     static final String PREFIX = "jfoundry.workflow.";
-    static final String TABLE_PREFIX_KEY = "jfoundry.workflow.table-prefix";
+    static final String REMOVED_TABLE_PREFIX_KEY = "jfoundry.workflow.table-prefix";
     static final String LEASE_KEY = "jfoundry.workflow.lease";
     static final String WORKER_ENABLED_KEY = "jfoundry.workflow.worker.enabled";
     static final String WORKER_CAPACITY_KEY = "jfoundry.workflow.worker.capacity";
     static final String WORKER_INTERVAL_KEY = "jfoundry.workflow.worker.interval";
 
     private static final Set<String> KNOWN_KEYS = Set.of(
-            TABLE_PREFIX_KEY, LEASE_KEY, WORKER_ENABLED_KEY, WORKER_CAPACITY_KEY, WORKER_INTERVAL_KEY);
-    private static final Pattern TABLE_PREFIX_PATTERN = Pattern.compile("(?:[A-Za-z_][A-Za-z_0-9]{0,29})?");
+            LEASE_KEY, WORKER_ENABLED_KEY, WORKER_CAPACITY_KEY, WORKER_INTERVAL_KEY);
     private static final Pattern SIMPLE_DURATION_PATTERN = Pattern.compile("^(-?\\d+)(ns|ms|s|m|h|d)$");
 
     public HelidonWorkflowConfig {
-        if (tablePrefix == null || !TABLE_PREFIX_PATTERN.matcher(tablePrefix).matches()) {
-            throw new IllegalArgumentException(
-                    TABLE_PREFIX_KEY + " must be empty or match [A-Za-z_][A-Za-z_0-9]{0,29}: " + tablePrefix);
-        }
         if (lease == null || !lease.isPositive()) {
             throw new IllegalArgumentException(LEASE_KEY + " must be a positive duration: " + lease);
         }
@@ -54,11 +48,14 @@ public record HelidonWorkflowConfig(
     public static HelidonWorkflowConfig from(Config config) {
         Objects.requireNonNull(config, "config must not be null");
         for (String name : config.getPropertyNames()) {
+            if (REMOVED_TABLE_PREFIX_KEY.equals(name)) {
+                throw new IllegalArgumentException(
+                        REMOVED_TABLE_PREFIX_KEY + " has been removed; configure jfoundry.schema.table-prefix instead");
+            }
             if (name.startsWith(PREFIX) && !KNOWN_KEYS.contains(name)) {
                 throw new IllegalArgumentException("Unknown workflow configuration property: " + name);
             }
         }
-        String tablePrefix = config.getOptionalValue(TABLE_PREFIX_KEY, String.class).orElse("jfoundry_");
         Duration lease = config.getOptionalValue(LEASE_KEY, String.class)
                 .map(raw -> parseDuration(LEASE_KEY, raw))
                 .orElse(Duration.ofMinutes(1));
@@ -67,7 +64,7 @@ public record HelidonWorkflowConfig(
         Duration workerInterval = config.getOptionalValue(WORKER_INTERVAL_KEY, String.class)
                 .map(raw -> parseDuration(WORKER_INTERVAL_KEY, raw))
                 .orElse(Duration.ofSeconds(1));
-        return new HelidonWorkflowConfig(tablePrefix, lease, workerEnabled, workerCapacity, workerInterval);
+        return new HelidonWorkflowConfig(lease, workerEnabled, workerCapacity, workerInterval);
     }
 
     static Duration parseDuration(String key, String raw) {

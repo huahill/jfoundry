@@ -26,7 +26,7 @@ class JdbcContractsIT {
 
     private void verify(String dialect, DriverManagerDataSource dataSource) throws Exception {
         SqlScripts.run(dataSource, "jfoundry/sql/inbox/common/create_inbox_message.sql",
-                "jfoundry/sql/outbox/" + dialect + "/create_outbox_event.sql",
+                "jfoundry/sql/outbox/" + dialect + "/create_outbox_message.sql",
                 "jfoundry/sql/workflow/" + dialect + "/create_workflow.sql");
         JdbcFixture fixture = dataSource::getConnection;
         try (var c = fixture.open(); var statement = c.createStatement()) {

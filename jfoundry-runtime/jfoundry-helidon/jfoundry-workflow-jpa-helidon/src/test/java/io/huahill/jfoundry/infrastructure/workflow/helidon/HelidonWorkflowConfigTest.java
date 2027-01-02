@@ -19,19 +19,16 @@ class HelidonWorkflowConfigTest {
     @Test
     void bindsDefaultsAndValidCustomValues() {
         var defaults = HelidonWorkflowConfig.from(mapConfig(Map.of()));
-        assertThat(defaults.tablePrefix()).isEqualTo("jfoundry_");
         assertThat(defaults.lease()).isEqualTo(Duration.ofSeconds(60));
         assertThat(defaults.workerEnabled()).isFalse();
         assertThat(defaults.workerCapacity()).isEqualTo(4);
         assertThat(defaults.workerInterval()).isEqualTo(Duration.ofSeconds(1));
 
         var custom = HelidonWorkflowConfig.from(mapConfig(Map.of(
-                "jfoundry.workflow.table-prefix", "ci_",
                 "jfoundry.workflow.lease", "2m",
                 "jfoundry.workflow.worker.enabled", "true",
                 "jfoundry.workflow.worker.capacity", "8",
                 "jfoundry.workflow.worker.interval", "PT0.25S")));
-        assertThat(custom.tablePrefix()).isEqualTo("ci_");
         assertThat(custom.lease()).isEqualTo(Duration.ofMinutes(2));
         assertThat(custom.workerEnabled()).isTrue();
         assertThat(custom.workerCapacity()).isEqualTo(8);
@@ -41,8 +38,7 @@ class HelidonWorkflowConfigTest {
     @Test
     void rejectsInvalidValuesAndUnknownOrFlattenedKeys() {
         List<Map<String, String>> invalidCases = List.of(
-                Map.of("jfoundry.workflow.table-prefix", "123_bad"),
-                Map.of("jfoundry.workflow.table-prefix", "bad-prefix"),
+                Map.of("jfoundry.workflow.table-prefix", "ci_"),
                 Map.of("jfoundry.workflow.lease", "0s"),
                 Map.of("jfoundry.workflow.lease", "-5s"),
                 Map.of("jfoundry.workflow.lease", "not-a-duration"),

@@ -31,7 +31,7 @@ public final class JdbcTransactionContract {
                             "SELECT id FROM jfoundry_tck_probe WHERE id = 10", row -> row.getInt(1)).isEmpty()));
                 }
             }
-            access.execute(sql -> sql.write("DELETE FROM jfoundry_outbox_event WHERE event_id = ?", "tx"));
+            access.execute(sql -> sql.write("DELETE FROM jfoundry_outbox_message WHERE event_id = ?", "tx"));
             c.commit();
         }
     }

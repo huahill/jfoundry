@@ -36,16 +36,18 @@ class HelidonJpaOutboxMessageStoreProducerTest {
 
         OutboxMessageStore defaultStore = producer.outboxMessageStore(unusedEntityManager, mapConfig(Map.of()));
         assertThat(defaultStore).isInstanceOf(JdbcOutboxMessageStore.class);
-        assertThat(((JdbcOutboxMessageStore) defaultStore).tableName()).isEqualTo("jfoundry_outbox_event");
+        assertThat(((JdbcOutboxMessageStore) defaultStore).tableName()).isEqualTo("jfoundry_outbox_message");
 
         OutboxMessageStore customStore = producer.outboxMessageStore(
-                unusedEntityManager, mapConfig(Map.of("jfoundry.outbox.table-prefix", "ci_")));
-        assertThat(((JdbcOutboxMessageStore) customStore).tableName()).isEqualTo("ci_outbox_event");
+                unusedEntityManager, mapConfig(Map.of("jfoundry.schema.table-prefix", "ci_")));
+        assertThat(((JdbcOutboxMessageStore) customStore).tableName()).isEqualTo("ci_outbox_message");
 
         assertThatIllegalArgumentException().isThrownBy(() -> producer.outboxMessageStore(
                 unusedEntityManager, mapConfig(Map.of("jfoundry.outbox.table-name", "legacy_outbox"))));
         assertThatIllegalArgumentException().isThrownBy(() -> producer.outboxMessageStore(
-                unusedEntityManager, mapConfig(Map.of("jfoundry.outbox.table-prefix", "bad-prefix"))));
+                unusedEntityManager, mapConfig(Map.of("jfoundry.outbox.table-prefix", "ci_"))));
+        assertThatIllegalArgumentException().isThrownBy(() -> producer.outboxMessageStore(
+                unusedEntityManager, mapConfig(Map.of("jfoundry.schema.table-prefix", "bad-prefix"))));
     }
 
     private static Config mapConfig(Map<String, String> values) {

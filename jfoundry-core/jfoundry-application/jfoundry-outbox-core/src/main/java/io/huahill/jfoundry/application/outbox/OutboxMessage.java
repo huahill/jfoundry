@@ -8,7 +8,7 @@ import java.time.Instant;
 
 /// Outbox SPI data object plus state-machine methods.
 /// <p>
-/// Fields correspond to {@code jfoundry_outbox_event}, but this class carries no
+/// Fields correspond to {@code jfoundry_outbox_message}, but this class carries no
 /// ORM annotations. Concrete persistence implementations own table names,
 /// primary-key strategy, and storage mapping, for example {@code OutboxData} in
 /// the MyBatis-Plus adapter.

@@ -1,11 +1,6 @@
 {
   "groups": [
     {
-      "name": "jfoundry.outbox",
-      "type": "io.huahill.jfoundry.autoconfigure.outbox.JfoundryOutboxProperties",
-      "sourceType": "io.huahill.jfoundry.autoconfigure.outbox.JfoundryOutboxProperties"
-    },
-    {
       "name": "jfoundry.outbox.dispatcher",
       "type": "io.huahill.jfoundry.autoconfigure.outbox.dispatcher.OutboxDispatcherProperties",
       "sourceType": "io.huahill.jfoundry.autoconfigure.outbox.dispatcher.OutboxDispatcherProperties"
@@ -20,12 +15,6 @@
     }
   ],
   "properties": [
-    {
-      "name": "jfoundry.outbox.table-prefix",
-      "type": "java.lang.String",
-      "defaultValue": "jfoundry_",
-      "description": "SQL table prefix for the Outbox table (<prefix>outbox_event). Must be empty or match [A-Za-z_][A-Za-z_0-9]{0,29}."
-    },
     {
       "name": "jfoundry.outbox.dispatcher.enabled",
       "type": "java.lang.Boolean",

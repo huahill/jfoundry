@@ -65,7 +65,7 @@ Quarkus 通过 SmallRye `@ConfigMapping`（`QuarkusIdempotencyConfig`）绑定�
 
 | 配置键 | 默认值 | 校验规则 |
 |---|---|---|
-| `jfoundry.idempotency.table-prefix` | `jfoundry_` | 匹配 `(?:[A-Za-z_][A-Za-z_0-9]{0,29})?`（派生 `<prefix>idempotency_record`） |
+| `jfoundry.schema.table-prefix` | `jfoundry_` | 框架统一表前缀，匹配 `(?:[A-Za-z_][A-Za-z_0-9]{0,29})?`（派生 `<prefix>idempotency_record`） |
 | `jfoundry.idempotency.default-lease` | `60s` | 正时长 |
 | `jfoundry.idempotency.default-retention` | `7d` | 正时长 |
 

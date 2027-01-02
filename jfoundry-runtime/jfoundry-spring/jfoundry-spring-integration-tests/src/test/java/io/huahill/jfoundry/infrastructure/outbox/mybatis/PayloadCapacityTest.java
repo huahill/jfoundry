@@ -34,7 +34,7 @@ class PayloadCapacityTest {
 
     @BeforeEach
     void cleanDb(@Autowired org.springframework.jdbc.core.JdbcTemplate jdbc) {
-        jdbc.update("DELETE FROM jfoundry_outbox_event");
+        jdbc.update("DELETE FROM jfoundry_outbox_message");
     }
 
     @Test

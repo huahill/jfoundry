@@ -20,14 +20,14 @@ public final class OutboxSchemaContract {
 
     private static final DialectScript MYSQL_CREATE = new DialectScript(
             "mysql",
-            "jfoundry/sql/outbox/mysql/create_outbox_event.sql",
-            "557e480357039dd7129f97589c4b5f318ee12bf3c106df0c6957ecc27cbb195a",
+            "jfoundry/sql/outbox/mysql/create_outbox_message.sql",
+            "181d7f0f5d5ebde7eb09aef44353d81ebf1ba969f8a00f254f11d43c4e3b58bf",
             8, false, true);
 
     private static final DialectScript PG_CREATE = new DialectScript(
             "postgresql",
-            "jfoundry/sql/outbox/postgresql/create_outbox_event.sql",
-            "369f761bbce424272fea3944c7817d5b376e7542083e6f7d1fca44a380293e8b",
+            "jfoundry/sql/outbox/postgresql/create_outbox_message.sql",
+            "e4fd96eb95de689c33fd6dddb4bfcf9dc2acefe0cf7f5ea48af9d1563c2673a0",
             14, false, true);
 
     private static final SchemaDefinition DEFINITION = build();
@@ -43,11 +43,11 @@ public final class OutboxSchemaContract {
         var requirements = new ArrayList<SchemaRequirement>();
         var v001Reqs = new ArrayList<String>();
 
-        String tableId = "outbox.table.outbox_event";
+        String tableId = "outbox.table.outbox_message";
         requirements.add(new SchemaRequirement(
                 tableId, SchemaCapabilities.OUTBOX, "V001", RequirementNecessity.REQUIRED,
                 new SchemaObjectSpec.TableSpec(JdbcOutboxMessageStore.LOGICAL_TABLE),
-                "Outbox event table",
+                "Outbox message table",
                 "Transactional outbox recording and dispatch fail without the outbox table.",
                 STEP_V001_CREATE_TABLE));
         v001Reqs.add(tableId);
@@ -56,7 +56,7 @@ public final class OutboxSchemaContract {
         requirements.add(new SchemaRequirement(
                 pkId, SchemaCapabilities.OUTBOX, "V001", RequirementNecessity.REQUIRED,
                 new SchemaObjectSpec.PrimaryKeySpec(JdbcOutboxMessageStore.LOGICAL_TABLE, List.of("event_id")),
-                "Primary key (event_id) on outbox_event",
+                "Primary key (event_id) on outbox_message",
                 "Outbox settlement and deduplication require primary key on event_id.",
                 STEP_V001_CREATE_TABLE));
         v001Reqs.add(pkId);
@@ -100,7 +100,7 @@ public final class OutboxSchemaContract {
                 List.of(),
                 v001Reqs,
                 Map.of("mysql", MYSQL_CREATE, "postgresql", PG_CREATE),
-                "Install the outbox table from jfoundry/sql/outbox/{mysql,postgresql}/create_outbox_event.sql.");
+                "Install the outbox table from jfoundry/sql/outbox/{mysql,postgresql}/create_outbox_message.sql.");
 
         return new SchemaDefinition(
                 SchemaCapabilities.OUTBOX,

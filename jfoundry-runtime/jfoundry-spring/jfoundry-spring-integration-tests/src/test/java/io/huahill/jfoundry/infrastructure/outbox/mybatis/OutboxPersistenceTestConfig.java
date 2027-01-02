@@ -21,7 +21,7 @@ public class OutboxPersistenceTestConfig {
         return new EmbeddedDatabaseBuilder()
                 .setType(EmbeddedDatabaseType.H2)
                 .setName("jfoundry-outbox-test")
-                .addScript("classpath:outbox_event.sql")
+                .addScript("classpath:outbox_message.sql")
                 .build();
     }
 

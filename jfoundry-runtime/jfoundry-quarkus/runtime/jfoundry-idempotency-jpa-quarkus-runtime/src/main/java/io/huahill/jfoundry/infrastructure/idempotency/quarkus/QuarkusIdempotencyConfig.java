@@ -1,6 +1,5 @@
 package io.huahill.jfoundry.infrastructure.idempotency.quarkus;
 
-import io.huahill.jfoundry.infrastructure.jdbc.TablePrefix;
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
 
@@ -14,10 +13,6 @@ import java.util.Objects;
 @ConfigMapping(prefix = "jfoundry.idempotency")
 public interface QuarkusIdempotencyConfig {
 
-    /// SQL table prefix for the idempotency table ({@code <prefix>idempotency_record}).
-    @WithDefault("jfoundry_")
-    String tablePrefix();
-
     /// Default positive lease duration for {@code IN_PROGRESS} claims.
     @WithDefault("PT60S")
     Duration defaultLease();
@@ -29,12 +24,6 @@ public interface QuarkusIdempotencyConfig {
     /// Validates bound idempotency configuration values fail-fast at startup.
     static void validate(QuarkusIdempotencyConfig config) {
         Objects.requireNonNull(config, "config must not be null");
-        String tablePrefix = config.tablePrefix();
-        if (!TablePrefix.isValid(tablePrefix)) {
-            throw new IllegalArgumentException(
-                    "jfoundry.idempotency.table-prefix must be empty or match [A-Za-z_][A-Za-z_0-9]{0,29}: "
-                            + tablePrefix);
-        }
         Duration lease = config.defaultLease();
         if (lease == null || !lease.isPositive()) {
             throw new IllegalArgumentException(

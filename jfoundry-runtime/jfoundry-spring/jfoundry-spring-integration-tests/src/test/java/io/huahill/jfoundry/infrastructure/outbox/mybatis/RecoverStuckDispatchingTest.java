@@ -40,7 +40,7 @@ class RecoverStuckDispatchingTest {
 
     @BeforeEach
     void cleanDb() {
-        jdbc.update("DELETE FROM jfoundry_outbox_event");
+        jdbc.update("DELETE FROM jfoundry_outbox_message");
     }
 
     @Test
@@ -52,7 +52,7 @@ class RecoverStuckDispatchingTest {
         repository.claimDispatchable(1, "pod-stuck");
 
         // Manually age claimedAt to 10 minutes ago (simulating pod crash during DISPATCHING).
-        jdbc.update("UPDATE jfoundry_outbox_event SET claimed_at = ? WHERE event_id = ?",
+        jdbc.update("UPDATE jfoundry_outbox_message SET claimed_at = ? WHERE event_id = ?",
                 java.sql.Timestamp.from(Instant.now().minus(Duration.ofMinutes(10))), "evt-stuck");
 
         // Recover with 5-minute cutoff: claimedAt=now-10m is strictly older than now-5m.
@@ -61,7 +61,7 @@ class RecoverStuckDispatchingTest {
         assertThat(recovered).isEqualTo(1);
 
         // Verify record is back to PENDING and claim columns cleared.
-        var reset = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_event WHERE event_id = ?", "evt-stuck");
+        var reset = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_message WHERE event_id = ?", "evt-stuck");
         assertThat(reset.get("status")).isEqualTo(OutboxMessageStatus.PENDING.name());
         assertThat(reset.get("claimed_at")).isNull();
         assertThat(reset.get("claimed_by")).isNull();
@@ -80,7 +80,7 @@ class RecoverStuckDispatchingTest {
 
         assertThat(recovered).isZero();
 
-        var untouched = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_event WHERE event_id = ?", "evt-fresh");
+        var untouched = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_message WHERE event_id = ?", "evt-fresh");
         assertThat(untouched.get("status")).isEqualTo(OutboxMessageStatus.DISPATCHING.name());
         assertThat(untouched.get("claimed_by")).isEqualTo("pod-fresh");
     }

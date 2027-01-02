@@ -15,7 +15,7 @@ class H2ContractsTest {
         String url = "jdbc:h2:mem:" + UUID.randomUUID() + ";MODE=PostgreSQL";
         JdbcFixture db = () -> DriverManager.getConnection(url);
         try (var connection = db.open(); var statement = connection.createStatement()) {
-            for (String path : List.of("inbox/common/create_inbox_message", "outbox/postgresql/create_outbox_event",
+            for (String path : List.of("inbox/common/create_inbox_message", "outbox/postgresql/create_outbox_message",
                     "workflow/postgresql/create_workflow")) {
                 try (var stream = getClass().getResourceAsStream("/jfoundry/sql/" + path + ".sql")) {
                     assertNotNull(stream);

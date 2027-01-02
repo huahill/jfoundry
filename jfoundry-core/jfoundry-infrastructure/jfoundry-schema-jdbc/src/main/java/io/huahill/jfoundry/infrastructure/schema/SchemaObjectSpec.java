@@ -14,7 +14,7 @@ public sealed interface SchemaObjectSpec
                 SchemaObjectSpec.UniqueConstraintSpec,
                 SchemaObjectSpec.IndexSpec {
 
-    /// Logical table suffix (without prefix), e.g. {@code workflow_task} or {@code outbox_event}.
+    /// Logical table suffix (without prefix), e.g. {@code workflow_task} or {@code outbox_message}.
     String logicalTable();
 
     /// Requires a physical table {@code <prefix><logicalTable>} to exist.

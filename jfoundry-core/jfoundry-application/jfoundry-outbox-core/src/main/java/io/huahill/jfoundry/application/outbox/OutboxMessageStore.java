@@ -28,7 +28,7 @@ public interface OutboxMessageStore {
     /// concurrent claimers. The recommended implementation first pages
     /// dispatchable candidates, then performs a CAS update for each candidate:
     /// <pre>
-    /// UPDATE jfoundry_outbox_event
+    /// UPDATE jfoundry_outbox_message
     ///   SET status = 'DISPATCHING', claimed_at = CURRENT_TIMESTAMP,
     ///       claimed_by = #{claimerId}, claim_token = #{claimToken}
     ///   WHERE event_id = #{eventId}
@@ -59,7 +59,7 @@ public interface OutboxMessageStore {
     /// <p>
     /// Implementations typically use SQL similar to:
     /// <pre>
-    /// UPDATE jfoundry_outbox_event
+    /// UPDATE jfoundry_outbox_message
     ///   SET status = 'PENDING', claimed_at = NULL, claimed_by = NULL, claim_token = NULL
     ///   WHERE status = 'DISPATCHING' AND claimed_at &lt; #{cutoff};
     /// </pre>

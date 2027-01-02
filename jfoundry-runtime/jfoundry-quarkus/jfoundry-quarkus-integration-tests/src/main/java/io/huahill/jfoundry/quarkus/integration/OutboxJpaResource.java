@@ -49,7 +49,7 @@ public class OutboxJpaResource {
 
         return transactionRunner.call(() -> {
             Object status = entityManager.createNativeQuery("""
-                    select status from jfoundry_outbox_event where event_id = ?1
+                    select status from jfoundry_outbox_message where event_id = ?1
                     """)
                     .setParameter(1, eventId)
                     .getSingleResult();
@@ -71,7 +71,7 @@ public class OutboxJpaResource {
                 Instant.now())));
         outboxDispatcher.dispatch(10);
         return transactionRunner.call(() -> String.valueOf(entityManager.createNativeQuery("""
-                select status from jfoundry_outbox_event where event_id = ?1
+                select status from jfoundry_outbox_message where event_id = ?1
                 """)
                 .setParameter(1, eventId)
                 .getSingleResult()));

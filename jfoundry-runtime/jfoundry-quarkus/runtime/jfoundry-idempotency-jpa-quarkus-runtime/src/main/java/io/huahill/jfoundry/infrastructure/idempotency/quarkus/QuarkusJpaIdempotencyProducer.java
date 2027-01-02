@@ -5,7 +5,9 @@ import io.huahill.jfoundry.application.idempotency.IdempotencyPayloadSerializer;
 import io.huahill.jfoundry.application.idempotency.IdempotencyStore;
 import io.huahill.jfoundry.application.transaction.TransactionRunner;
 import io.huahill.jfoundry.infrastructure.idempotency.jdbc.JdbcIdempotencyStore;
+import io.huahill.jfoundry.infrastructure.jdbc.TablePrefix;
 import io.huahill.jfoundry.infrastructure.persistence.jpa.JpaConnectionAccess;
+import io.huahill.jfoundry.infrastructure.schema.quarkus.QuarkusSchemaConfig;
 import io.quarkus.arc.DefaultBean;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -27,9 +29,13 @@ public final class QuarkusJpaIdempotencyProducer {
     @Produces
     @DefaultBean
     @Singleton
-    JdbcIdempotencyStore idempotencyStore(EntityManager entityManager, QuarkusIdempotencyConfig config) {
+    JdbcIdempotencyStore idempotencyStore(EntityManager entityManager,
+                                          QuarkusIdempotencyConfig config,
+                                          QuarkusSchemaConfig schemaConfig) {
         QuarkusIdempotencyConfig.validate(config);
-        return new JdbcIdempotencyStore(new JpaConnectionAccess(entityManager), config.tablePrefix());
+        return new JdbcIdempotencyStore(
+                new JpaConnectionAccess(entityManager),
+                TablePrefix.validate(schemaConfig.tablePrefix()));
     }
 
     @Produces

@@ -64,14 +64,32 @@ public final class OrderRepository
 使用只接收 `EntityManager` 的构造器构建的仓储仍可在 JVM 上运行，但原生镜像分析无法解析这些调用，
 原生构建会失败。Spring Boot 和 Helidon 的仓储装配不变。
 
+## Outbox 表名重命名与统一框架表前缀
+
+1. **重命名 Outbox 表**：JDBC Outbox 逻辑表名由 `outbox_event` 重命名为 `outbox_message`（默认物理表名
+   `jfoundry_outbox_message`），与 `OutboxMessage` 和 `jfoundry_inbox_message` 保持一致。
+   - 在启动升级后的应用之前，通过应用迁移将现有 Outbox 表从 `<prefix>outbox_event` 重命名为
+     `<prefix>outbox_message`。
+   - 将 SQL 模板路径引用由 `jfoundry/sql/outbox/{mysql,postgresql}/create_outbox_event.sql` 更新为
+     `jfoundry/sql/outbox/{mysql,postgresql}/create_outbox_message.sql`。
+   - 更新直接引用 `jfoundry_outbox_event` 或表结构契约项 `outbox.table.outbox_event`
+     （现为 `outbox.table.outbox_message`）的自定义查询与测试。
+2. **统一表前缀到 `jfoundry.schema.table-prefix`**：Spring Boot、Quarkus 与 Helidon MP 均已移除按能力拆分的
+   `jfoundry.workflow.table-prefix`、`jfoundry.outbox.table-prefix`、`jfoundry.inbox.table-prefix` 与
+   `jfoundry.idempotency.table-prefix` 配置，确保同一应用内所有框架表共用单一前缀。
+   - 将上述按能力前缀配置统一替换为单一的 `jfoundry.schema.table-prefix`（默认 `jfoundry_`）。
+   - 若历史环境在同一数据库中为不同能力配置了不同前缀，请在升级前先通过迁移统一为同一前缀。
+
 ## 统一表前缀与启动期表结构校验
 
-四项 JDBC 存储能力（`workflow`、`outbox`、`inbox` 与 `idempotency`）现已统一通过 `table-prefix`
-（默认 `jfoundry_`）派生表名，并在启动期默认执行只读表结构校验：
+四项 JDBC 存储能力（`workflow`、`outbox`、`inbox` 与 `idempotency`）统一通过
+`jfoundry.schema.table-prefix`（默认 `jfoundry_`）派生表名，并在启动期默认执行只读表结构校验：
 
-1. **替换已移除的 `table-name` 配置**：
-   - 将 `jfoundry.outbox.table-name` 替换为 `jfoundry.outbox.table-prefix`（物理表 `<prefix>outbox_event`）。
-   - 将 `jfoundry.idempotency.table-name` 替换为 `jfoundry.idempotency.table-prefix`（物理表 `<prefix>idempotency_record`）。
+1. **替换已移除的 `table-name` 与按能力 `table-prefix` 配置**：
+   - 将 `jfoundry.outbox.table-name`、`jfoundry.idempotency.table-name` 以及
+     `jfoundry.{workflow,outbox,inbox,idempotency}.table-prefix` 统一替换为
+     `jfoundry.schema.table-prefix`（派生 `<prefix>workflow*`、`<prefix>outbox_message`、
+     `<prefix>inbox_message`、`<prefix>idempotency_record` 与 `<prefix>schema_history`）。
    - 若历史环境使用了不符合 `<prefix><suffix>` 规则的自定义表名，请在升级前通过应用迁移调整表名或对齐前缀。
 2. **更新直接构造 JDBC 存储的代码**：
    - `JdbcOutboxMessageStore` 与 `JdbcIdempotencyStore` 构造器参数已改为 `tablePrefix`（例如

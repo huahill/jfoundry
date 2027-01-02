@@ -46,7 +46,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         "jfoundry.outbox.dispatcher.enabled=false",
         "jfoundry.outbox.dispatcher.batch-size=100",
         "spring.datasource.url=jdbc:h2:mem:jfoundry-dispatcher-concurrency-test;DB_CLOSE_DELAY=-1",
-        "spring.sql.init.schema-locations=classpath:outbox_event.sql,classpath:jfoundry/sql/inbox/common/create_inbox_message.sql"
+        "spring.sql.init.schema-locations=classpath:outbox_message.sql,classpath:jfoundry/sql/inbox/common/create_inbox_message.sql"
 })
 class DispatcherConcurrencyIntegrationTest {
 
@@ -67,7 +67,7 @@ class DispatcherConcurrencyIntegrationTest {
 
     @BeforeEach
     void cleanDb() {
-        jdbc.update("DELETE FROM jfoundry_outbox_event");
+        jdbc.update("DELETE FROM jfoundry_outbox_message");
     }
 
     @Test
@@ -140,7 +140,7 @@ class DispatcherConcurrencyIntegrationTest {
         assertThat(sender.seenPayloads).hasSize(20);
 
         // No record left in claimable state.
-        var check = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_event WHERE event_id = ?", "evt-0");
+        var check = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_message WHERE event_id = ?", "evt-0");
         assertThat(check.get("status")).isEqualTo("PUBLISHED");
     }
 

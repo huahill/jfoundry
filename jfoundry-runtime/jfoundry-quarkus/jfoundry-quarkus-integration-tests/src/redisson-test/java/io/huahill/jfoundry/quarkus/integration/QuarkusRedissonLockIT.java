@@ -61,7 +61,7 @@ class QuarkusRedissonLockIT {
                     "workflow/postgresql/create_workflow.sql",
                     "inbox/common/create_inbox_message.sql",
                     "idempotency/postgresql/create_idempotency_record.sql",
-                    "outbox/postgresql/create_outbox_event.sql")) {
+                    "outbox/postgresql/create_outbox_message.sql")) {
                 try (var in = QuarkusRedissonLockIT.class.getResourceAsStream("/jfoundry/sql/" + path)) {
                     assertThat(in).as("SQL template %s", path).isNotNull();
                     String content = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)

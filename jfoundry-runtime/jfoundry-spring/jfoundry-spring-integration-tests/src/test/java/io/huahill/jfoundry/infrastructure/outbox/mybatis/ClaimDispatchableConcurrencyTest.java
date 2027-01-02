@@ -43,7 +43,7 @@ class ClaimDispatchableConcurrencyTest {
 
     @BeforeEach
     void cleanDb() {
-        jdbc.update("DELETE FROM jfoundry_outbox_event");
+        jdbc.update("DELETE FROM jfoundry_outbox_message");
     }
 
     @Test

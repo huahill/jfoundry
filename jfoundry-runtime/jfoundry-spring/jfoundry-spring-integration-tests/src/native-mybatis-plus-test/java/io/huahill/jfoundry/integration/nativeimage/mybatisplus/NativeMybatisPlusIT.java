@@ -78,7 +78,7 @@ class NativeMybatisPlusIT {
              var statement = connection.createStatement()) {
             for (String resource : java.util.List.of(
                     "/jfoundry/sql/workflow/postgresql/create_workflow.sql",
-                    "/jfoundry/sql/outbox/postgresql/create_outbox_event.sql",
+                    "/jfoundry/sql/outbox/postgresql/create_outbox_message.sql",
                     "/jfoundry/sql/inbox/common/create_inbox_message.sql",
                     "/jfoundry/sql/idempotency/postgresql/create_idempotency_record.sql")) {
                 try (var ddl = NativeMybatisPlusIT.class.getResourceAsStream(resource)) {

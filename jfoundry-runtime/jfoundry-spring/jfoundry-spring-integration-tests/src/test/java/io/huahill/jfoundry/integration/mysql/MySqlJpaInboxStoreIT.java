@@ -55,7 +55,7 @@ class MySqlJpaInboxStoreIT {
         registry.add("spring.datasource.driver-class-name", mysql::getDriverClassName);
         registry.add("spring.sql.init.mode", () -> "always");
         registry.add("spring.sql.init.schema-locations", () ->
-                "classpath:jfoundry/sql/outbox/mysql/create_outbox_event.sql,"
+                "classpath:jfoundry/sql/outbox/mysql/create_outbox_message.sql,"
                         + "classpath:jfoundry/sql/inbox/common/create_inbox_message.sql,"
                         + "classpath:jfoundry/sql/idempotency/mysql/create_idempotency_record.sql");
     }

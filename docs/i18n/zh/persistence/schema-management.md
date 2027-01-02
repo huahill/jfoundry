@@ -45,15 +45,12 @@ JFoundry 从不将 SQL 模板放到 Flyway 默认的 `db/migration` 路径下，
 
 ## 统一表前缀
 
-四项 JDBC 存储能力统一使用 `table-prefix` 配置项，不再支持直接覆盖完整物理表名：
-
-- `jfoundry.workflow.table-prefix`（默认 `jfoundry_`）
-- `jfoundry.outbox.table-prefix`（默认 `jfoundry_`）
-- `jfoundry.inbox.table-prefix`（默认 `jfoundry_`）
-- `jfoundry.idempotency.table-prefix`（默认 `jfoundry_`）
+所有框架 JDBC 存储能力（`workflow`、`outbox`、`inbox`、`idempotency` 以及 `schema_history`）统一共用单一配置项
+`jfoundry.schema.table-prefix`（默认 `jfoundry_`），不再支持按能力分别配置表前缀或覆盖完整物理表名，避免同一应用内不同能力使用不一致前缀。
+配置已移除的 `jfoundry.{workflow,outbox,inbox,idempotency}.table-prefix` 会在启动期直接报错。
 
 合法前缀须匹配 `(?:[A-Za-z_][A-Za-z_0-9]{0,29})?`（空字符串或最长 30 字符的 ASCII 标识符）。
-各项存储及其迁移历史表均从前缀派生（如 `<prefix>outbox_event`、`<prefix>inbox_message`、
+各项存储及其迁移历史表均从该前缀派生（如 `<prefix>outbox_message`、`<prefix>inbox_message`、
 `<prefix>idempotency_record`、`<prefix>workflow*` 以及 `<prefix>schema_history`）。
 
 ## 在线 DDL 基线、互斥锁与共存
@@ -82,9 +79,11 @@ Spring Boot（`SchemaProperties`）、Quarkus（`QuarkusSchemaConfig`）与 Heli
 
 | 配置项 | 默认值 | 说明 |
 |---|---|---|
+| `jfoundry.schema.table-prefix` | `jfoundry_` | 所有框架表统一使用的 SQL 表前缀（`<prefix>workflow*`、`<prefix>outbox_message`、`<prefix>inbox_message`、`<prefix>idempotency_record`、`<prefix>schema_history`）。 |
 | `jfoundry.schema.migration.mode` | `MANUAL` | 全局迁移模式：`MANUAL`、`AUTO_SAFE` 或 `AUTO`。 |
 | `jfoundry.schema.validation.fail-on-recommended` | `false` | 缺失 `RECOMMENDED` 项时是否阻断启动。 |
-| `jfoundry.schema.lock.timeout` | `30s` | 获取数据库迁移咨询锁的最大等待时长。 |
+| `jfoundry.schema.lock-timeout` | `30s` | 获取数据库迁移咨询锁的最大等待时长。 |
+| `jfoundry.schema.statement-timeout` | `120s` | 自动迁移单条 DDL 语句的最大执行时长。 |
 | `jfoundry.schema.capabilities.<cap>.migration.mode` | 全局模式 | 按能力覆盖迁移模式（`workflow`、`outbox`、`inbox`、`idempotency`），仅允许收紧。 |
 | `jfoundry.schema.capabilities.<cap>.validation.fail-on-recommended` | 全局设置 | 按能力覆盖推荐项严格程度，仅允许收紧。 |
 
@@ -117,5 +116,6 @@ String dbaSql = SchemaReportRenderer.renderDbaSql(
         outcome.report(), outcome.plan());
 ```
 
-可复制的全量建表模板与不可变增量脚本继续随框架 JAR 分发在 `jfoundry/sql/{capability}/{database}/`
-（及 `migrations/` 子目录，如 `jfoundry/sql/workflow/{mysql,postgresql}/migrations/V002__add_workflow_task_indexes.sql`）。
+可复制的全量建表模板与不可变增量脚本统一随各能力的 `jfoundry-{workflow,outbox,inbox,idempotency}-jdbc` JAR 分发在
+`jfoundry/sql/{capability}/{database}/`（及 `migrations/` 子目录，如
+`jfoundry/sql/workflow/{mysql,postgresql}/migrations/V002__add_workflow_task_indexes.sql`）。

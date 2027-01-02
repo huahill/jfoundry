@@ -6,6 +6,7 @@ import io.huahill.jfoundry.application.idempotency.IdempotencyStore;
 import io.huahill.jfoundry.application.transaction.TransactionRunner;
 import io.huahill.jfoundry.infrastructure.idempotency.jdbc.JdbcIdempotencyStore;
 import io.huahill.jfoundry.infrastructure.persistence.jpa.JpaConnectionAccess;
+import io.huahill.jfoundry.infrastructure.schema.helidon.HelidonSchemaConfig;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.context.Dependent;
 import jakarta.enterprise.context.Initialized;
@@ -32,11 +33,12 @@ public class HelidonJpaIdempotencyProducer {
     @Produces
     @Singleton
     JdbcIdempotencyStore idempotencyStore(Config config) {
-        var settings = HelidonIdempotencyConfig.from(config);
+        HelidonIdempotencyConfig.from(config);
+        String tablePrefix = HelidonSchemaConfig.from(config).tablePrefix();
         // The Helidon JTA wrapper does not implement the JPA 3.2 connection callback.
         return new JdbcIdempotencyStore(
                 new JpaConnectionAccess(() -> (EntityManager) manager.getDelegate()),
-                settings.tablePrefix());
+                tablePrefix);
     }
 
     @Produces

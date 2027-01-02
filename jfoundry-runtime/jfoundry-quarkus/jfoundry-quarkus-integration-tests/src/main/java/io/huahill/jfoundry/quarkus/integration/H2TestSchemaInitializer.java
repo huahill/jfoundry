@@ -21,7 +21,7 @@ public class H2TestSchemaInitializer {
 
     private static final List<String> SCRIPTS = List.of(
             "jfoundry/sql/workflow/postgresql/create_workflow.sql",
-            "jfoundry/sql/outbox/postgresql/create_outbox_event.sql",
+            "jfoundry/sql/outbox/postgresql/create_outbox_message.sql",
             "jfoundry/sql/inbox/common/create_inbox_message.sql",
             "jfoundry/sql/idempotency/postgresql/create_idempotency_record.sql"
     );

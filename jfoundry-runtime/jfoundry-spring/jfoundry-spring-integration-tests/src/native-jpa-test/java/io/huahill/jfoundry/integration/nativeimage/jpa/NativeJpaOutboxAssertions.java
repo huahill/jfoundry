@@ -43,7 +43,7 @@ final class NativeJpaOutboxAssertions {
             try (var rows = statement.executeQuery("""
                     select topic, payload_key, payload_type, payload_json, status,
                            aggregate_type, aggregate_id, aggregate_version
-                    from jfoundry_outbox_event
+                    from jfoundry_outbox_message
                     """)) {
                 assertThat(rows.next()).as("Application-service event must reach the JPA Outbox").isTrue();
                 assertThat(rows.getString("topic")).isEqualTo("native.orders");

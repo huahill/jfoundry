@@ -81,14 +81,14 @@ Inbox 在消息处于 `PROCESSING` 时持久化租约（`claimed_at`）和不透
 
 ## SQL 模板与启动期校验
 
-全量建表模板位于 `jfoundry/sql/`（`jfoundry-outbox-core` 拥有 Outbox 路径，`jfoundry-inbox-core` 拥有通用 Inbox 路径）。
+全量建表模板位于 `jfoundry/sql/`（`jfoundry-outbox-jdbc` 拥有 Outbox 路径，`jfoundry-inbox-jdbc` 拥有通用 Inbox 路径）。
 在默认 `MANUAL` 模式下，JFoundry 仅执行无 DDL 权限的启动期只读表结构校验，从不自动建表。请将模板复制到业务应用的迁移流程中，
 或按[框架表结构管理](../persistence/schema-management.md)显式引入 `jfoundry-schema-migrator-jdbc`。两项存储均通过
-`jfoundry.outbox.table-prefix` 与 `jfoundry.inbox.table-prefix`（默认 `jfoundry_`）派生表名：
+统一配置项 `jfoundry.schema.table-prefix`（默认 `jfoundry_`）派生表名：
 
 ```text
-jfoundry/sql/outbox/mysql/create_outbox_event.sql
-jfoundry/sql/outbox/postgresql/create_outbox_event.sql
+jfoundry/sql/outbox/mysql/create_outbox_message.sql
+jfoundry/sql/outbox/postgresql/create_outbox_message.sql
 jfoundry/sql/inbox/common/create_inbox_message.sql
 ```
 

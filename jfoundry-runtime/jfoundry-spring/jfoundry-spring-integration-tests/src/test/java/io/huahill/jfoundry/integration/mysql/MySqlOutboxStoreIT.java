@@ -57,14 +57,14 @@ class MySqlOutboxStoreIT {
         registry.add("spring.datasource.driver-class-name", mysql::getDriverClassName);
         registry.add("spring.sql.init.mode", () -> "always");
         registry.add("spring.sql.init.schema-locations", () ->
-                "classpath:jfoundry/sql/outbox/mysql/create_outbox_event.sql,"
+                "classpath:jfoundry/sql/outbox/mysql/create_outbox_message.sql,"
                         + "classpath:jfoundry/sql/inbox/common/create_inbox_message.sql,"
                         + "classpath:jfoundry/sql/idempotency/mysql/create_idempotency_record.sql");
     }
 
     @BeforeEach
     void cleanDb() {
-        jdbc.update("DELETE FROM jfoundry_outbox_event");
+        jdbc.update("DELETE FROM jfoundry_outbox_message");
     }
 
     @Test
@@ -99,8 +99,8 @@ class MySqlOutboxStoreIT {
 
         assertThat(claimedIds).containsExactlyInAnyOrder("evt-1", "evt-2");
         assertThat(claimedIds).doesNotHaveDuplicates();
-        assertThat(jdbc.queryForObject("SELECT status FROM jfoundry_outbox_event WHERE event_id = ?", String.class, "evt-1")).isEqualTo("DISPATCHING");
-        assertThat(jdbc.queryForObject("SELECT status FROM jfoundry_outbox_event WHERE event_id = ?", String.class, "evt-2")).isEqualTo("DISPATCHING");
+        assertThat(jdbc.queryForObject("SELECT status FROM jfoundry_outbox_message WHERE event_id = ?", String.class, "evt-1")).isEqualTo("DISPATCHING");
+        assertThat(jdbc.queryForObject("SELECT status FROM jfoundry_outbox_message WHERE event_id = ?", String.class, "evt-2")).isEqualTo("DISPATCHING");
     }
 
     @Test
@@ -112,13 +112,13 @@ class MySqlOutboxStoreIT {
 
         store.markAsPublished("evt-1", firstClaim.getClaimToken());
 
-        var data = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_event WHERE event_id = ?", "evt-1");
+        var data = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_message WHERE event_id = ?", "evt-1");
         assertThat(data.get("status")).isEqualTo("DISPATCHING");
         assertThat(data.get("claim_token")).isEqualTo(secondClaim.getClaimToken());
 
         store.markAsPublished("evt-1", secondClaim.getClaimToken());
 
-        var published = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_event WHERE event_id = ?", "evt-1");
+        var published = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_message WHERE event_id = ?", "evt-1");
         assertThat(published.get("status")).isEqualTo("PUBLISHED");
         assertThat(published.get("claim_token")).isNull();
         assertThat(published.get("claimed_at")).isNull();
@@ -134,14 +134,14 @@ class MySqlOutboxStoreIT {
 
         store.markAsFailed("evt-1", firstClaim.getClaimToken(), "boom", 5, fixedBackoff);
 
-        var data = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_event WHERE event_id = ?", "evt-1");
+        var data = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_message WHERE event_id = ?", "evt-1");
         assertThat(data.get("status")).isEqualTo("DISPATCHING");
         assertThat(data.get("claim_token")).isEqualTo(secondClaim.getClaimToken());
         assertThat(((String) data.get("error_message"))).isNull();
 
         store.markAsFailed("evt-1", secondClaim.getClaimToken(), "broker down", 5, fixedBackoff);
 
-        var failed = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_event WHERE event_id = ?", "evt-1");
+        var failed = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_message WHERE event_id = ?", "evt-1");
         assertThat(failed.get("status")).isEqualTo("FAILED");
         assertThat(failed.get("retry_count")).isEqualTo(1);
         assertThat(((String) failed.get("error_message"))).isEqualTo("broker down");
@@ -155,13 +155,13 @@ class MySqlOutboxStoreIT {
     void recoverStuckDispatchingReleasesExpiredClaims() {
         store.append(OutboxMessages.pending("evt-1"));
         store.claimDispatchable(1, "pod-a");
-        jdbc.update("UPDATE jfoundry_outbox_event SET claimed_at = ? WHERE event_id = ?",
+        jdbc.update("UPDATE jfoundry_outbox_message SET claimed_at = ? WHERE event_id = ?",
                 java.sql.Timestamp.from(Instant.now().minus(Duration.ofMinutes(10))), "evt-1");
 
         int recovered = store.recoverStuckDispatching(Instant.now().minus(Duration.ofMinutes(5)));
 
         assertThat(recovered).isEqualTo(1);
-        var data = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_event WHERE event_id = ?", "evt-1");
+        var data = jdbc.queryForMap("SELECT * FROM jfoundry_outbox_message WHERE event_id = ?", "evt-1");
         assertThat(data.get("status")).isEqualTo("PENDING");
         assertThat(data.get("claim_token")).isNull();
         assertThat(data.get("claimed_at")).isNull();
@@ -176,20 +176,20 @@ class MySqlOutboxStoreIT {
         store.append(OutboxMessages.pending("published-old", "topic", null, "{}"));
         store.append(OutboxMessages.pending("published-recent", "topic", null, "{}"));
         store.append(OutboxMessages.pending("pending-old", "topic", null, "{}"));
-        jdbc.update("UPDATE jfoundry_outbox_event SET occurred_at = ?, status = ? WHERE event_id = ?",
+        jdbc.update("UPDATE jfoundry_outbox_message SET occurred_at = ?, status = ? WHERE event_id = ?",
                 java.sql.Timestamp.from(old), "PUBLISHED", "published-old");
-        jdbc.update("UPDATE jfoundry_outbox_event SET occurred_at = ?, status = ? WHERE event_id = ?",
+        jdbc.update("UPDATE jfoundry_outbox_message SET occurred_at = ?, status = ? WHERE event_id = ?",
                 java.sql.Timestamp.from(recent), "PUBLISHED", "published-recent");
-        jdbc.update("UPDATE jfoundry_outbox_event SET occurred_at = ?, status = ? WHERE event_id = ?",
+        jdbc.update("UPDATE jfoundry_outbox_message SET occurred_at = ?, status = ? WHERE event_id = ?",
                 java.sql.Timestamp.from(old), "PENDING", "pending-old");
 
         int deleted = store.deleteByStatusAndOccurredAtBefore(
                 OutboxMessageStatus.PUBLISHED, Instant.now().minus(Duration.ofDays(1)), 1);
 
         assertThat(deleted).isEqualTo(1);
-        assertThat(jdbc.queryForList("SELECT event_id FROM jfoundry_outbox_event WHERE event_id = ?", "published-old")).isEmpty();
-        assertThat(jdbc.queryForList("SELECT event_id FROM jfoundry_outbox_event WHERE event_id = ?", "published-recent")).isNotEmpty();
-        assertThat(jdbc.queryForList("SELECT event_id FROM jfoundry_outbox_event WHERE event_id = ?", "pending-old")).isNotEmpty();
+        assertThat(jdbc.queryForList("SELECT event_id FROM jfoundry_outbox_message WHERE event_id = ?", "published-old")).isEmpty();
+        assertThat(jdbc.queryForList("SELECT event_id FROM jfoundry_outbox_message WHERE event_id = ?", "published-recent")).isNotEmpty();
+        assertThat(jdbc.queryForList("SELECT event_id FROM jfoundry_outbox_message WHERE event_id = ?", "pending-old")).isNotEmpty();
     }
 
     @Test

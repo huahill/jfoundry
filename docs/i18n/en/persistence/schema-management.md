@@ -58,17 +58,15 @@ for one capability). Widening beyond the global policy fails startup immediately
 
 ## Unified Table Prefix
 
-All four JDBC storage capabilities use a unified `table-prefix` configuration property instead of
-full table names:
-
-- `jfoundry.workflow.table-prefix` (default `jfoundry_`)
-- `jfoundry.outbox.table-prefix` (default `jfoundry_`)
-- `jfoundry.inbox.table-prefix` (default `jfoundry_`)
-- `jfoundry.idempotency.table-prefix` (default `jfoundry_`)
+All framework JDBC storage capabilities (`workflow`, `outbox`, `inbox`, `idempotency`, and
+`schema_history`) share a single `jfoundry.schema.table-prefix` configuration property (default
+`jfoundry_`) so framework tables cannot drift onto different prefixes in the same application.
+Per-capability `table-prefix` keys (`jfoundry.{workflow,outbox,inbox,idempotency}.table-prefix`)
+are not supported and fail startup.
 
 Valid prefixes match `(?:[A-Za-z_][A-Za-z_0-9]{0,29})?` (empty string or an ASCII identifier of at
-most 30 characters). Each store derives its physical tables and migrator history table from this
-prefix (for example, `<prefix>outbox_event`, `<prefix>inbox_message`,
+most 30 characters). Every framework store and migrator history table derives its physical tables
+from this prefix (for example, `<prefix>outbox_message`, `<prefix>inbox_message`,
 `<prefix>idempotency_record`, `<prefix>workflow*`, and `<prefix>schema_history`).
 
 ## Online DDL Baseline, Locking, And Coexistence
@@ -104,9 +102,11 @@ keys:
 
 | Property | Default | Description |
 |---|---|---|
+| `jfoundry.schema.table-prefix` | `jfoundry_` | Unified SQL table prefix for all framework tables (`<prefix>workflow*`, `<prefix>outbox_message`, `<prefix>inbox_message`, `<prefix>idempotency_record`, `<prefix>schema_history`). |
 | `jfoundry.schema.migration.mode` | `MANUAL` | Global migration mode: `MANUAL`, `AUTO_SAFE`, or `AUTO`. |
 | `jfoundry.schema.validation.fail-on-recommended` | `false` | Fail startup when `RECOMMENDED` requirements are missing. |
-| `jfoundry.schema.lock.timeout` | `30s` | Maximum time to wait for the database migration advisory lock. |
+| `jfoundry.schema.lock-timeout` | `30s` | Maximum time to wait for the database migration advisory lock. |
+| `jfoundry.schema.statement-timeout` | `120s` | Maximum execution time per DDL statement during authorized migration. |
 | `jfoundry.schema.capabilities.<cap>.migration.mode` | Global mode | Per-capability override (`workflow`, `outbox`, `inbox`, `idempotency`); tightening only. |
 | `jfoundry.schema.capabilities.<cap>.validation.fail-on-recommended` | Global setting | Per-capability strictness override; tightening only. |
 
@@ -142,6 +142,7 @@ String dbaSql = SchemaReportRenderer.renderDbaSql(
         outcome.report(), outcome.plan());
 ```
 
-Copyable full creation templates and immutable incremental migration scripts remain packaged in the
-framework JARs under `jfoundry/sql/{capability}/{database}/` (and `migrations/` subdirectories such
-as `jfoundry/sql/workflow/{mysql,postgresql}/migrations/V002__add_workflow_task_indexes.sql`).
+Copyable full creation templates and immutable incremental migration scripts are uniformly packaged
+in each capability's `jfoundry-{workflow,outbox,inbox,idempotency}-jdbc` JAR under
+`jfoundry/sql/{capability}/{database}/` (and `migrations/` subdirectories such as
+`jfoundry/sql/workflow/{mysql,postgresql}/migrations/V002__add_workflow_task_indexes.sql`).

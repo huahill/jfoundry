@@ -27,7 +27,7 @@ class JdbcOutboxMessageStoreTest {
     @BeforeEach
     void open() throws Exception {
         connection = DriverManager.getConnection("jdbc:h2:mem:" + UUID.randomUUID() + ";MODE=PostgreSQL");
-        try (var script = getClass().getResourceAsStream("/jfoundry/sql/outbox/postgresql/create_outbox_event.sql");
+        try (var script = getClass().getResourceAsStream("/jfoundry/sql/outbox/postgresql/create_outbox_message.sql");
              var statement = connection.createStatement()) {
             String ddl = new String(script.readAllBytes(), StandardCharsets.UTF_8).replaceAll("(?m)--.*$", "");
             for (String sql : ddl.split(";")) if (!sql.isBlank()) statement.execute(sql);

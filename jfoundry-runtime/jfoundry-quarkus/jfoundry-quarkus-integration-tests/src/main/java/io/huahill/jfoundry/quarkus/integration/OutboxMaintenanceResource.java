@@ -54,7 +54,7 @@ public class OutboxMaintenanceResource {
             int recovered = outboxMaintenance.recoverStuckDispatching(Duration.ZERO);
             String status = transactionRunner.call(() -> {
                 Object value = entityManager.createNativeQuery("""
-                        select status from jfoundry_outbox_event where event_id = ?1
+                        select status from jfoundry_outbox_message where event_id = ?1
                         """)
                         .setParameter(1, eventId)
                         .getSingleResult();
@@ -93,7 +93,7 @@ public class OutboxMaintenanceResource {
 
             int deleted = outboxMaintenance.cleanUpTerminalMessages(0, 0, 1000);
             long remaining = transactionRunner.call(() -> ((Number) entityManager.createNativeQuery("""
-                    select count(*) from jfoundry_outbox_event where event_id = ?1 or event_id = ?2
+                    select count(*) from jfoundry_outbox_message where event_id = ?1 or event_id = ?2
                     """)
                     .setParameter(1, publishedEventId)
                     .setParameter(2, deadLetteredEventId)
